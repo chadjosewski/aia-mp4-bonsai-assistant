@@ -8,7 +8,7 @@ dependencies = [
   "pyyaml>=6,<7",
   "numpy>=2,<3",
   "pymupdf>=1.26,<2",
-  "sentence-transformers>=5,<6",
+  "sentence-transformers>=5.4,<6",  # 5.4 added get_embedding_dimension
   "faiss-cpu>=1.12,<2",
   "rank-bm25>=0.2.2,<0.3",
   "openai>=2,<3",
@@ -16,6 +16,11 @@ dependencies = [
   "streamlit>=1.56,<2",
   "matplotlib>=3.10,<4",
   "seaborn>=0.13,<1",
+]
+
+[project.optional-dependencies]
+cohere = [
+    "cohere>=7,<8",
 ]
 
 [dependency-groups]

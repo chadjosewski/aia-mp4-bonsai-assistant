@@ -59,7 +59,7 @@ class Settings(_Strict):
 
     @model_validator(mode="after")
     def _pool_holds_top_k(self) -> Self:
-        if self.reranker.pool < self.top_k:
+        if self.reranker.model is not None and self.reranker.pool < self.top_k:
             raise ValueError(
                 f"reranker.pool ({self.reranker.pool}) must be at least top_k ({self.top_k})"
             )

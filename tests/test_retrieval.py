@@ -244,6 +244,29 @@ def test_empty_corpus_returns_nothing(kind):
     assert retrievers(texts=[])[kind].retrieve(QUERY, 3) == []
 
 
+PLACES = [
+    "Hafenstraße is the sample street in the address field.",
+    "The Zürich project uses the Swiss grid.",
+    "Hafen means harbour, and stra, rich and Z are loose letters.",
+]
+
+
+@pytest.mark.parametrize(
+    ("query", "place"),
+    [
+        ("Hafenstraße", 0),
+        ("HAFENSTRASSE", 0),
+        ("ZÜRICH", 1),
+        ("Zu\u0308rich", 1),  # the umlaut typed as a separate mark
+    ],
+)
+def test_bm25_matches_non_ascii_words_whole(query, place):
+    best, second, _ = retrievers(texts=PLACES)["bm25"].retrieve(query, 3)
+    assert best.chunk.content == PLACES[place]
+    assert best.score > 0
+    assert second.score == 0
+
+
 def test_minmax_lies_between_0_and_1():
     out = minmax(np.array([-3.0, 12.5, 0.0, 7.0]))
     assert (out.min(), out.max()) == (0.0, 1.0)
@@ -354,7 +377,7 @@ def test_reranker_refuses_a_blank_query(reranker):
 def test_cohere_without_the_package_says_what_to_install(monkeypatch):
     monkeypatch.setitem(sys.modules, "cohere", None)  # makes the import fail
     monkeypatch.setenv("COHERE_API_KEY", "test-key")
-    with pytest.raises(RuntimeError, match="uv pip install cohere"):
+    with pytest.raises(RuntimeError, match="uv sync --extra cohere"):
         CohereReranker("rerank-v3.5")
 
 

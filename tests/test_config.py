@@ -56,10 +56,13 @@ def test_index_key_follows_chunker_and_embedder_only():
     assert changed("retriever", alpha=0.3).index_key() == base.index_key()
 
 
-@pytest.mark.parametrize("model", [None, "cross-encoder/ms-marco-MiniLM-L-6-v2"])
-def test_reranker_pool_below_top_k_is_rejected(model):
+def test_reranker_pool_below_top_k_is_rejected():
     with pytest.raises(ValidationError, match=r"reranker\.pool \(3\) must be at least top_k \(5\)"):
-        changed("reranker", model=model, pool=3)
+        changed("reranker", model="cross-encoder/ms-marco-MiniLM-L-6-v2", pool=3)
+
+
+def test_reranker_pool_is_not_checked_without_a_reranker():
+    assert changed("reranker", model=None, pool=3).reranker.pool == 3
 
 
 def test_reranker_pool_equal_to_top_k_is_accepted():

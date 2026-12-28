@@ -44,7 +44,7 @@ class CohereReranker(_ScoringReranker):
             import cohere
         except ImportError as error:
             raise RuntimeError(
-                f"reranker {model!r} needs the Cohere package: uv pip install cohere"
+                f"reranker {model!r} needs the Cohere package: uv sync --extra cohere"
             ) from error
         api_key = os.environ.get("COHERE_API_KEY")
         if not api_key:

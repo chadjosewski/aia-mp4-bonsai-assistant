@@ -6,6 +6,7 @@ cosine similarities. Equal scores keep the chunks' own order.
 """
 
 import re
+import unicodedata
 from abc import abstractmethod
 
 import numpy as np
@@ -15,7 +16,8 @@ from .base import BaseEmbedder, BaseRetriever
 from .schemas import Chunk, RetrievalResult, RetrieverKind
 from .store import FaissStore
 
-_TOKEN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*")
+# Letters and digits of any script; dots, hyphens and underscores join them, as in "v1.4".
+_TOKEN = re.compile(r"[^\W_]+(?:[._-][^\W_]+)*")
 _STOPWORDS = frozenset(
     """
     a an and are as at be but by can do does for from how i if in into is it its of on or so
@@ -25,7 +27,9 @@ _STOPWORDS = frozenset(
 
 
 def _tokenize(text: str) -> list[str]:
-    return [t for t in _TOKEN.findall(text.lower()) if t not in _STOPWORDS]
+    # Composed first, so that a letter typed with a separate accent mark is still one letter.
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    return [t for t in _TOKEN.findall(folded) if t not in _STOPWORDS]
 
 
 def check_query(query: str) -> None:

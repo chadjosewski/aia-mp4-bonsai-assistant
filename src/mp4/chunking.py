@@ -199,7 +199,11 @@ class RecursiveChunker(_OverlappingChunker):
 
 
 class SemanticChunker(_WordChunker):
-    """Cut where neighbouring sentences differ most in meaning, or where the cap is reached."""
+    """Cut where neighbouring sentences differ most in meaning, or where the cap is reached.
+
+    A difference in meaning ends a chunk only once it holds `min_size` tokens, because a few words
+    on their own seldom answer anything. The cap still wins.
+    """
 
     def __init__(
         self,
@@ -207,10 +211,14 @@ class SemanticChunker(_WordChunker):
         size: int = 200,
         percentile: float = 80,
         counter: Callable[[str], int] | None = None,
+        min_size: int = 50,
     ):
         super().__init__(size, counter)
+        if not 0 <= min_size <= size:
+            raise ValueError(f"min_size ({min_size}) must be between 0 and size ({size})")
         self.embedder = embedder
         self.percentile = percentile
+        self.min_size = min_size
 
     def _spans(self, content: str, words: list[_Word]) -> list[Span]:
         sentences = self._sentences(words)
@@ -225,12 +233,21 @@ class SemanticChunker(_WordChunker):
         for (lo, hi), distance in zip(sentences[1:], distances, strict=True):
             tokens = _total(words, (lo, hi))
             cut_word = words[lo].break_before == _INSIDE_WORD
-            if cut_word or distance > threshold or total + tokens > self.size:
+            breakpoint_reached = distance > threshold and total >= self.min_size
+            if cut_word or breakpoint_reached or total + tokens > self.size:
                 spans.append((first, lo))
                 first, total = lo, 0
             total += tokens
         spans.append((first, len(words)))
+        self._join_short_tail(words, spans)
         return spans
+
+    def _join_short_tail(self, words: list[_Word], spans: list[Span]) -> None:
+        if len(spans) < 2 or words[spans[-1][0]].break_before == _INSIDE_WORD:
+            return
+        joined = (spans[-2][0], spans[-1][1])
+        if _total(words, spans[-1]) < self.min_size and _total(words, joined) <= self.size:
+            spans[-2:] = [joined]
 
     def _sentences(self, words: list[_Word]) -> list[Span]:
         # A sentence also ends at a blank line, since headings carry no full stop.

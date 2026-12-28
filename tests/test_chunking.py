@@ -26,7 +26,8 @@ def make_document(content: str, page_starts=(0,)) -> Document:
 
 def build(kind: str, size=200, overlap=40, counter=words):
     if kind == "semantic":
-        return SemanticChunker(HashEmbedder(), size=size, counter=counter)
+        # The default minimum does not fit under the small caps some tests use.
+        return SemanticChunker(HashEmbedder(), size=size, counter=counter, min_size=min(50, size))
     cls = {"fixed": FixedChunker, "recursive": RecursiveChunker}[kind]
     return cls(size=size, overlap=overlap, counter=counter)
 
@@ -167,8 +168,51 @@ COSTS = [
 
 def test_semantic_cuts_between_unrelated_topics():
     document = make_document(" ".join(WALLS + COSTS))
-    chunks = SemanticChunker(HashEmbedder(), counter=words).chunk(document)
+    chunks = SemanticChunker(HashEmbedder(), counter=words, min_size=0).chunk(document)
     assert [c.content for c in chunks] == [" ".join(WALLS), " ".join(COSTS)]
+
+
+def topics(min_size: int, size: int = 200, parts=(WALLS, COSTS)) -> list[str]:
+    document = make_document(" ".join(s for part in parts for s in part))
+    chunker = SemanticChunker(HashEmbedder(), size=size, counter=words, min_size=min_size)
+    return [c.content for c in chunker.chunk(document)]
+
+
+def test_semantic_ignores_a_breakpoint_until_the_chunk_holds_the_minimum():
+    assert topics(min_size=words(" ".join(WALLS)) + 1) == [" ".join(WALLS + COSTS)]
+
+
+def test_semantic_closes_at_a_breakpoint_once_the_minimum_is_held():
+    walls, costs = " ".join(WALLS), " ".join(COSTS)
+    assert topics(min_size=min(words(walls), words(costs))) == [walls, costs]
+
+
+def test_semantic_cap_wins_over_the_minimum():
+    chunks = topics(min_size=20, size=20)
+    assert len(chunks) > 1
+    assert all(words(c) <= 20 for c in chunks)
+
+
+TAIL = ["Export cost schedules with their quantity rates."]
+
+
+@pytest.mark.parametrize(("size", "joins"), [(200, True), (30, False)])
+def test_semantic_short_tail_joins_the_previous_chunk_when_it_fits(size, joins):
+    head, tail = " ".join(WALLS), " ".join(TAIL)
+    assert words(head) <= size
+    assert (words(head) + words(tail) <= size) == joins
+    chunks = topics(min_size=words(head), size=size, parts=(WALLS, TAIL))
+    assert chunks == ([f"{head} {tail}"] if joins else [head, tail])
+
+
+def test_semantic_minimum_defaults_to_50_tokens():
+    assert SemanticChunker(HashEmbedder()).min_size == 50
+
+
+@pytest.mark.parametrize("min_size", [11, -1])
+def test_semantic_minimum_must_lie_within_the_cap(min_size):
+    with pytest.raises(ValueError, match="min_size"):
+        SemanticChunker(HashEmbedder(), size=10, min_size=min_size)
 
 
 def test_semantic_does_not_embed_list_numbers_and_cells_on_their_own():
