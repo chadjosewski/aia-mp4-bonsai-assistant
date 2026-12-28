@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+config/local.yaml
+# Rebuildable: indices, embedding cache, uploads. Run outputs are committed under results/.
+cache/
