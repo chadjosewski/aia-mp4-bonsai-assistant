@@ -22,9 +22,15 @@ dependencies = [
 cohere = [
     "cohere>=7,<8",
 ]
+# Building the chapter PDFs. WeasyPrint needs Pango on the host, which Windows does not ship.
+pdf = [
+  "weasyprint>=66,<70",
+  "markdown-it-py>=4,<5",
+  "openpyxl>=3.1,<4",
+]
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "ruff>=0.14,<1"]
+dev = ["pytest>=9,<10", "ruff>=0.14,<1", "mp4[pdf]"]
 
 [build-system]
 requires = ["hatchling"]
