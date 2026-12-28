@@ -14,9 +14,11 @@ from mp4 import files
 from mp4.curate import Review, Section
 from mp4.load import find_headings, load_pdf
 from mp4.render import (
+    Comparison,
     MissingDependency,
     OutputLocked,
     approved,
+    by_eye,
     chapter_files,
     check_author_calls,
     compare,
@@ -165,7 +167,7 @@ The last words, 42."""
 def test_tables_code_and_nested_steps_survive_a_round_trip(tmp_path):
     sections = [section("a", HARD)]
     out = render_chapter(sections, tmp_path / "001-walls.pdf", "the notice")
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
     text = load_pdf(out).content
     for expected in (
         "perform_quantity_take_off",
@@ -188,7 +190,7 @@ def test_a_table_too_wide_for_the_page_gets_a_wider_one(tmp_path):
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
     with pymupdf.open(out) as pdf:
         assert pdf[0].rect.width > pdf[0].rect.height
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
@@ -204,7 +206,7 @@ def test_a_number_that_ends_a_page_is_not_lost(tmp_path):
     rows = "".join(f"| row {i} | {i} |\n" for i in range(150))
     sections = [section("a", f"| Name | Count |\n| --- | --- |\n{rows}")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
@@ -235,7 +237,7 @@ def test_long_tables_do_not_repeat_their_header_on_the_next_page(tmp_path):
     sections = [section("a", f"| Heading | Meaning |\n| --- | --- |\n{rows}")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
     assert load_pdf(out).metadata["page_count"] > 1
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
@@ -259,7 +261,7 @@ def test_headings_are_read_back_at_their_levels(tmp_path):
         (3, "Gamma › Delta"),
         (2, "Alpha"),
     ]
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
@@ -380,7 +382,7 @@ def test_backslashes_and_asterisks_are_read_as_a_reader_sees_them(tmp_path):
         "| --- | # not a heading * `tick`",
     ):
         assert seen in text
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
@@ -411,7 +413,7 @@ def test_a_wrap_in_a_string_too_long_for_the_page_is_listed_apart(tmp_path):
     assert len(LONG) > 90
     sections = [section("a", f"Run `{LONG}` now.\n\n```\npytest {LONG}\n```")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
-    assert compare(out, sections) == ([], [LONG, LONG])
+    assert compare(out, sections)[:2] == ([], [LONG, LONG])
     # A long string that lost a character is not excused by being long.
     assert compare(out, [section("a", sections[0].text.replace("_it", "_is"))]).differences
 
@@ -428,7 +430,7 @@ def test_a_space_inside_a_long_string_is_not_a_wrap(tmp_path):
 def test_zero_width_characters_are_not_compared(tmp_path):
     sections = [section("a", "Use {{Pset_...\u200b....}} here.")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
@@ -441,7 +443,7 @@ def test_the_script_lists_wraps_and_fails_on_a_difference(tmp_path, capsys, monk
     assert f"001-walls.pdf: {LONG}" in printed and "2 strings" in printed
     assert "0 differences" in printed
 
-    monkeypatch.setattr(build, "compare", lambda pdf, sections: (["a lost word"], []))
+    monkeypatch.setattr(build, "compare", lambda pdf, sections: Comparison(["a lost word"], [], 0))
     with pytest.raises(SystemExit) as stopped:
         build.main([str(root), "-o", str(tmp_path / "out")])
     assert stopped.value.code == 1
@@ -566,11 +568,90 @@ def test_a_file_glob_inside_bold_keeps_its_asterisk(tmp_path):
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
     text = " ".join(load_pdf(out).content.split())
     assert "Associate Bonsai with *.ifc files (*.blend)" in text
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
 
 
 @renders
 def test_the_padding_of_a_code_span_is_markdown_and_not_text(tmp_path):
     sections = [section("a", "Add it with ` + `. Then `` ` `` alone.")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
-    assert compare(out, sections) == ([], [])
+    assert compare(out, sections)[:2] == ([], [])
+
+
+# --- CommonMark by default, and every other reading listed for a person to check ---
+
+
+def read_back(tmp_path, text) -> tuple[str, list]:
+    sections = [section("a", text)]
+    out = render_chapter(sections, tmp_path / "a.pdf", "n")
+    assert compare(out, sections).differences == []
+    return " ".join(load_pdf(out).content.split()), by_eye(sections)
+
+
+@renders
+@pytest.mark.parametrize(
+    "text, printed",
+    [
+        ("**Wall**s", "Walls"),
+        ("**IFC**4 schema", "IFC4 schema"),
+        ("a non**destructive** edit", "a nondestructive edit"),
+        ("*Pset*s", "Psets"),
+        ("The **IfcTask**s list", "The IfcTasks list"),
+        ("a \\* b", "a * b"),
+        ("`folder\\*.txt` and `2*3*4`", "folder\\*.txt and 2*3*4"),
+        ("```\nC:\\x\\*.ifc __init__\n```", "C:\\x\\*.ifc __init__"),
+        ("Open C:\\Users\\me\\model.ifc", "Open C:\\Users\\me\\model.ifc"),
+    ],
+)
+def test_commonmark_is_followed_with_nothing_to_check(tmp_path, text, printed):
+    found, places = read_back(tmp_path, text)
+    assert found.endswith(f" a {printed}") and places == []
+
+
+@renders
+@pytest.mark.parametrize(
+    "text, printed, listed",
+    [
+        # A backslash that CommonMark removes from a path that no rule here knows.
+        (
+            r"Run C:\Program Files\Blender\*.exe now",
+            r"Run C:\Program Files\Blender*.exe now",
+            [r"Files\Blender\*.exe"],
+        ),
+        (r"%USERPROFILE%\My Docs\*.ifc", r"%USERPROFILE%\My Docs*.ifc", [r"Docs\*.ifc"]),
+        (r"folder\*.txt", "folder*.txt", [r"folder\*.txt"]),
+        (r"It reads Saved\* now", "It reads Saved* now", [r"Saved\*"]),
+        ("in C:\\Program Files\\\nand on", "in C:\\Program Files and on", ["Files\\"]),
+        # The exceptions.
+        (r"C:\_Repos\x", r"C:\_Repos\x", [r"C:\_Repos\x"]),
+        ("2*3*4", "2*3*4", ["2*3*4", "2*3*4"]),
+        (
+            "**Associate Bonsai with *.ifc files**",
+            "Associate Bonsai with *.ifc files",
+            ["*.ifc"],
+        ),
+        ("Its __init__ method", "Its __init__ method", ["__init__"]),
+    ],
+)
+def test_an_exception_or_a_removed_backslash_is_listed(tmp_path, text, printed, listed):
+    found, places = read_back(tmp_path, text)
+    assert found.endswith(f" a {printed}") and places == listed
+
+
+@renders
+def test_a_literal_asterisk_where_commonmark_emphasises_is_a_difference(tmp_path):
+    out = render_chapter([section("a", r"\*\*Wall\*\*s")], tmp_path / "a.pdf", "n")
+    assert compare(out, [section("a", "**Wall**s")]).differences
+
+
+@renders
+def test_the_script_prints_what_to_check_and_counts_zero_width_characters(tmp_path, capsys):
+    build, root = script(), corpus(tmp_path / "c", {})
+    lines = (root / "sections.jsonl").read_text()
+    (root / "sections.jsonl").write_text(
+        lines.replace("Some words to read.", "Saved\\\\* and x\\u200by")
+    )
+    build.main([str(root), "-o", str(tmp_path / "out")])
+    printed = capsys.readouterr().out
+    assert "Check by eye: 2 places" in printed and r"001-walls.pdf: Saved\*" in printed
+    assert "2 zero-width characters" in printed and "0 differences" in printed

@@ -21,6 +21,7 @@ from mp4.render import (
     MissingDependency,
     OutputLocked,
     approved,
+    by_eye,
     chapter_files,
     check_author_calls,
     compare,
@@ -95,8 +96,8 @@ def _build(args: argparse.Namespace) -> None:
     summary = json.loads((args.corpus / "summary.json").read_text(encoding="utf-8"))
     notice = NOTICE.format(author=AUTHOR, version=summary["edition"], commit=summary["commit"])
 
-    files = chapter_files(sections, chosen)
-    numbers = {name[:3] for name, _ in files}
+    planned = chapter_files(sections, chosen)
+    numbers = {name[:3] for name, _ in planned}
     only = {n.strip().zfill(3) for n in args.only.split(",")} if args.only else numbers
     if unknown := sorted(only - numbers):
         raise SystemExit(f"no chapter is numbered {', '.join(unknown)}")
@@ -109,7 +110,8 @@ def _build(args: argparse.Namespace) -> None:
     ours = (args.out / "NOTICE.md").is_file()
     args.out.mkdir(parents=True, exist_ok=True)
     written, empty, differences, wraps, pages = set(), [], [], [], 0
-    for name, group in files:
+    to_check, zero_width = [], 0
+    for name, group in planned:
         if name[:3] not in only:
             continue
         if not group:
@@ -117,9 +119,11 @@ def _build(args: argparse.Namespace) -> None:
             continue
         path = render_chapter(group, args.out / name, notice)
         written.add(name)
-        found, wrapped = compare(path, group)
-        differences += [f"{name}: {d}" for d in found]
-        wraps += [f"{name}: {string}" for string in wrapped]
+        found = compare(path, group)
+        differences += [f"{name}: {d}" for d in found.differences]
+        wraps += [f"{name}: {string}" for string in found.wraps]
+        zero_width += found.zero_width
+        to_check += [f"{name}: {string}" for string in by_eye(group)]
         with pymupdf.open(path) as pdf:
             pages += len(pdf)
     if ours:
@@ -135,6 +139,12 @@ def _build(args: argparse.Namespace) -> None:
     print(f"{len(wraps)} strings too long for the page are wrapped (not counted as differences)")
     for wrap in wraps:
         print(f"  {wrap}")
+    print(
+        f"Check by eye: {len(to_check)} places (an exception to CommonMark, or a removed backslash)"
+    )
+    for place in to_check:
+        print(f"  {place}")
+    print(f"{zero_width} zero-width characters in the approved text are not compared")
     print(f"{len(differences)} differences between the approved text and the text read back")
     for difference in differences:
         print(f"  {difference}")

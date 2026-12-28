@@ -213,26 +213,48 @@ def _unbroken(text: str) -> str:
     return "".join(parts)
 
 
+# CommonMark decides what a backslash or an asterisk means, with three exceptions for this book.
+# The check below shares them, so a wrong one would show no difference: every place where one is
+# used, and every backslash removed from something that may be a path, is listed for a person.
+#
 # A word that starts like a Windows path: its backslashes separate folders and escape nothing.
 WINDOWS_PATH = re.compile(r"""[("'\[*_]*(?:[A-Za-z]:\\|\\\\|%\w+%\\|\.{1,2}\\)""")
-# Asterisks that are never emphasis: between two letters or digits (a product or a glob), and the
-# one that starts a file pattern such as *.ifc.
-ASTERISKS_AS_TEXT = re.compile(r"""(?<=[^\W_])\*+(?=[^\W_])|(?<![^\s("'/])\*(?=\.\w)""")
+# An asterisk between two digits is a product, and one that starts *.ifc is a file pattern.
+ASTERISKS_AS_TEXT = re.compile(r"""(?<=\d)\*(?=\d)|(?<![^\s("'/])\*(?=\.\w)""")
+# The third, `__name__` never being bold, is in `_markdown`.
+ESCAPABLE = frozenset("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 
 
-def _path_backslash(state, silent: bool) -> bool:
+def _word_at(text: str, at: int) -> str:
+    """The run of characters without spaces that holds `text[at]`."""
+    start = at
+    while start > 0 and not text[start - 1].isspace():
+        start -= 1
+    return text[start:].split(maxsplit=1)[0]
+
+
+def _note(state, word: str) -> None:
+    state.env.setdefault("by_eye", []).append(word)
+
+
+def _backslash(state, silent: bool) -> bool:
+    """Keeps the backslash of a Windows path, and notes the ones that are kept or removed."""
     if state.src[state.pos] != "\\":
         return False
-    start = state.pos
-    while start > 0 and not state.src[start - 1].isspace():
-        start -= 1
-    if not WINDOWS_PATH.match(state.src, start):
-        return False
-    # The character after it is taken too, so that `\*` cannot open emphasis.
-    taken = state.src[state.pos : state.pos + 2].rstrip()
+    following = state.src[state.pos + 1 : state.pos + 2]
+    if following != "\n" and following not in ESCAPABLE:
+        return False  # an ordinary backslash in any reading
+    word = _word_at(state.src, state.pos)
+    kept = following != "\n" and bool(WINDOWS_PATH.match(word))
+    # A removed backslash with letters or digits beside it may have separated two folders.
+    if not silent and (kept or re.search(r"[^\W_]", word)):
+        _note(state, word)
+    if not kept:
+        return False  # CommonMark's own rule removes it
     if not silent:
-        state.pending += taken
-    state.pos += len(taken)
+        # The character after it is taken too, so that `\*` cannot open emphasis.
+        state.pending += "\\" + following
+    state.pos += 2
     return True
 
 
@@ -242,6 +264,7 @@ def _literal_asterisks(state, silent: bool) -> bool:
         return False
     if not silent:
         state.pending += match[0]
+        _note(state, _word_at(state.src, state.pos))
     state.pos = match.end()
     return True
 
@@ -254,9 +277,12 @@ def _markdown():
 
     def adjust(state) -> None:
         for token in state.tokens:
-            for child in token.children or []:
+            children = token.children or []
+            for at, child in enumerate(children):
                 # `__init__` is a name in this book, never bold.
                 if child.type in ("strong_open", "strong_close") and child.markup == "__":
+                    if child.type == "strong_open":
+                        _note(state, f"__{children[at + 1].content}__")
                     child.type, child.content = "text", "__"
             # WeasyPrint ignores `start`, which would renumber steps that follow a note.
             if token.type == "ordered_list_open" and token.attrGet("start") is not None:
@@ -270,7 +296,7 @@ def _markdown():
     def code_block(renderer, tokens, index, options, env) -> str:
         return f"<pre><code>{_unbroken(tokens[index].content)}</code></pre>\n"
 
-    parser.inline.ruler.before("escape", "path_backslash", _path_backslash)
+    parser.inline.ruler.before("escape", "book_backslash", _backslash)
     parser.inline.ruler.before("emphasis", "literal_asterisks", _literal_asterisks)
     parser.core.ruler.push("book_adjustments", adjust)
     parser.add_render_rule("text", lambda r, tokens, i, o, e: _unbroken(tokens[i].content))
@@ -280,6 +306,17 @@ def _markdown():
     parser.add_render_rule("fence", code_block)
     parser.add_render_rule("code_block", code_block)
     return parser
+
+
+def by_eye(sections: list[Section]) -> list[str]:
+    """The strings where the renderer did not simply follow CommonMark, or removed a backslash
+    that may have been part of a path. In the order they occur."""
+    parser, found = _markdown(), []
+    for section in sections:
+        env: dict = {}
+        parser.parse(section.text, env)
+        found += env.get("by_eye", [])
+    return found
 
 
 @contextlib.contextmanager
@@ -474,6 +511,11 @@ def _seen(markdown: str) -> str:
 class Comparison(NamedTuple):
     differences: list[str]  # text lost, added or changed
     wraps: list[str]  # strings too long for the page, read back whole but for a line break
+    zero_width: int  # characters of the approved text that are left out of the comparison
+
+
+def _zero_width(text: str) -> int:
+    return sum(ord(character) in ZERO_WIDTH for character in text)
 
 
 def _tokens(text: str) -> list[str]:
@@ -508,17 +550,19 @@ def _wraps(expected: list[str], found: list[tuple[str, str]]) -> list[str] | Non
 def compare(pdf: Path, sections: list[Section]) -> Comparison:
     """How the text read back from a chapter's PDF differs from the approved text."""
     expected = _tokens(sections[0].chapter)
+    zero_width = _zero_width(sections[0].chapter)
     owner = [sections[0].id] * len(expected)
     for section, headings in zip(sections, _headings(sections), strict=True):
-        tokens = [t for _, title in headings for t in _tokens(title)]
-        tokens += _tokens(_seen(section.text))
+        texts = [title for _, title in headings] + [_seen(section.text)]
+        zero_width += sum(_zero_width(text) for text in texts)
+        tokens = [t for text in texts for t in _tokens(text)]
         expected += tokens
         owner += [section.id] * len(tokens)
     content = load_pdf(pdf).content.translate(ZERO_WIDTH)
     spaced = re.findall(r"(\s*)(\S+)", content)
     found = [token for _, token in spaced]
 
-    result = Comparison([], [])
+    result = Comparison([], [], zero_width)
     matcher = difflib.SequenceMatcher(None, expected, found, autojunk=False)
     for tag, i, j, k, m in matcher.get_opcodes():
         if tag == "equal":
