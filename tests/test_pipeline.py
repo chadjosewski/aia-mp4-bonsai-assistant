@@ -324,5 +324,20 @@ def test_script_refuses_a_folder_that_is_not_there(tmp_path, script, capsys):
     assert "not a folder" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("output", ["pdfs", "pdfs/walls.pdf"])
+def test_script_refuses_a_bad_output_before_embedding(
+    tmp_path, pdfs, script, config, capsys, monkeypatch, output
+):
+    def embedded(self, texts):
+        raise AssertionError("the output folder was not checked first")
+
+    monkeypatch.setattr(HashEmbedder, "embed", embedded)
+    args = [str(pdfs[0].parent), "-o", str(tmp_path / output), "--config", str(config)]
+    with pytest.raises(SystemExit) as stop:
+        script.main(args)
+    assert stop.value.code != 0
+    assert "not an index folder" in capsys.readouterr().err
+
+
 def test_script_uses_the_baseline_config_by_default(script):
     assert script.DEFAULT_CONFIG == BASELINE

@@ -28,6 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.folder.is_dir():
         parser.error(f"{args.folder} is not a folder")
+    try:
+        Pipeline.check_output(args.output)  # before the slow work, not after it
+    except ValueError as error:
+        parser.error(str(error))
 
     paths = sorted(p for p in args.folder.iterdir() if p.suffix.lower() == ".pdf" and p.is_file())
     try:

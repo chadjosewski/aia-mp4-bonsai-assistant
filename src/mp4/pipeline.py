@@ -16,7 +16,9 @@ from .load import PdfError, load_pdf
 from .registry import build, build_chunker, build_embedder, build_reranker
 from .schemas import Chunk, IngestReport, RetrievalResult
 
-_FORMAT = 1  # raise it when a saved folder can no longer be read the same way
+# Raise it when a saved folder can no longer be read the same way, or when the same settings can
+# give other chunk boundaries than before: the index key covers only the settings.
+_FORMAT = 1
 _MANIFEST = "index.json"
 _PARTIAL = _MANIFEST + ".partial"
 _CHUNKS = "chunks.jsonl"
@@ -94,12 +96,21 @@ class Pipeline:
         )
         return pipeline, report
 
+    @staticmethod
+    def check_output(dir: Path) -> None:
+        """Refuse to write an index over anything else. Cheap, so callers can ask early."""
+        dir = Path(dir)
+        ours = {_MANIFEST, _PARTIAL, _CHUNKS, _VECTORS}
+        if dir.is_dir():
+            if any(p.name not in ours for p in dir.iterdir()):
+                raise ValueError(f"{dir} holds other files, so it is not an index folder")
+        elif dir.exists():
+            raise ValueError(f"{dir} is a file, so it is not an index folder")
+
     def save(self, dir: Path) -> None:
         """Write the index. The manifest goes last: without it the folder does not load."""
         dir = Path(dir)
-        ours = {_MANIFEST, _PARTIAL, _CHUNKS, _VECTORS}
-        if dir.is_dir() and any(p.name not in ours for p in dir.iterdir()):
-            raise ValueError(f"{dir} holds other files, so it is not an index folder to write to")
+        self.check_output(dir)
         dir.mkdir(parents=True, exist_ok=True)
         (dir / _MANIFEST).unlink(missing_ok=True)
         lines = "".join(c.model_dump_json() + "\n" for c in self.chunks)

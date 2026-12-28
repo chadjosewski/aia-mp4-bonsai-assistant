@@ -26,8 +26,7 @@ def make_document(content: str, page_starts=(0,)) -> Document:
 
 def build(kind: str, size=200, overlap=40, counter=words):
     if kind == "semantic":
-        # The default minimum does not fit under the small caps some tests use.
-        return SemanticChunker(HashEmbedder(), size=size, counter=counter, min_size=min(50, size))
+        return SemanticChunker(HashEmbedder(), size=size, counter=counter)
     cls = {"fixed": FixedChunker, "recursive": RecursiveChunker}[kind]
     return cls(size=size, overlap=overlap, counter=counter)
 
@@ -207,6 +206,21 @@ def test_semantic_short_tail_joins_the_previous_chunk_when_it_fits(size, joins):
 
 def test_semantic_minimum_defaults_to_50_tokens():
     assert SemanticChunker(HashEmbedder()).min_size == 50
+
+
+@pytest.mark.parametrize("size", [1, 49])
+def test_semantic_minimum_defaults_to_the_size_when_that_is_smaller(size):
+    assert SemanticChunker(HashEmbedder(), size=size).min_size == size
+
+
+def test_semantic_short_tail_is_never_joined_across_a_cut_inside_a_word():
+    def dearer_whole(text):  # the two halves of a long word together cost less than the word
+        length = len("".join(text.split()))
+        return length + 5 if length > 8 else length
+
+    chunker = SemanticChunker(HashEmbedder(), size=10, counter=dearer_whole)
+    chunks = chunker.chunk(make_document("abcdefghij"))
+    assert [c.content for c in chunks] == ["abcde", "fghij"]
 
 
 @pytest.mark.parametrize("min_size", [11, -1])

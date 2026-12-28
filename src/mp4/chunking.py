@@ -202,7 +202,8 @@ class SemanticChunker(_WordChunker):
     """Cut where neighbouring sentences differ most in meaning, or where the cap is reached.
 
     A difference in meaning ends a chunk only once it holds `min_size` tokens, because a few words
-    on their own seldom answer anything. The cap still wins.
+    on their own seldom answer anything. The cap still wins. `min_size` defaults to 50, or to
+    `size` when that is smaller.
     """
 
     def __init__(
@@ -211,9 +212,10 @@ class SemanticChunker(_WordChunker):
         size: int = 200,
         percentile: float = 80,
         counter: Callable[[str], int] | None = None,
-        min_size: int = 50,
+        min_size: int | None = None,
     ):
         super().__init__(size, counter)
+        min_size = min(50, size) if min_size is None else min_size
         if not 0 <= min_size <= size:
             raise ValueError(f"min_size ({min_size}) must be between 0 and size ({size})")
         self.embedder = embedder
