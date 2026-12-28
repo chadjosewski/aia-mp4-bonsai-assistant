@@ -9,18 +9,26 @@ import os
 import threading
 import time
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import IO
 
+import httpx
 import instructor
 from instructor.core.exceptions import (
     IncompleteOutputException,
     InstructorError,
     InstructorRetryException,
 )
-from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI, OpenAIError
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    DefaultHttpxClient,
+    OpenAI,
+    OpenAIError,
+)
 from pydantic import BaseModel
 
 from .base import BaseLLM
@@ -29,6 +37,7 @@ from .config import LLMSettings, check_endpoint
 _TIMEOUT_S = 120  # long enough for a slow local model
 _OPENAI_URL = "https://api.openai.com/v1"
 _LOCK_WAIT_S = 30
+_REPLACE_WAIT_S = 5  # how long to wait for a file that something else has open
 # The request never left, so nothing can be billed. Named, not imported: these belong to
 # whichever HTTP library the SDK is built on.
 _NEVER_SENT = {"ConnectError", "ConnectTimeout", "PoolTimeout"}
@@ -128,8 +137,11 @@ class UsageMeter:
             usage["calls"].append([input_tokens, output_tokens])
             # Written aside and renamed, so an interrupted run cannot lose the earlier counts.
             partial = self.path.with_name(f"{self.path.name}.{os.getpid()}.partial")
-            partial.write_text(json.dumps(usage), encoding="utf-8")
-            partial.replace(self.path)
+            try:
+                partial.write_text(json.dumps(usage), encoding="utf-8")
+                _retried(lambda: os.replace(partial, self.path))
+            finally:
+                partial.unlink(missing_ok=True)  # still there only if it was not saved
 
     @contextmanager
     def _locked(self) -> Iterator[None]:
@@ -148,7 +160,7 @@ class UsageMeter:
 
     def _read(self) -> dict:
         try:
-            usage = json.loads(self.path.read_text(encoding="utf-8"))
+            usage = json.loads(_retried(lambda: self.path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return {"input_tokens": 0, "output_tokens": 0, "calls": []}
         except ValueError as error:  # starting again from zero would forget what was spent
@@ -161,6 +173,22 @@ class UsageMeter:
         ):
             raise MeterError(f"the usage file {self.path} does not hold token counts")
         return usage
+
+
+def _retried[T](action: Callable[[], T]) -> T:
+    """Run a file operation, trying again while something else holds the file.
+
+    Windows refuses to replace a file that is open, as it may briefly be in a virus scanner.
+    """
+    deadline, pause = time.monotonic() + _REPLACE_WAIT_S, 0.001
+    while True:
+        try:
+            return action()
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(pause)
+            pause = min(2 * pause, 0.05)
 
 
 def _estimate_tokens(request: dict) -> int:
@@ -195,11 +223,22 @@ class OpenAILLM(BaseLLM):
         key = os.environ.get(settings.api_key_env)
         if not key:
             raise MissingKey(f"set the environment variable {settings.api_key_env} to the API key")
+        if not hosted and key.strip() == os.environ.get("OPENAI_API_KEY", "").strip():
+            raise ValueError(
+                f"{settings.api_key_env} holds the same as OPENAI_API_KEY, which is only ever "
+                "sent to OpenAI: give the local server a key of its own"
+            )
         self.settings = settings
         self.meter = meter if hosted else None
         self._key = key
+        # A redirect would take the request, key and all, somewhere the settings did not name.
+        local = {
+            "event_hooks": {"request": [_send_only_our_headers(key)]},
+            "follow_redirects": False,
+        }
         client = OpenAI(
             api_key=key,
+            http_client=DefaultHttpxClient(**({} if hosted else local)),
             # Named, because the SDK would otherwise take OPENAI_BASE_URL from the environment.
             base_url=_OPENAI_URL if hosted else settings.base_url,
             timeout=_TIMEOUT_S,
@@ -251,7 +290,9 @@ class OpenAILLM(BaseLLM):
                 # Read at once: Instructor later overwrites it with the total of all attempts.
                 usage = getattr(response, "usage", None)
             except APIStatusError as error:
-                billable = not 400 <= error.status_code < 500
+                status = error.status_code
+                # A timeout, a conflict or a closed connection can follow work already done.
+                billable = not 400 <= status < 500 or status in (408, 409, 499)
                 raise
             except APIConnectionError as error:
                 billable = type(error.__cause__).__name__ not in _NEVER_SENT
@@ -286,6 +327,27 @@ class OpenAILLM(BaseLLM):
         if isinstance(error, IncompleteOutputException):
             return "the model's reply was cut off before it was complete"
         return "the model's reply did not have the expected form"
+
+
+def _send_only_our_headers(key: str) -> Callable[[httpx.Request], None]:
+    """A request hook that rebuilds the headers from what a server needs and nothing else.
+
+    The SDK adds OPENAI_ORG_ID, OPENAI_PROJECT_ID and whatever OPENAI_CUSTOM_HEADERS holds, which
+    may be a key, to every client it builds.
+    """
+
+    def rebuild(request: httpx.Request) -> None:
+        request.headers = httpx.Headers(
+            {
+                "host": request.url.netloc.decode("ascii"),
+                "content-length": str(len(request.content)),
+                "content-type": "application/json",
+                "accept": "application/json",
+                "authorization": f"Bearer {key}",
+            }
+        )
+
+    return rebuild
 
 
 def _messages(prompt: str, system_prompt: str) -> list[dict]:

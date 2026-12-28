@@ -15,16 +15,24 @@ PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "answer_v1.md"
 NOTHING_FOUND = "No passage was found to answer this from."
 _NOT_COVERED = "The passages found do not answer this question."
 _SNIPPET = 200
-_SQUARE = str.maketrans("【】", "[]")
+_SQUARE = str.maketrans("【】［］", "[][]")
 
-_CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.DOTALL)
-# A bracket that opens with a number, "passage" or "source" is taken as an attempt to cite.
-_MARKER = re.compile(
-    r"[\[【]\s*(?:(?:passages?|sources?)\s*[#.:]?\s*)?\d[^\[\]【】]*[\]】]", re.IGNORECASE
+# Fenced blocks and code spans, however many backticks open them.
+_CODE = re.compile(r"(```.*?```|~~~.*?~~~|``[^\n]*?``|`[^`\n]*`)", re.DOTALL)
+_OPEN, _CLOSE = r"[\[【［]", r"[\]】］]"
+_INSIDE = r"[^\[\]【】［］]*"
+_LABEL = (
+    r"(?:(?:see\s+)?(?:passage|source|reference|ref)s?\.?(?:\s*(?:number|num|no)\b\.?)?"
+    r"""\s*[#.:=-]?\s*["']?\s*|[#^]\s*)"""
 )
+# A bracket that opens with a number, or a label and a number, is taken as an attempt to cite.
+_MARKER = re.compile(rf"{_OPEN}\s*{_LABEL}?\d{_INSIDE}{_CLOSE}", re.IGNORECASE)
+_WORD_LABEL = re.compile(rf"{_OPEN}\s*\d[^\W\d_]")  # "[3D Viewport]"
+_PATTERN = re.compile(r"\[\^?0-9\]")  # a regular expression's digits; no passage is number 0
 _SPAN = r"\d+(?:\s*[-\u2013\u2014]\s*\d+)?"  # a number, or a range of them
-_PLAIN = re.compile(rf"[\[【]\s*{_SPAN}(?:\s*,\s*{_SPAN})*\s*[\]】]")
-_ONLY_MARKERS = re.compile(rf"(?:{_MARKER.pattern}[\s,;]*)+", re.IGNORECASE)
+_PLAIN = re.compile(rf"{_OPEN}\s*{_SPAN}(?:\s*,\s*{_SPAN})*\s*{_CLOSE}")
+# The one form that counts in code; a lone [0] there is an index.
+_IN_CODE = re.compile(rf"{_OPEN}\s*(?!0+\s*{_CLOSE})\d+\s*{_CLOSE}")
 
 
 class DraftAnswer(BaseModel):
@@ -91,19 +99,15 @@ def _ask(query: str, results: list[RetrievalResult], llm: BaseLLM) -> tuple[Draf
 def _cites(part: str, index: int) -> list[str]:
     """The citation attempts in one part of an answer split by `_CODE`; odd parts are code.
 
-    Code counts only when a span holds nothing but brackets, so that `x[1]` is an index. A lone
-    `[0]` in code is an index too, and `[0-9]` is a pattern anywhere: no passage is numbered 0.
+    Code is ignored, so that lists and indexes are not citations, except a span holding exactly
+    one bracketed number. Fenced blocks are always ignored.
     """
-    in_code = index % 2 == 1
-    if in_code:
-        inner = re.sub(r"\A[\w+-]*\n", "", part.strip("`")).strip()  # less a fence's language
-        if not _ONLY_MARKERS.fullmatch(inner):
+    if index % 2:
+        if part.startswith(("```", "~~~")):
             return []
-    return [
-        m
-        for m in _MARKER.findall(part)
-        if m != "[0-9]" and not (in_code and re.match(r"\[\s*0", m))
-    ]
+        inner = part.strip("`").strip()
+        return [inner] if _IN_CODE.fullmatch(inner) else []
+    return [m for m in _MARKER.findall(part) if not (_WORD_LABEL.match(m) or _PATTERN.fullmatch(m))]
 
 
 def _check(draft: DraftAnswer, passages: int) -> tuple[list[int], str | None]:

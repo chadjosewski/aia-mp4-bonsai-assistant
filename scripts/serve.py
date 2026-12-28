@@ -8,13 +8,16 @@ import logging
 import sys
 from pathlib import Path
 
-import yaml
+try:  # these take seconds to import, and Ctrl-C meanwhile should be as quiet as later
+    import yaml
 
-from mp4.answer import AnswerError, answer
-from mp4.config import load_settings
-from mp4.llm import CapReached, LLMError, MeterError, OpenAILLM, UsageMeter
-from mp4.pipeline import IndexMismatch, Pipeline
-from mp4.schemas import QAResponse
+    from mp4.answer import AnswerError, answer
+    from mp4.config import load_settings
+    from mp4.llm import CapReached, LLMError, MeterError, OpenAILLM, UsageMeter
+    from mp4.pipeline import IndexMismatch, Pipeline
+    from mp4.schemas import QAResponse
+except KeyboardInterrupt:
+    raise SystemExit(130) from None
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = ROOT / "config" / "baseline.yaml"

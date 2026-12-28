@@ -68,5 +68,10 @@ class CohereReranker(_ScoringReranker):
         except Exception as error:
             status = getattr(error, "status_code", None)
             why = f"status {status}" if status else type(error).__name__
-            raise RerankError(f"Cohere rerank failed ({why}): try again shortly") from error
+            advice = (
+                "the API key was refused, so check COHERE_API_KEY"
+                if status in (401, 403)
+                else "try again shortly"
+            )
+            raise RerankError(f"Cohere rerank failed ({why}): {advice}") from error
         return scores

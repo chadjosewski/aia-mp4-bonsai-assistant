@@ -45,17 +45,25 @@ class RerankerSettings(_Strict):
 
 def check_endpoint(base_url: str | None, api_key_env: str) -> None:
     """Refuse settings that would send the OpenAI key elsewhere, or OpenAI calls past the meter."""
+    # One exact name each way: other variables hold OpenAI keys too, and Windows ignores case.
     if base_url is None:
+        if api_key_env != "OPENAI_API_KEY":
+            raise ValueError("without a base_url the call goes to OpenAI: use OPENAI_API_KEY")
         return
     url = base_url.strip()
+    # The HTTP library rewrites other scripts' dots and letters, and may decode "%": a host
+    # written that way would not be the one checked here.
+    if not url.isascii() or "%" in url or "\\" in url:
+        raise ValueError("llm.base_url must be plain ASCII, without % or backslashes")
     host = (urlsplit(url if "//" in url else f"//{url}").hostname or "").rstrip(".")
     if not host:
         raise ValueError("llm.base_url must be a server's address, or left out to use OpenAI")
     if host == "api.openai.com" or host.endswith(".api.openai.com"):
         raise ValueError(f"leave base_url out to use OpenAI, rather than naming {base_url}")
-    if api_key_env == "OPENAI_API_KEY":
+    if api_key_env != "LOCAL_LLM_API_KEY":
         raise ValueError(
-            "OPENAI_API_KEY is only ever sent to OpenAI: with a base_url, use LOCAL_LLM_API_KEY"
+            "with a base_url the key must come from LOCAL_LLM_API_KEY: OPENAI_API_KEY and other "
+            "OpenAI keys are only ever sent to OpenAI"
         )
 
 
