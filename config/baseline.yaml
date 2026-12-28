@@ -1,0 +1,15 @@
+chunker:
+  kind: fixed
+  size: 200
+  overlap: 40
+embedder:
+  model: all-MiniLM-L6-v2
+retriever:
+  kind: dense
+reranker:
+  model: null
+llm:
+  model: gpt-5.4-mini
+  base_url: null
+  api_key_env: OPENAI_API_KEY
+top_k: 5
