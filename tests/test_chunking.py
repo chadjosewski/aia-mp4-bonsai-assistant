@@ -210,3 +210,63 @@ def test_count_tokens_skips_special_tokens_and_does_not_warn(monkeypatch, caplog
 def test_importing_the_module_loads_no_tokenizer():
     code = "import sys, mp4.chunking; sys.exit('transformers' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+@pytest.fixture
+def bert(monkeypatch, tmp_path):
+    """The real BERT tokenizer behind `count_tokens`, with a vocabulary small enough to force
+    subword splits: "wall" is one piece only at the start of a word."""
+    from transformers import BertTokenizer
+
+    letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+    vocab = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "wall", ".", "-", "/"]
+    vocab += [*letters, *("##" + c for c in letters)]
+    path = tmp_path / "vocab.txt"
+    path.write_text("\n".join(vocab), encoding="utf-8")
+    tokenizer = BertTokenizer(vocab=str(path))
+    assert tokenizer.tokenize("wall bwall") == ["wall", "b", "##w", "##a", "##l", "##l"]
+    monkeypatch.setattr(chunking, "_tokenizer", lambda: tokenizer)
+
+
+# Everything Python calls a space. The tokenizer deletes some of these instead of splitting there.
+SPACES = [chr(i) for i in range(sys.maxunicode + 1) if chr(i).isspace()]
+
+
+def test_summed_word_counts_never_understate_the_joined_text(bert):
+    for space in SPACES:
+        text = space.join(["wall", "slab", "wall", "b-wall.", "wall"])
+        summed = sum(count_tokens(word) for word in chunking._WORD.findall(text))
+        assert count_tokens(text) <= summed, repr(space)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("space", SPACES, ids=lambda c: f"U+{ord(c):04X}")
+def test_the_cap_holds_whatever_separates_the_words(bert, kind, space):
+    content = space.join(["wall", "slab"] * 30)
+    chunks = build(kind, size=10, overlap=4, counter=None).chunk(make_document(content))
+    assert all(count_tokens(c.content) <= 10 for c in chunks)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("size,overlap", [(7, 0), (7, 4), (11, 6), (30, 10)])
+def test_the_cap_holds_when_a_long_word_is_cut(bert, kind, size, overlap):
+    long_words = ["bwallwallx", "wall" * 9, "a/wallwall-wallwall." * 3]
+    content = " ".join(f"wall {word} slab." for word in long_words)
+    for text in ("bwallwallx", content):
+        assert_capped_and_complete(build(kind, size, overlap, counter=None), text, size)
+
+
+def assert_capped_and_complete(chunker, content, size):
+    chunks = chunker.chunk(make_document(content))
+    assert all(count_tokens(c.content) <= size for c in chunks)
+    covered = set()
+    for chunk in chunks:
+        start, end = chunk.metadata["start_char"], chunk.metadata["end_char"]
+        assert content[start:end] == chunk.content
+        covered.update(range(start, end))
+    assert all(i in covered for i, c in enumerate(content) if not c.isspace())
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_control_characters_alone_give_no_chunks(kind):
+    assert build(kind).chunk(make_document("\x0c \x1c\n\n\x0b")) == []

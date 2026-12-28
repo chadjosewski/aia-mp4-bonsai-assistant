@@ -1,8 +1,9 @@
 """Cut a Document into chunks of at most `size` tokens, only ever between words.
 
-A word longer than the cap on its own is the one thing that gets cut inside. Each distinct word is
-counted once and chunk sizes are sums of those counts: the MiniLM tokenizer splits on whitespace
-before anything else, so the sum matches the count of the joined text.
+A word longer than the cap on its own is the one thing that gets cut inside, and two parts of it
+never share a chunk, because rejoined they can tokenize into more pieces than they did apart. Each
+distinct word is counted once and chunk sizes are sums of those counts. That never understates the
+joined text as long as words are separated only where the MiniLM tokenizer separates them too.
 """
 
 import re
@@ -22,7 +23,7 @@ TOKENIZER = "sentence-transformers/all-MiniLM-L6-v2"
 
 # Python counts these control characters as spaces but the tokenizer deletes them, which would
 # let two "words" fuse into one that costs more than its parts.
-_WORD = re.compile(r"(?:\S|[\x1c-\x1f\x85])+")
+_WORD = re.compile(r"(?:\S|[\x0b\x0c\x1c-\x1f\x85])+")
 _SENTENCE_END = re.compile(r"[.!?][\"'\u201d\u2019)\]]*$")
 
 # How strong the break before a word is; the recursive chunker tries them in this order.
@@ -99,6 +100,8 @@ class _WordChunker(BaseChunker):
         words: list[_Word] = []
         previous_end = 0
         for match in _WORD.finditer(content):
+            if match.group().isspace():
+                continue  # only deleted control characters: nothing to put in a chunk
             gap = content[previous_end : match.start()]
             if gap.count("\n") >= 2:
                 strength = _PARAGRAPH
@@ -127,7 +130,8 @@ class _WordChunker(BaseChunker):
         """Cut a span into runs of as many words as fit under the cap."""
         spans, first, total = [], span[0], 0
         for i in range(*span):
-            if i > first and total + words[i].tokens > self.size:
+            cut_word = words[i].break_before == _INSIDE_WORD
+            if i > first and (cut_word or total + words[i].tokens > self.size):
                 spans.append((first, i))
                 first, total = i, 0
             total += words[i].tokens
@@ -149,9 +153,10 @@ class _OverlappingChunker(_WordChunker):
         total = 0
         for piece in pieces:
             tokens = _total(words, piece)
-            if held and total + tokens > self.size:
+            cut_word = words[piece[0]].break_before == _INSIDE_WORD
+            if held and (cut_word or total + tokens > self.size):
                 spans.append((held[0][0][0], held[-1][0][1]))
-                while held and (total > self.overlap or total + tokens > self.size):
+                while held and (cut_word or total > self.overlap or total + tokens > self.size):
                     total -= held.pop(0)[1]
             held.append((piece, tokens))
             total += tokens
@@ -184,7 +189,8 @@ class RecursiveChunker(_OverlappingChunker):
 
     def _split(self, words: list[_Word], span: Span, strength: int) -> list[Span]:
         lo, hi = span
-        if hi - lo == 1 or _total(words, span) <= self.size:
+        cut_word = any(w.break_before == _INSIDE_WORD for w in words[lo + 1 : hi])
+        if hi - lo == 1 or (not cut_word and _total(words, span) <= self.size):
             return [span]
         edges = [lo, *(i for i in range(lo + 1, hi) if words[i].break_before <= strength), hi]
         return [
@@ -218,7 +224,8 @@ class SemanticChunker(_WordChunker):
         first, total = 0, _total(words, sentences[0])
         for (lo, hi), distance in zip(sentences[1:], distances, strict=True):
             tokens = _total(words, (lo, hi))
-            if distance > threshold or total + tokens > self.size:
+            cut_word = words[lo].break_before == _INSIDE_WORD
+            if cut_word or distance > threshold or total + tokens > self.size:
                 spans.append((first, lo))
                 first, total = lo, 0
             total += tokens
