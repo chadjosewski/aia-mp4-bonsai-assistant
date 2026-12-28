@@ -29,6 +29,7 @@ markdown_extensions:
   - pymdownx.keys:
       key_map:
         numpad-7: "Numpad 7"
+        numpad-slash: "Numpad /"
 nav:
 - Home:
   - index.md
@@ -155,8 +156,86 @@ def test_markup_is_cleaned_and_wording_kept(tmp_path):
     assert "**Windows**\n\n```powershell\ndir <name> ++a++\n```" in text
     assert "[code listing of 41 lines omitted]" in text
     assert "Keep `<name>` and `[a](b)` as typed." in text
-    for gone in ("![", "<video", "<div", "<!--", "Next chapter", "x = 3", "Tested on", "{ "):
+    for gone in ("![", "<video", "<div", "<!--", "Next chapter", "x = 3", "{ "):
         assert gone not in text
+
+
+def test_only_the_included_banner_is_dropped(tmp_path):
+    chapter = (
+        f'## Draw\n\n--8<-- "tested-on.md"\n\n{LONG}\n\n'
+        '<div class="tested-on" markdown>\n**Status** Announced, not released.\n</div>\n\n'
+        '<div class="tested-on" markdown>\n**Tested on** 1.0, by script only.\n</div>\n'
+    )
+    text = by_title(curate(make_book(tmp_path, chapter=chapter)))["Draw"].text
+    assert "Tested on something" not in text
+    assert "**Status** Announced, not released." in text
+    assert "**Tested on** 1.0, by script only." in text
+    assert "<div" not in text
+
+
+def test_numpad_keys_are_named_by_the_books_key_map(tmp_path):
+    chapter = f"## Draw\n\nPress ++numpad-slash++ or ++ctrl+numpad-7++. {LONG}\n"
+    text = by_title(curate(make_book(tmp_path, chapter=chapter)))["Draw"].text
+    assert "Press Numpad / or Ctrl+Numpad 7." in text
+
+
+def test_code_in_a_numbered_step_stays_in_the_step(tmp_path):
+    long_listing = "".join(f"    x = {i}\n" for i in range(41))
+    chapter = (
+        f"## Draw\n\n1. {LONG}\n\n    ```\n    git status\n      indented\n    ```\n\n"
+        f"2. Then this.\n\n    ```python\n{long_listing}    ```\n\n3. Done.\n"
+    )
+    text = by_title(curate(make_book(tmp_path, chapter=chapter)))["Draw"].text
+    assert "\n\n    ```\n    git status\n      indented\n    ```\n\n2. Then this." in text
+    assert "\n\n    [code listing of 41 lines omitted]\n\n3. Done." in text
+
+
+def test_an_unclosed_code_fence_is_refused(tmp_path):
+    book = make_book(tmp_path, chapter=f"## Draw\n\n{LONG}\n\n```text\nnever closed\n")
+    with pytest.raises(ValueError, match="v1-part-01/001.md: unclosed code fence"):
+        curate(book)
+
+
+def test_a_listing_absent_from_the_source_is_noted(tmp_path):
+    missing = "project/harbour/standard/pre-commit"
+    chapter = f'## Draw\n\n{LONG}\n\n```sh\n--8<-- "{missing}"\n```\n'
+    text = by_title(curate(make_book(tmp_path, chapter=chapter)))["Draw"].text
+    assert f"```sh\n[{missing} is kept with the example files and is not part of this text]" in text
+
+
+def test_a_long_chapter_section_is_split_at_its_subheadings(tmp_path):
+    words = "word " * 800
+    short = "word " * 400
+    chapter = (
+        f"## Long part\n\n{LONG}\n\n### First step\n\n{words}\n\n"
+        f"```text\n### not a heading\n```\n\n#### Detail\n\n{LONG}\n\n"
+        f"### First step\n\n{words}\n\n### Checkpoint\n\n{LONG}\n\n"
+        f"## Short part\n\n{short}\n\n### Kept inside\n\n{short}\n\n"
+        f"## Common problems\n\n### Walls\n\n{words}\n\n### Doors\n\n{words}\n\n"
+        f"## No subheadings\n\n{words}{words}\n"
+    )
+    reference = f"## Panel\n\n{words}{words}\n"
+    sections = curate(make_book(tmp_path, chapter=chapter, reference=reference))
+    base = "v9.0.0/v1-part-01/001/"
+    assert [s.id.removeprefix(base) for s in sections if s.page == "v1-part-01/001.md"] == [
+        "long-part",
+        "long-part/first-step",
+        "long-part/first-step-2",
+        "long-part/checkpoint",
+        "short-part",
+        "common-problems/walls",
+        "common-problems/doors",
+        "no-subheadings",
+    ]
+    found = {s.id.removeprefix(base): s for s in sections}
+    first = found["long-part/first-step"]
+    assert first.title == "First step"
+    assert first.heading_path == ["1. Walls", "Long part", "First step"]
+    assert "### not a heading" in first.text and "#### Detail" in first.text
+    assert found["long-part"].text == LONG.strip()
+    assert "### Kept inside" in found["short-part"].text
+    assert found["long-part/checkpoint"].reason == "checkpoint"
+    assert found["common-problems/doors"].content_type == "troubleshooting"
 
 
 def test_a_heading_inside_code_is_not_a_heading(tmp_path):

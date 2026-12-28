@@ -22,6 +22,8 @@ Verdict = Literal["keep", "exclude"]
 
 MIN_WORDS = 25
 MAX_CODE_LINES = 40
+# A longer chapter section is judged part by part, at its `###` headings.
+SPLIT_OVER_WORDS = 1500
 
 # Listings the pages include from the example-files repository, which is not part of the
 # book's source. Any other include that cannot be found is a mistake and stops the run.
@@ -40,10 +42,10 @@ DEFINITION = re.compile(r"^(\s*):\s+(\S.*)$")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)((?:(?!\n\s*\n).)+?)(?<!`)\1(?!`)", re.DOTALL)
 HELD = re.compile(r"\x00(\d+)\x00")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-# Whole elements that go with their contents. Reading lists only point at other pages, and
-# the "tested on" box is the same banner on every chapter.
+# Whole elements that go with their contents. Reading lists only point at other pages.
+# A "tested-on" box written in a page stays: it holds that page's own status and caveats.
 DROPPED_ELEMENT = re.compile(
-    r'<div class="(?:reading-list|tested-on)"[^>]*>.*?</div>'
+    r'<div class="reading-list"[^>]*>.*?</div>'
     r"|<(video|figure|iframe)\b[^>]*>.*?</\1>",
     re.DOTALL,
 )
@@ -248,7 +250,7 @@ def _clean_prose(text: str, key_map: dict[str, str]) -> str:
     return HELD.sub(lambda m: held[int(m[1])], text)
 
 
-def _clean(lines: list[str], key_map: dict[str, str]) -> list[tuple[bool, str]]:
+def _clean(lines: list[str], key_map: dict[str, str], page: str) -> list[tuple[bool, str]]:
     """The page as (is code, text) chunks, so that headings are only looked for in prose."""
     chunks: list[tuple[bool, str]] = []
     prose: list[str] = []
@@ -273,15 +275,14 @@ def _clean(lines: list[str], key_map: dict[str, str]) -> list[tuple[bool, str]]:
         if _closes(line, fence):
             fence = ""
             body = len(code) - 2
+            # The indentation stays, so that a listing inside a list step remains part of it.
             if body > MAX_CODE_LINES:
-                prose.append(f"[code listing of {body} lines omitted]")
+                indent = code[0][: len(code[0]) - len(code[0].lstrip())]
+                prose.append(f"{indent}[code listing of {body} lines omitted]")
             else:
-                indent = len(code[0]) - len(code[0].lstrip())
-                chunks.append(
-                    (True, "\n".join(x[indent:] if x[:indent].isspace() else x for x in code))
-                )
+                chunks.append((True, "\n".join(code)))
     if fence:
-        chunks.append((True, "\n".join(code)))
+        raise ValueError(f"{page}: unclosed code fence")
     flush_prose()
     return chunks
 
@@ -313,6 +314,25 @@ def _split(chunks: list[tuple[bool, str]], levels: range) -> tuple[str, list]:
     return title, pieces
 
 
+def _split_long(headings: list[str], marked: str) -> list[tuple[list[str], str]]:
+    """A long section as its opening and its `###` parts; a shorter one as it is."""
+    if _count_words(LABEL.sub(r"\1", marked)) <= SPLIT_OVER_WORDS:
+        return [(headings, marked)]
+    parts: list[tuple[list[str], list[str]]] = [(headings, [])]
+    fence = ""
+    for line in marked.split("\n"):
+        if fence:
+            if _closes(line, fence):
+                fence = ""
+        elif opened := FENCE.match(line):
+            fence = opened[1]
+        elif (heading := HEADING.match(line)) and len(heading[1]) == 3:
+            parts.append(([*headings, _plain(heading[2])], []))
+            continue
+        parts[-1][1].append(line)
+    return [(path, "\n".join(body).strip("\n")) for path, body in parts]
+
+
 def _count_words(text: str) -> int:
     """Words as a reader counts them: table rules and list markers are not words."""
     return sum(any(c.isalnum() for c in token) for token in text.split())
@@ -325,11 +345,14 @@ def _is_register(text: str) -> bool:
     return coded * 2 > len(subheadings)
 
 
-def _exclusion(title: str, marked: str, kind: str) -> str:
-    """Why the rule would leave a section out, or an empty string."""
-    name = title.lower()
-    if match := re.match(r"(checkpoint|next|summary)$", name):
-        return match[1]
+def _exclusion(titles: list[str], marked: str, kind: str) -> str:
+    """Why the rule would leave a section out, or an empty string.
+
+    `titles` are the headings the section sits under: a part of a checkpoint is one too.
+    """
+    for title in titles:
+        if match := re.match(r"(checkpoint|next|summary)$", title.lower()):
+            return match[1]
     if kind == "appendix" and _is_register(marked):
         return "register of sheets"
     if LABEL.search(marked) and _count_words(LABEL.sub("", marked)) < 5:
@@ -339,13 +362,14 @@ def _exclusion(title: str, marked: str, kind: str) -> str:
     return ""
 
 
-def _content_type(title: str, text: str, kind: str) -> ContentType:
-    name = title.lower()
-    if re.match(r"(common problems|troubleshooting|what can go wrong|when .*(wrong|shows))", name):
+def _content_type(titles: list[str], text: str, kind: str) -> ContentType:
+    names = [title.lower() for title in titles]
+    problems = r"(common problems|troubleshooting|what can go wrong|when .*(wrong|shows))"
+    if any(re.match(problems, name) for name in names):
         return "troubleshooting"
-    if kind != "chapter" or name.endswith("in full"):
+    if kind != "chapter" or any(name.endswith("in full") for name in names):
         return "reference"
-    if name.startswith("concepts"):
+    if any(name.startswith("concepts") for name in names):
         return "concept"
     prose = re.sub(r"(?ms)^\s*(```|~~~).*?^\s*\1", "", text)
     return "procedure" if re.search(r"(?m)^\s*\d+\.\s", prose) else "concept"
@@ -364,7 +388,7 @@ def _curate_page(
     lines = _resolve_includes(book, FRONT_MATTER.sub("", text, count=1).split("\n"), page)
     kind = {"reference": "reference", "appendices": "appendix"}.get(page.split("/")[0], "chapter")
     levels = range(2, 5) if kind == "reference" else range(2, 3)
-    chapter, pieces = _split(_clean(_flatten(lines), key_map), levels)
+    chapter, pieces = _split(_clean(_flatten(lines), key_map, page), levels)
 
     volume = labels[0] if labels else ""
     part = labels[1] if len(labels) > 1 else volume
@@ -373,35 +397,44 @@ def _curate_page(
 
     sections = []
     used: Counter = Counter()
+
+    def unique(anchor: str) -> str:
+        # Merged chapters repeat headings; the site tells their anchors apart by number.
+        used[anchor] += 1
+        return f"{anchor}-{used[anchor]}" if used[anchor] > 1 else anchor
+
     for headings, body in pieces:
         marked = re.sub(r"\n{3,}", "\n\n", "\n".join(body)).strip("\n")
         if not marked.strip():
             continue
-        title = headings[-1] if headings else "Introduction"
-        clean = LABEL.sub(r"\1", marked)
-        reason = _exclusion(title, marked, kind)
-        # Merged chapters repeat headings; the site tells their anchors apart by number.
-        anchor = _slug(" ".join(headings or [title]))
-        used[anchor] += 1
-        if used[anchor] > 1:
-            anchor = f"{anchor}-{used[anchor]}"
-        sections.append(
-            Section(
-                id=f"{version}/{page.removesuffix('.md')}/{anchor}",
-                page=page,
-                volume=volume,
-                part=part,
-                chapter=chapter,
-                title=title,
-                heading_path=[chapter, *(headings or [title])],
-                kind=kind,
-                content_type="excluded" if reason else _content_type(title, clean, kind),
-                text=clean,
-                words=_count_words(clean),
-                verdict="exclude" if reason else "keep",
-                reason=reason or "default",
+        headings = headings or ["Introduction"]
+        anchor = unique(_slug(" ".join(headings)))
+        parts = _split_long(headings, marked) if kind == "chapter" else [(headings, marked)]
+        for path, part_text in parts:
+            if not part_text.strip():
+                continue
+            own = anchor if path == headings else unique(f"{anchor}/{_slug(path[-1])}")
+            # A panel's parent headings say where it is, not what kind of section it is.
+            titles = path if kind == "chapter" else path[-1:]
+            clean = LABEL.sub(r"\1", part_text)
+            reason = _exclusion(titles, part_text, kind)
+            sections.append(
+                Section(
+                    id=f"{version}/{page.removesuffix('.md')}/{own}",
+                    page=page,
+                    volume=volume,
+                    part=part,
+                    chapter=chapter,
+                    title=path[-1],
+                    heading_path=[chapter, *path],
+                    kind=kind,
+                    content_type="excluded" if reason else _content_type(titles, clean, kind),
+                    text=clean,
+                    words=_count_words(clean),
+                    verdict="exclude" if reason else "keep",
+                    reason=reason or "default",
+                )
             )
-        )
     return sections
 
 
