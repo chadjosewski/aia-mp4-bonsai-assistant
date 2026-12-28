@@ -21,9 +21,11 @@ _SQUARE = str.maketrans("【】［］", "[][]")
 _CODE = re.compile(r"(```.*?```|~~~.*?~~~|``[^\n]*?``|`[^`\n]*`)", re.DOTALL)
 _OPEN, _CLOSE = r"[\[【［]", r"[\]】］]"
 _INSIDE = r"[^\[\]【】［］]*"
+# Each run of spaces has one place to go: two neighbouring \s* would share a run in every possible
+# way before giving up, which takes ages on a long one.
 _LABEL = (
     r"(?:(?:see\s+)?(?:passage|source|reference|ref)s?\.?(?:\s*(?:number|num|no)\b\.?)?"
-    r"""\s*[#.:=-]?\s*["']?\s*|[#^]\s*)"""
+    r"""(?:\s*[#.:=-])?(?:\s*["'])?\s*|[#^]\s*)"""
 )
 # A bracket that opens with a number, or a label and a number, is taken as an attempt to cite.
 _MARKER = re.compile(rf"{_OPEN}\s*{_LABEL}?\d{_INSIDE}{_CLOSE}", re.IGNORECASE)
@@ -142,7 +144,8 @@ def _without_markers(text: str) -> str:
             for marker in found:
                 part = part.replace(marker, "\0")
             parts[index] = part
-    return re.sub(r"(?:[ \t]*\0)+", "", "".join(parts)).strip()
+    # Starting only where a run of spaces starts, so that a long run is read once.
+    return re.sub(r"(?<![ \t])(?:[ \t]*\0)+", "", "".join(parts)).strip()
 
 
 def _citation(number: int, result: RetrievalResult) -> Citation:

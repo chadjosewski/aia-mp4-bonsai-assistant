@@ -7,7 +7,7 @@ from typing import Literal, Self
 from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .schemas import RetrieverKind
 
@@ -50,7 +50,7 @@ def check_endpoint(base_url: str | None, api_key_env: str) -> None:
         if api_key_env != "OPENAI_API_KEY":
             raise ValueError("without a base_url the call goes to OpenAI: use OPENAI_API_KEY")
         return
-    url = base_url.strip()
+    url = base_url
     # The HTTP library rewrites other scripts' dots and letters, and may decode "%": a host
     # written that way would not be the one checked here.
     if not url.isascii() or "%" in url or "\\" in url:
@@ -60,6 +60,8 @@ def check_endpoint(base_url: str | None, api_key_env: str) -> None:
         raise ValueError("llm.base_url must be a server's address, or left out to use OpenAI")
     if host == "api.openai.com" or host.endswith(".api.openai.com"):
         raise ValueError(f"leave base_url out to use OpenAI, rather than naming {base_url}")
+    if not url.lower().startswith(("http://", "https://")):
+        raise ValueError(f"llm.base_url needs a scheme, as in http://{url.lstrip('/')}")
     if api_key_env != "LOCAL_LLM_API_KEY":
         raise ValueError(
             "with a base_url the key must come from LOCAL_LLM_API_KEY: OPENAI_API_KEY and other "
@@ -72,6 +74,11 @@ class LLMSettings(_Strict):
     base_url: str | None = None
     # The name of the variable, never the key itself.
     api_key_env: Literal["OPENAI_API_KEY", "LOCAL_LLM_API_KEY"] = "OPENAI_API_KEY"
+
+    @field_validator("base_url")
+    @classmethod
+    def _stripped(cls, url: str | None) -> str | None:
+        return None if url is None else url.strip()
 
     @model_validator(mode="before")
     @classmethod

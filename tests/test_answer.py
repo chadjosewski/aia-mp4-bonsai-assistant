@@ -233,6 +233,19 @@ def test_an_uncovered_answer_citing_a_missing_passage_is_retried(pipeline):
     assert answer(QUERY, pipeline, fake).answer == "Not here."
 
 
+@pytest.mark.parametrize(
+    "opening",
+    ["", "[", "[ref", "[see", "[see passage", "[passage number", '[passage="', "[#", "[1", "[1, 2"],
+)
+@pytest.mark.parametrize("covered", [True, False])
+def test_long_runs_of_spaces_do_not_slow_the_citation_check(pipeline, opening, covered):
+    text = f"Walls [1]. {opening}{' ' * 10_000}end"
+    fake = FakeLLM([draft(text, covered), draft(text, covered)])
+    started = time.perf_counter()
+    answer(QUERY, pipeline, fake)
+    assert time.perf_counter() - started < 0.5
+
+
 def test_no_passages_means_not_covered_without_asking_the_model():
     fake = FakeLLM([])
     response = answer(QUERY, Pipeline(settings(), [], None), fake)
@@ -588,6 +601,22 @@ def test_a_host_that_could_be_read_two_ways_is_refused(meter, url):
     unchecked = LOCAL.model_copy(update={"base_url": url})
     with pytest.raises(ValueError, match="base_url"):
         OpenAILLM(unchecked, meter)
+
+
+@pytest.mark.parametrize("url", ["localhost:8080/v1", "//localhost:8080/v1", "ftp://localhost/v1"])
+def test_a_base_url_without_an_http_scheme_is_refused(meter, url):
+    with pytest.raises(ValueError, match=r"needs a scheme.*http://"):
+        LLMSettings(model="m", base_url=url)
+    with pytest.raises(ValueError, match="needs a scheme"):
+        OpenAILLM(LOCAL.model_copy(update={"base_url": url}), meter)
+
+
+def test_spaces_around_a_base_url_are_stripped_and_the_result_is_used(monkeypatch):
+    config = LLMSettings(model="m", base_url="  http://localhost:8080/v1 \n")
+    assert config.base_url == "http://localhost:8080/v1"
+    server = Server(monkeypatch, completion())
+    OpenAILLM(config, None).generate("p", "s")
+    assert str(server.requests[0].url) == "http://localhost:8080/v1/chat/completions"
 
 
 def test_an_empty_base_url_is_refused():
