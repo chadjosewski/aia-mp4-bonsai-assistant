@@ -33,11 +33,11 @@ from pydantic import BaseModel
 
 from .base import BaseLLM
 from .config import LLMSettings, check_endpoint
+from .files import retried
 
 _TIMEOUT_S = 120  # long enough for a slow local model
 _OPENAI_URL = "https://api.openai.com/v1"
 _LOCK_WAIT_S = 30
-_REPLACE_WAIT_S = 5  # how long to wait for a file that something else has open
 # The request never left, so nothing can be billed. Named, not imported: these belong to
 # whichever HTTP library the SDK is built on.
 _NEVER_SENT = {"ConnectError", "ConnectTimeout", "PoolTimeout"}
@@ -139,7 +139,7 @@ class UsageMeter:
             partial = self.path.with_name(f"{self.path.name}.{os.getpid()}.partial")
             try:
                 partial.write_text(json.dumps(usage), encoding="utf-8")
-                _retried(lambda: os.replace(partial, self.path))
+                retried(lambda: os.replace(partial, self.path))
             finally:
                 partial.unlink(missing_ok=True)  # still there only if it was not saved
 
@@ -160,7 +160,7 @@ class UsageMeter:
 
     def _read(self) -> dict:
         try:
-            usage = json.loads(_retried(lambda: self.path.read_text(encoding="utf-8")))
+            usage = json.loads(retried(lambda: self.path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return {"input_tokens": 0, "output_tokens": 0, "calls": []}
         except ValueError as error:  # starting again from zero would forget what was spent
@@ -173,22 +173,6 @@ class UsageMeter:
         ):
             raise MeterError(f"the usage file {self.path} does not hold token counts")
         return usage
-
-
-def _retried[T](action: Callable[[], T]) -> T:
-    """Run a file operation, trying again while something else holds the file.
-
-    Windows refuses to replace a file that is open, as it may briefly be in a virus scanner.
-    """
-    deadline, pause = time.monotonic() + _REPLACE_WAIT_S, 0.001
-    while True:
-        try:
-            return action()
-        except PermissionError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(pause)
-            pause = min(2 * pause, 0.05)
 
 
 def _estimate_tokens(request: dict) -> int:

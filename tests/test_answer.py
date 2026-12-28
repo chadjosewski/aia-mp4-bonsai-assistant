@@ -15,7 +15,7 @@ import openai
 import pytest
 import yaml
 
-from mp4 import chunking, llm
+from mp4 import chunking, files, llm
 from mp4.answer import NOTHING_FOUND, AnswerError, DraftAnswer, answer, build_prompt
 from mp4.config import LLMSettings, Settings, load_settings
 from mp4.llm import (
@@ -458,7 +458,7 @@ def test_saving_is_retried_while_something_else_holds_the_file(monkeypatch, tmp_
 
 
 def test_saving_gives_up_after_a_bounded_time(monkeypatch, tmp_path):
-    monkeypatch.setattr(llm, "_REPLACE_WAIT_S", 0.05)
+    monkeypatch.setattr(files, "REPLACE_WAIT_S", 0.05)
     meter = UsageMeter(tmp_path / "usage.json")
     meter.record(1, 1)
     refusing_replace(monkeypatch, 10**9)

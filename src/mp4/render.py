@@ -5,23 +5,26 @@ word, in reading order, and nothing that is not book text. Page furniture, hyphe
 ligatures are all off for that reason. `compare` checks the result word for word.
 
 Rendering needs the `pdf` extra. Its imports are inside the functions, so that the rest of the
-package works without it.
+package works without it, and `require_pdf_extra` says what to install when one of them fails.
 """
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import hashlib
 import html
+import io
 import os
 import re
 import unicodedata
 from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
 import pymupdf
 
+from . import files
 from .curate import Review, Section, Verdict, _slug, apply_review
 from .load import load_pdf
 
@@ -53,10 +56,39 @@ thead { display: table-row-group; }
 tr { break-inside: avoid; }
 /* Markers drawn outside the text are read back away from their items. */
 ol, ul { list-style-position: inside; padding-left: 16pt; }
+ul { list-style-type: disc; }
 /* A line wrapped at a hyphen or slash is read back with a space in the middle of the word. */
 .word { white-space: nowrap; }
 blockquote { border-left: 2pt solid #888; margin-left: 0; padding-left: 8pt; }
 """
+
+
+class MissingDependency(RuntimeError):
+    """Something that building the PDFs needs is not installed."""
+
+
+class OutputLocked(RuntimeError):
+    """A file that was to be replaced is held open by something else."""
+
+
+def require_pdf_extra() -> None:
+    """Import what a build needs, so that a lack of it is reported before anything is written."""
+    banner = io.StringIO()  # WeasyPrint prints advice of its own before it raises
+    try:
+        with contextlib.redirect_stdout(banner):
+            import markdown_it  # noqa: F401
+            import openpyxl  # noqa: F401
+            import weasyprint  # noqa: F401
+    except ImportError as error:
+        raise MissingDependency(
+            f"Building the PDFs needs the `pdf` extra: run `uv sync --extra pdf`. ({error})"
+        ) from error
+    except OSError as error:
+        raise MissingDependency(
+            "WeasyPrint cannot load its system libraries. Install Pango and the DejaVu fonts "
+            "(Debian, Ubuntu or WSL: `sudo apt install libpango-1.0-0 libpangoft2-1.0-0 "
+            f"fonts-dejavu`). Windows does not ship Pango, so build under WSL there. ({error})"
+        ) from error
 
 
 def approved(
@@ -100,8 +132,10 @@ def read_author_calls(xlsx: Path) -> dict[str, str]:
                 raise ValueError(f"{xlsx.name}: tab {tab!r} has no column {missing[0]!r}")
             call_at, id_at = header.index("Your call"), header.index("ID")
             for row in rows:
-                raw = str(row[call_at] or "").strip()
-                ident = str(row[id_at] or "").strip()
+                # `0` and `FALSE` are values that someone typed, not an empty cell.
+                raw, ident = (
+                    "" if v is None else str(v).strip() for v in (row[call_at], row[id_at])
+                )
                 if not ident:
                     if raw:
                         raise ValueError(f"{xlsx.name}: {tab!r} has the call {raw!r} with no ID")
@@ -179,6 +213,39 @@ def _unbroken(text: str) -> str:
     return "".join(parts)
 
 
+# A word that starts like a Windows path: its backslashes separate folders and escape nothing.
+WINDOWS_PATH = re.compile(r"""[("'\[*_]*(?:[A-Za-z]:\\|\\\\|%\w+%\\|\.{1,2}\\)""")
+# Asterisks that are never emphasis: between two letters or digits (a product or a glob), and the
+# one that starts a file pattern such as *.ifc.
+ASTERISKS_AS_TEXT = re.compile(r"""(?<=[^\W_])\*+(?=[^\W_])|(?<![^\s("'/])\*(?=\.\w)""")
+
+
+def _path_backslash(state, silent: bool) -> bool:
+    if state.src[state.pos] != "\\":
+        return False
+    start = state.pos
+    while start > 0 and not state.src[start - 1].isspace():
+        start -= 1
+    if not WINDOWS_PATH.match(state.src, start):
+        return False
+    # The character after it is taken too, so that `\*` cannot open emphasis.
+    taken = state.src[state.pos : state.pos + 2].rstrip()
+    if not silent:
+        state.pending += taken
+    state.pos += len(taken)
+    return True
+
+
+def _literal_asterisks(state, silent: bool) -> bool:
+    match = ASTERISKS_AS_TEXT.match(state.src, state.pos)
+    if not match:
+        return False
+    if not silent:
+        state.pending += match[0]
+    state.pos = match.end()
+    return True
+
+
 def _markdown():
     from markdown_it import MarkdownIt
 
@@ -203,6 +270,8 @@ def _markdown():
     def code_block(renderer, tokens, index, options, env) -> str:
         return f"<pre><code>{_unbroken(tokens[index].content)}</code></pre>\n"
 
+    parser.inline.ruler.before("escape", "path_backslash", _path_backslash)
+    parser.inline.ruler.before("emphasis", "literal_asterisks", _literal_asterisks)
     parser.core.ruler.push("book_adjustments", adjust)
     parser.add_render_rule("text", lambda r, tokens, i, o, e: _unbroken(tokens[i].content))
     parser.add_render_rule(
@@ -213,7 +282,7 @@ def _markdown():
     return parser
 
 
-@contextmanager
+@contextlib.contextmanager
 def _fixed_font_dates() -> Iterator[None]:
     """The fonts embedded in a PDF are cut down by fontTools, which stamps them with the time."""
     before = os.environ.get("SOURCE_DATE_EPOCH")
@@ -238,9 +307,13 @@ def _fits(pdf: Path) -> bool:
 
 
 def render_chapter(sections: list[Section], out: Path, notice: str) -> Path:
-    """Write one chapter's sections to `out`. The notice goes in the metadata only."""
+    """Write one chapter's sections to `out`. The notice goes in the metadata only.
+
+    `out` is replaced only by a finished file that fits its pages.
+    """
     if not sections:
         raise ValueError(f"{out.name}: no sections to render")
+    require_pdf_extra()
     from weasyprint import CSS, HTML
 
     markdown = _markdown()
@@ -256,52 +329,206 @@ def render_chapter(sections: list[Section], out: Path, notice: str) -> Path:
         f"</head><body>{''.join(body)}</body></html>"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
-    for size in PAGE_SIZES:
-        # No dates are given and the identifier comes from the content: a rebuild is identical.
-        with _fixed_font_dates():
-            HTML(string=document).write_pdf(
-                out,
-                stylesheets=[CSS(string=f"{STYLE}@page {{ size: {size}; }}")],
-                pdf_identifier=hashlib.sha256(document.encode()).digest()[:16],
-            )
-        if _fits(out):
-            break
-    else:
-        out.unlink()
-        raise ValueError(f"{out.name}: text runs off the page even on {PAGE_SIZES[-1]}")
+    partial = out.with_name(f"{out.name}.{os.getpid()}.partial")
+    try:
+        for size in PAGE_SIZES:
+            # No dates are given and the identifier comes from the content: a rebuild is identical.
+            with _fixed_font_dates():
+                HTML(string=document).write_pdf(
+                    partial,
+                    stylesheets=[CSS(string=f"{STYLE}@page {{ size: {size}; }}")],
+                    pdf_identifier=hashlib.sha256(document.encode()).digest()[:16],
+                )
+            if _fits(partial):
+                break
+        else:
+            raise ValueError(f"{out.name}: text runs off the page even on {PAGE_SIZES[-1]}")
+        try:
+            files.retried(lambda: os.replace(partial, out))
+        except PermissionError as error:
+            raise OutputLocked(
+                f"cannot replace {out}: close the program that has it open and build again"
+            ) from error
+    finally:
+        partial.unlink(missing_ok=True)  # still there only if `out` was not replaced
     return out
 
 
-def _words(text: str) -> list[str]:
-    # Emphasis and code marks are dropped from both sides, so that `IfcTask`s is one word.
-    text = html.unescape(unicodedata.normalize("NFKC", text))
-    return re.findall(r"\w+", text.replace("`", "").replace("*", ""))
+# The check below works out from the Markdown itself what a reader should see, without the parser
+# that the renderer uses, so that a parser reading syntax into plain text shows up. It removes
+# only what is certainly syntax: anything it does not recognise stays, and is reported.
+
+# They print nothing, and whether the extractor returns one depends on the font.
+ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
+FENCE_LINE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}(?=[^`]*$)|~{3,})")
+QUOTE = re.compile(r"^[ \t]*(?:>[ \t]?)+")
+TABLE_RULE = re.compile(r"^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
+RULE = re.compile(r"^[ \t]*(?:([-*_])(?:[ \t]*\1){2,}|=+)[ \t]*$")
+HEADING_MARK = re.compile(r"^[ \t]*#{1,6}(?:[ \t]+|$)")
+BULLET = re.compile(r"^[ \t]*[-*+](?:[ \t]+|$)")
+NUMBER = re.compile(r"^[ \t]*(\d{1,9}[.)])(?:[ \t]+|$)")
+CODE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
+ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+EMPHASIS = [
+    re.compile(r"\*\*(?=[^\s*])(.+?)(?<=\S)\*\*(?!\*)", re.DOTALL),
+    re.compile(r"\*(?=[^\s*])(.+?)(?<=[^\s*])\*", re.DOTALL),
+    re.compile(r"(?<!\w)_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)", re.DOTALL),
+]
 
 
-def _source_text(markdown: str) -> str:
-    """The Markdown without its fence lines, whose language names are not printed."""
-    return re.sub(r"(?m)^[ \t>]*(```|~~~).*$", "", markdown)
+def _code_content(content: str) -> str:
+    """A code span's text: one space of padding on both sides belongs to the marks around it."""
+    padded = content.startswith(" ") and content.endswith(" ") and content.strip()
+    return content[1:-1] if padded else content
 
 
-def compare(pdf: Path, sections: list[Section]) -> list[str]:
-    """Where the words read back from a chapter's PDF differ from the approved text.
+def _inline(text: str) -> str:
+    """One block of prose without its code marks, escapes, emphasis marks and entities."""
+    held: list[str] = []
 
-    It reads the Markdown itself rather than the renderer's HTML, so that a fault in the
-    conversion shows up too.
+    def hold(literal: str) -> str:
+        held.append(literal)
+        return f"\x00{len(held) - 1}\x00"
+
+    text = CODE.sub(lambda m: hold(_code_content(m[2])), text)
+    words = re.split(r"(\s+)", text)
+    for i, word in enumerate(words):
+        if WINDOWS_PATH.match(word):
+            words[i] = re.sub(r"\\.?", lambda m: hold(m[0]), word)
+    text = ESCAPE.sub(lambda m: hold(m[1]), "".join(words))
+    text = ASTERISKS_AS_TEXT.sub(lambda m: hold(m[0]), text)
+    for emphasis in EMPHASIS:
+        text = emphasis.sub(r"\1", text)
+    text = html.unescape(text)
+    while "\x00" in text:
+        text = re.sub(r"\x00(\d+)\x00", lambda m: held[int(m[1])], text)
+    return text
+
+
+def _cells(row: str) -> list[str]:
+    cells = re.split(r"(?<!\\)\|", row.strip())
+    if cells and not cells[0]:
+        cells = cells[1:]
+    if cells and not cells[-1]:
+        cells = cells[:-1]
+    return [cell.replace("\\|", "|") for cell in cells]
+
+
+def _seen(markdown: str) -> str:
+    """The text a reader of this Markdown should see."""
+    out: list[str] = []
+    block: list[str] = []
+    lines = markdown.split("\n")
+    fence, quoted, table = "", False, False
+
+    def flush() -> None:
+        if block:
+            out.append(_inline("\n".join(block)))
+            block.clear()
+
+    for number, line in enumerate(lines):
+        if fence:
+            body = QUOTE.sub("", line) if quoted else line
+            closing = body.strip()
+            if closing.startswith(fence) and not closing.strip(fence[0]):
+                fence = ""
+            else:
+                out.append(body)
+            continue
+        quoted = bool(QUOTE.match(line))
+        line = QUOTE.sub("", line)
+        while mark := BULLET.match(line) or NUMBER.match(line):
+            if RULE.match(line):
+                break
+            flush()
+            out.append(mark[1] if mark.re is NUMBER else "•")
+            line = line[mark.end() :]
+        if opened := FENCE_LINE.match(line):
+            flush()
+            fence, table = opened[1], False
+            continue
+        if not line.strip():
+            flush()
+            table = False
+            continue
+        following = QUOTE.sub("", lines[number + 1]) if number + 1 < len(lines) else ""
+        if not table and "|" in line and "|" in following and TABLE_RULE.match(following):
+            flush()
+            table = True
+        if table and "|" in line:
+            if not TABLE_RULE.match(line):
+                out += [_inline(cell) for cell in _cells(line)]
+            continue
+        table = False
+        if RULE.match(line):
+            flush()
+        elif mark := HEADING_MARK.match(line):
+            flush()
+            out.append(_inline(re.sub(r"[ \t]+#+[ \t]*$", "", line[mark.end() :])))
+        else:
+            block.append(re.sub(r"\\$", "", line))  # a trailing backslash only breaks the line
+    flush()
+    return "\n".join(out)
+
+
+class Comparison(NamedTuple):
+    differences: list[str]  # text lost, added or changed
+    wraps: list[str]  # strings too long for the page, read back whole but for a line break
+
+
+def _tokens(text: str) -> list[str]:
+    # NFKC as the loader applies it to what it reads.
+    return unicodedata.normalize("NFKC", text).translate(ZERO_WIDTH).split()
+
+
+def _wraps(expected: list[str], found: list[tuple[str, str]]) -> list[str] | None:
+    """The expected strings that wrapping alone accounts for, or None if it does not.
+
+    `found` holds (the space before it, token). A wrap is a line break, so a space on the same
+    line does not count, and only a string longer than the renderer keeps whole may have one.
     """
-    expected = _words(sections[0].chapter)
+    wrapped, at = [], 0
+    for token in expected:
+        if at >= len(found):
+            return None
+        read = found[at][1]
+        at += 1
+        broken = False
+        while len(read) < len(token) and at < len(found) and "\n" in found[at][0]:
+            read += found[at][1]
+            at += 1
+            broken = True
+        if read != token or (broken and len(token) <= LONGEST_UNBROKEN):
+            return None
+        if broken:
+            wrapped.append(token)
+    return wrapped if at == len(found) else None
+
+
+def compare(pdf: Path, sections: list[Section]) -> Comparison:
+    """How the text read back from a chapter's PDF differs from the approved text."""
+    expected = _tokens(sections[0].chapter)
     owner = [sections[0].id] * len(expected)
     for section, headings in zip(sections, _headings(sections), strict=True):
-        words = [w for _, title in headings for w in _words(title)]
-        words += _words(_source_text(section.text))
-        expected += words
-        owner += [section.id] * len(words)
-    found = _words(load_pdf(pdf).content)
+        tokens = [t for _, title in headings for t in _tokens(title)]
+        tokens += _tokens(_seen(section.text))
+        expected += tokens
+        owner += [section.id] * len(tokens)
+    content = load_pdf(pdf).content.translate(ZERO_WIDTH)
+    spaced = re.findall(r"(\s*)(\S+)", content)
+    found = [token for _, token in spaced]
 
+    result = Comparison([], [])
     matcher = difflib.SequenceMatcher(None, expected, found, autojunk=False)
-    return [
-        f"{owner[min(i, len(owner) - 1)]}: expected {' '.join(expected[i:j][:12])!r}, "
-        f"read {' '.join(found[k:m][:12])!r}"
-        for tag, i, j, k, m in matcher.get_opcodes()
-        if tag != "equal"
-    ]
+    for tag, i, j, k, m in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        wrapped = _wraps(expected[i:j], spaced[k:m])
+        if wrapped is None:
+            result.differences.append(
+                f"{owner[min(i, len(owner) - 1)]}: expected {' '.join(expected[i:j][:12])!r}, "
+                f"read {' '.join(found[k:m][:12])!r}"
+            )
+        else:
+            result.wraps.extend(wrapped)
+    return result

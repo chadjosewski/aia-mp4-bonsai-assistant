@@ -14,15 +14,19 @@ from pathlib import Path
 
 import pymupdf
 
+from mp4 import files
 from mp4.curate import Review, Section
 from mp4.render import (
     AUTHOR,
+    MissingDependency,
+    OutputLocked,
     approved,
     chapter_files,
     check_author_calls,
     compare,
     read_author_calls,
     render_chapter,
+    require_pdf_extra,
 )
 
 NOTICE = """# Notice
@@ -53,6 +57,15 @@ def _workbook(corpus: Path) -> Path:
     return found[0]
 
 
+def _remove(old: Path) -> None:
+    try:
+        files.retried(old.unlink)
+    except PermissionError as error:
+        raise OutputLocked(
+            f"cannot remove {old}: close the program that has it open and build again"
+        ) from error
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("corpus", type=Path)
@@ -60,6 +73,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--review", type=Path, help="the review workbook")
     parser.add_argument("--only", help="file numbers to build, such as 018,034")
     args = parser.parse_args(argv)
+    try:
+        require_pdf_extra()
+        _build(args)
+    except (MissingDependency, OutputLocked) as error:
+        raise SystemExit(str(error)) from None
+
+
+def _build(args: argparse.Namespace) -> None:
     started = time.perf_counter()
 
     sections = [Section.model_validate(row) for row in _lines(args.corpus / "sections.jsonl")]
@@ -87,7 +108,7 @@ def main(argv: list[str] | None = None) -> None:
     # Only a folder that this script has written to is cleared of files it no longer makes.
     ours = (args.out / "NOTICE.md").is_file()
     args.out.mkdir(parents=True, exist_ok=True)
-    written, empty, differences, pages = set(), [], [], 0
+    written, empty, differences, wraps, pages = set(), [], [], [], 0
     for name, group in files:
         if name[:3] not in only:
             continue
@@ -96,19 +117,24 @@ def main(argv: list[str] | None = None) -> None:
             continue
         path = render_chapter(group, args.out / name, notice)
         written.add(name)
-        differences += [f"{name}: {d}" for d in compare(path, group)]
+        found, wrapped = compare(path, group)
+        differences += [f"{name}: {d}" for d in found]
+        wraps += [f"{name}: {string}" for string in wrapped]
         with pymupdf.open(path) as pdf:
             pages += len(pdf)
     if ours:
         for old in args.out.glob("[0-9][0-9][0-9]-*.pdf"):
             if old.name[:3] in only and old.name not in written:
-                old.unlink()
+                _remove(old)
                 print(f"removed {old.name}, which this build does not make")
     (args.out / "NOTICE.md").write_text(notice, encoding="utf-8", newline="\n")
 
     for name in empty:
         print(f"no approved section, so no file: {name}")
     print(f"{len(written)} files, {pages} pages in {time.perf_counter() - started:.0f} s")
+    print(f"{len(wraps)} strings too long for the page are wrapped (not counted as differences)")
+    for wrap in wraps:
+        print(f"  {wrap}")
     print(f"{len(differences)} differences between the approved text and the text read back")
     for difference in differences:
         print(f"  {difference}")

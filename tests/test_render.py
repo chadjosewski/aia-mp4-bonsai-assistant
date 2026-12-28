@@ -1,3 +1,4 @@
+import builtins
 import importlib.util
 import json
 import os
@@ -9,9 +10,12 @@ from pathlib import Path
 import pymupdf
 import pytest
 
+from mp4 import files
 from mp4.curate import Review, Section
 from mp4.load import find_headings, load_pdf
 from mp4.render import (
+    MissingDependency,
+    OutputLocked,
     approved,
     chapter_files,
     check_author_calls,
@@ -22,7 +26,7 @@ from mp4.render import (
 
 openpyxl = pytest.importorskip("openpyxl")
 try:
-    import weasyprint  # noqa: F401
+    import weasyprint
 
     MISSING = ""
 except (ImportError, OSError) as exc:  # OSError: installed, but its system libraries are not
@@ -161,7 +165,7 @@ The last words, 42."""
 def test_tables_code_and_nested_steps_survive_a_round_trip(tmp_path):
     sections = [section("a", HARD)]
     out = render_chapter(sections, tmp_path / "001-walls.pdf", "the notice")
-    assert compare(out, sections) == []
+    assert compare(out, sections) == ([], [])
     text = load_pdf(out).content
     for expected in (
         "perform_quantity_take_off",
@@ -184,7 +188,7 @@ def test_a_table_too_wide_for_the_page_gets_a_wider_one(tmp_path):
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
     with pymupdf.open(out) as pdf:
         assert pdf[0].rect.width > pdf[0].rect.height
-    assert compare(out, sections) == []
+    assert compare(out, sections) == ([], [])
 
 
 @renders
@@ -200,7 +204,7 @@ def test_a_number_that_ends_a_page_is_not_lost(tmp_path):
     rows = "".join(f"| row {i} | {i} |\n" for i in range(150))
     sections = [section("a", f"| Name | Count |\n| --- | --- |\n{rows}")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
-    assert compare(out, sections) == []
+    assert compare(out, sections) == ([], [])
 
 
 @renders
@@ -220,9 +224,9 @@ def test_a_word_is_never_wrapped_at_its_own_punctuation(tmp_path):
 @renders
 def test_compare_reports_what_is_missing_and_what_was_added(tmp_path):
     out = render_chapter([section("a", "one two three")], tmp_path / "a.pdf", "n")
-    (difference,) = compare(out, [section("a", "one two four three")])
+    (difference,) = compare(out, [section("a", "one two four three")]).differences
     assert "four" in difference and "/a" in difference
-    assert compare(out, [section("a", "one three")])
+    assert compare(out, [section("a", "one three")]).differences
 
 
 @renders
@@ -231,7 +235,7 @@ def test_long_tables_do_not_repeat_their_header_on_the_next_page(tmp_path):
     sections = [section("a", f"| Heading | Meaning |\n| --- | --- |\n{rows}")]
     out = render_chapter(sections, tmp_path / "a.pdf", "n")
     assert load_pdf(out).metadata["page_count"] > 1
-    assert compare(out, sections) == []
+    assert compare(out, sections) == ([], [])
 
 
 @renders
@@ -255,7 +259,7 @@ def test_headings_are_read_back_at_their_levels(tmp_path):
         (3, "Gamma › Delta"),
         (2, "Alpha"),
     ]
-    assert compare(out, sections) == []
+    assert compare(out, sections) == ([], [])
 
 
 @renders
@@ -342,3 +346,231 @@ def test_two_builds_in_separate_processes_are_identical(tmp_path):
         built.append(out.read_bytes())
         time.sleep(1.1)  # a timestamp in a PDF or an embedded font has a one-second grain
     assert built[0] == built[1]
+
+
+# --- the check sees every character ---
+
+SYMBOLS = r"""Open C:\_Repos\*.ifc and 2*3*4 now, or "%APPDATA%\*.ini" and \\nas\share\_old.
+
+It reads **Saved\*** and *None h\**, filters \*.ifc, then **bold *and italic* bold**.
+
+| Pattern | Meaning |
+| --- | --- |
+| `a\|b` | either \| or **neither** |
+
+> 1. Quote `x >= 5` &amp; `&amp;`, offset -3.
+
+```text
+| --- |
+# not a heading * `tick`
+```
+"""
+
+
+@renders
+def test_backslashes_and_asterisks_are_read_as_a_reader_sees_them(tmp_path):
+    sections = [section("a", SYMBOLS)]
+    out = render_chapter(sections, tmp_path / "a.pdf", "n")
+    text = " ".join(load_pdf(out).content.split())
+    for seen in (
+        r'Open C:\_Repos\*.ifc and 2*3*4 now, or "%APPDATA%\*.ini" and \\nas\share\_old.',
+        "It reads Saved* and None h*, filters *.ifc, then bold and italic bold.",
+        "a|b either | or neither",
+        "1. Quote x >= 5 & &amp;, offset -3.",
+        "| --- | # not a heading * `tick`",
+    ):
+        assert seen in text
+    assert compare(out, sections) == ([], [])
+
+
+@renders
+@pytest.mark.parametrize(
+    "printed, approved_text",
+    [
+        ("x >= 5", "x <= 5"),
+        ("offset -3", "offset 3"),
+        ("all .ifc files", r"all \*.ifc files"),
+        ("234", "2*3*4"),
+        ("C:_Repos", r"`C:\_Repos`"),
+        ("`a b`", "`a` `b` `c`"),
+        ("ab", "a b"),
+        ("command- line", "command-line"),
+        ("```\nx = y\n```", "```\nx = `y`\n```"),
+    ],
+)
+def test_a_changed_symbol_or_space_is_a_difference(tmp_path, printed, approved_text):
+    out = render_chapter([section("a", printed)], tmp_path / "a.pdf", "n")
+    assert compare(out, [section("a", approved_text)]).differences
+
+
+LONG = "project/tools/" + "corner_curtain_wall/" * 4 + "tests/test_core.py::test_it"
+
+
+@renders
+def test_a_wrap_in_a_string_too_long_for_the_page_is_listed_apart(tmp_path):
+    assert len(LONG) > 90
+    sections = [section("a", f"Run `{LONG}` now.\n\n```\npytest {LONG}\n```")]
+    out = render_chapter(sections, tmp_path / "a.pdf", "n")
+    assert compare(out, sections) == ([], [LONG, LONG])
+    # A long string that lost a character is not excused by being long.
+    assert compare(out, [section("a", sections[0].text.replace("_it", "_is"))]).differences
+
+
+@renders
+def test_a_space_inside_a_long_string_is_not_a_wrap(tmp_path):
+    out = render_chapter([section("a", "a" * 50 + " " + "b" * 50)], tmp_path / "a.pdf", "n")
+    found = compare(out, [section("a", "a" * 50 + "b" * 50)])
+    if "\n" not in load_pdf(out).content.split("a" * 50)[1].split("b" * 50)[0]:
+        assert found.differences and not found.wraps
+
+
+@renders
+def test_zero_width_characters_are_not_compared(tmp_path):
+    sections = [section("a", "Use {{Pset_...\u200b....}} here.")]
+    out = render_chapter(sections, tmp_path / "a.pdf", "n")
+    assert compare(out, sections) == ([], [])
+
+
+@renders
+def test_the_script_lists_wraps_and_fails_on_a_difference(tmp_path, capsys, monkeypatch):
+    build, root = script(), corpus(tmp_path / "c", {})
+    lines = (root / "sections.jsonl").read_text().replace("Some words to read.", LONG)
+    (root / "sections.jsonl").write_text(lines)
+    build.main([str(root), "-o", str(tmp_path / "out")])
+    printed = capsys.readouterr().out
+    assert f"001-walls.pdf: {LONG}" in printed and "2 strings" in printed
+    assert "0 differences" in printed
+
+    monkeypatch.setattr(build, "compare", lambda pdf, sections: (["a lost word"], []))
+    with pytest.raises(SystemExit) as stopped:
+        build.main([str(root), "-o", str(tmp_path / "out")])
+    assert stopped.value.code == 1
+
+
+# --- a missing extra or library ---
+
+
+def unimportable(monkeypatch, name, error):
+    real = builtins.__import__
+
+    def fake(module, *args, **kwargs):
+        if module.split(".")[0] == name:
+            print("a banner of the library's own")
+            raise error
+        return real(module, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake)
+
+
+@pytest.mark.parametrize(
+    "name, error, told",
+    [
+        ("weasyprint", OSError("cannot load library 'libgobject-2.0-0'"), "Pango"),
+        ("weasyprint", ModuleNotFoundError("No module named 'weasyprint'"), "--extra pdf"),
+        ("openpyxl", ModuleNotFoundError("No module named 'openpyxl'"), "--extra pdf"),
+        ("markdown_it", ModuleNotFoundError("No module named 'markdown_it'"), "--extra pdf"),
+    ],
+)
+def test_a_missing_extra_or_library_is_one_clear_message(
+    tmp_path, monkeypatch, capsys, name, error, told
+):
+    build, root = script(), corpus(tmp_path / "c", {})
+    unimportable(monkeypatch, name, error)
+    with pytest.raises(SystemExit, match=told):
+        build.main([str(root), "-o", str(tmp_path / "out")])
+    assert capsys.readouterr().out == ""
+    assert not (tmp_path / "out").exists()
+    with pytest.raises(MissingDependency, match=told):
+        render_chapter([section("a")], tmp_path / "a.pdf", "n")
+
+
+# --- a good file is never lost ---
+
+
+def good_pdf(tmp_path) -> tuple[Path, bytes]:
+    out = render_chapter([section("a", "old text")], tmp_path / "a.pdf", "n")
+    return out, out.read_bytes()
+
+
+@renders
+def test_a_build_that_does_not_fit_keeps_the_previous_file(tmp_path):
+    out, before = good_pdf(tmp_path)
+    wide = f"| A | B |\n| --- | --- |\n| {'x' * 150} | {'y' * 150} |"
+    with pytest.raises(ValueError, match="a.pdf: text runs off the page"):
+        render_chapter([section("a", wide)], out, "n")
+    assert out.read_bytes() == before and list(tmp_path.iterdir()) == [out]
+
+
+@renders
+def test_an_interrupted_build_keeps_the_previous_file(tmp_path, monkeypatch):
+    out, before = good_pdf(tmp_path)
+
+    def interrupted(self, target, **kwargs):
+        Path(target).write_bytes(b"%PDF half")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(weasyprint.HTML, "write_pdf", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        render_chapter([section("a", "new text")], out, "n")
+    assert out.read_bytes() == before and list(tmp_path.iterdir()) == [out]
+
+
+def locked(monkeypatch, times: int) -> None:
+    """As on Windows while a viewer has the target open: the first `times` replaces fail."""
+    real, calls = os.replace, []
+
+    def replace(source, target):
+        calls.append(target)
+        if len(calls) <= times:
+            raise PermissionError(13, "Access is denied")
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+
+
+@renders
+def test_a_briefly_locked_file_is_replaced_after_trying_again(tmp_path, monkeypatch):
+    out, _ = good_pdf(tmp_path)
+    locked(monkeypatch, 3)
+    render_chapter([section("a", "new text")], out, "n")
+    assert "new text" in load_pdf(out).content
+
+
+@renders
+def test_a_file_that_stays_locked_is_reported_and_kept(tmp_path, monkeypatch):
+    build, root, papers = script(), corpus(tmp_path / "c", {}), tmp_path / "out"
+    build.main([str(root), "-o", str(papers)])
+    before = (papers / "001-walls.pdf").read_bytes()
+    monkeypatch.setattr(files, "REPLACE_WAIT_S", 0.05)
+    locked(monkeypatch, 10**9)
+    with pytest.raises(OutputLocked, match="001-walls.pdf.*open"):
+        render_chapter([section("a", "new")], papers / "001-walls.pdf", "n")
+    with pytest.raises(SystemExit, match="001-walls.pdf.*open"):
+        build.main([str(root), "-o", str(papers)])
+    assert (papers / "001-walls.pdf").read_bytes() == before
+    assert not list(papers.glob("*.partial"))
+
+
+@pytest.mark.parametrize("value", [0, False, "FALSE", "0"])
+def test_a_zero_or_false_call_is_unknown_and_blank_is_no_call(tmp_path, value):
+    with pytest.raises(ValueError, match="unknown call"):
+        read_author_calls(workbook(tmp_path / "r.xlsx", {TABS[2]: [(value, "a")]}))
+    blank = workbook(tmp_path / "b.xlsx", {TABS[2]: [("  ", "a"), (None, "b")]})
+    assert read_author_calls(blank) == {"a": "", "b": ""}
+
+
+@renders
+def test_a_file_glob_inside_bold_keeps_its_asterisk(tmp_path):
+    table = "| Label | What |\n| --- | --- |\n| **Associate Bonsai with *.ifc files** | (*.blend) |"
+    sections = [section("a", table)]
+    out = render_chapter(sections, tmp_path / "a.pdf", "n")
+    text = " ".join(load_pdf(out).content.split())
+    assert "Associate Bonsai with *.ifc files (*.blend)" in text
+    assert compare(out, sections) == ([], [])
+
+
+@renders
+def test_the_padding_of_a_code_span_is_markdown_and_not_text(tmp_path):
+    sections = [section("a", "Add it with ` + `. Then `` ` `` alone.")]
+    out = render_chapter(sections, tmp_path / "a.pdf", "n")
+    assert compare(out, sections) == ([], [])
