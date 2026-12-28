@@ -27,7 +27,6 @@ MAX_CODE_LINES = 40
 # book's source. Any other include that cannot be found is a mistake and stops the run.
 EXTERNAL_LISTINGS = frozenset(
     {
-        ".github/workflows/tools.yml",
         "project/harbour/standard/pre-commit",
         "project/tools/corner_curtain_wall/bridge.py",
     }
