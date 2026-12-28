@@ -12,3 +12,5 @@ results/*.partial
 cache/
 # Curation output holds the full text of the book, which is licensed separately from this code.
 data/curation/
+# Built by scripts/build_pdfs.py from the curated text of the book; only data/sample/ is kept.
+data/papers/

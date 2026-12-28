@@ -1,3 +1,0 @@
-**Source.** *Bonsai BIM for Blender* by Chad Josewski and contributors, https://github.com/chadjosewski/bonsai-book, release v1.4 (tag `v1.4`, commit `910f455`, December 13, 2026). The chapters are the curated section pack (523 sections) cut with the Mini Project 1 curation method; the Reference (277 sections) is cut by `mp3.reference`. Screenshots, page furniture and links are removed; the wording is unchanged.
-
-**Licences.** The book's text is licensed CC BY-SA 4.0 and its code samples GPL-3.0. The Reference's "Buttons and settings" tables quote Bonsai's own source (tooltips, labels and operator names) and are GPL-3.0-or-later. This PDF is a derivative of those works and carries the same licences.
