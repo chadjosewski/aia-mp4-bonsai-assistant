@@ -8,6 +8,10 @@ from .retrieval import check_query
 from .schemas import RerankResult, RetrievalResult
 
 
+class RerankError(RuntimeError):
+    """A hosted reranker failed; the message is one line, fit to show."""
+
+
 class _ScoringReranker(BaseReranker):
     @abstractmethod
     def _scores(self, query: str, texts: list[str]) -> list[float]:
@@ -53,10 +57,16 @@ class CohereReranker(_ScoringReranker):
         self.client = cohere.ClientV2(api_key=api_key)
 
     def _scores(self, query: str, texts: list[str]) -> list[float]:
-        response = self.client.rerank(
-            model=self.model, query=query, documents=texts, top_n=len(texts)
-        )
-        scores = [0.0] * len(texts)
-        for result in response.results:
-            scores[result.index] = result.relevance_score
+        try:
+            response = self.client.rerank(
+                model=self.model, query=query, documents=texts, top_n=len(texts)
+            )
+            scores = [0.0] * len(texts)
+            for result in response.results:
+                scores[result.index] = result.relevance_score
+        # The SDK and its HTTP library raise many types, whose text is long and holds headers.
+        except Exception as error:
+            status = getattr(error, "status_code", None)
+            why = f"status {status}" if status else type(error).__name__
+            raise RerankError(f"Cohere rerank failed ({why}): try again shortly") from error
         return scores

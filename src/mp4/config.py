@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -42,11 +43,39 @@ class RerankerSettings(_Strict):
     pool: int = Field(20, gt=0)  # candidates handed to the reranker
 
 
+def check_endpoint(base_url: str | None, api_key_env: str) -> None:
+    """Refuse settings that would send the OpenAI key elsewhere, or OpenAI calls past the meter."""
+    if base_url is None:
+        return
+    url = base_url.strip()
+    host = (urlsplit(url if "//" in url else f"//{url}").hostname or "").rstrip(".")
+    if not host:
+        raise ValueError("llm.base_url must be a server's address, or left out to use OpenAI")
+    if host == "api.openai.com" or host.endswith(".api.openai.com"):
+        raise ValueError(f"leave base_url out to use OpenAI, rather than naming {base_url}")
+    if api_key_env == "OPENAI_API_KEY":
+        raise ValueError(
+            "OPENAI_API_KEY is only ever sent to OpenAI: with a base_url, use LOCAL_LLM_API_KEY"
+        )
+
+
 class LLMSettings(_Strict):
     model: str
     base_url: str | None = None
     # The name of the variable, never the key itself.
     api_key_env: Literal["OPENAI_API_KEY", "LOCAL_LLM_API_KEY"] = "OPENAI_API_KEY"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _local_key_beside_a_base_url(cls, data: object) -> object:
+        if isinstance(data, dict) and data.get("base_url") is not None:
+            return {"api_key_env": "LOCAL_LLM_API_KEY", **data}
+        return data
+
+    @model_validator(mode="after")
+    def _endpoint_is_safe(self) -> Self:
+        check_endpoint(self.base_url, self.api_key_env)
+        return self
 
 
 class Settings(_Strict):

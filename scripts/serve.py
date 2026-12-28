@@ -12,7 +12,7 @@ import yaml
 
 from mp4.answer import AnswerError, answer
 from mp4.config import load_settings
-from mp4.llm import CapReached, LLMError, OpenAILLM, UsageMeter
+from mp4.llm import CapReached, LLMError, MeterError, OpenAILLM, UsageMeter
 from mp4.pipeline import IndexMismatch, Pipeline
 from mp4.schemas import QAResponse
 
@@ -21,8 +21,8 @@ DEFAULT_CONFIG = ROOT / "config" / "baseline.yaml"
 USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
 
 # What can go wrong for reasons the person asking can act on: shown as one line, not a traceback.
-_EXPECTED = (AnswerError, CapReached, IndexMismatch, LLMError, OSError, ValueError, KeyError,
-             RuntimeError, yaml.YAMLError)  # fmt: skip
+_EXPECTED = (AnswerError, CapReached, IndexMismatch, LLMError, MeterError, OSError, ValueError,
+             KeyError, RuntimeError, yaml.YAMLError)  # fmt: skip
 
 
 def _show(response: QAResponse) -> None:
@@ -43,6 +43,13 @@ def _ask(question: str, pipeline: Pipeline, llm) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _run(argv)
+    except KeyboardInterrupt:  # stopping is not a failure to explain
+        return 130
+
+
+def _run(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(description="Answer questions from a built index.")
     parser.add_argument("-i", "--index", type=Path, required=True, help="index folder to search")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="settings YAML")

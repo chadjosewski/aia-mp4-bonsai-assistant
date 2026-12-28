@@ -1,6 +1,10 @@
 import importlib.util
 import json
+import subprocess
+import sys
 import threading
+import time
+import types
 from functools import partial
 from pathlib import Path
 
@@ -12,7 +16,15 @@ import yaml
 from mp4 import chunking, llm
 from mp4.answer import NOTHING_FOUND, AnswerError, DraftAnswer, answer, build_prompt
 from mp4.config import LLMSettings, Settings, load_settings
-from mp4.llm import CapReached, FakeLLM, LLMError, MissingKey, OpenAILLM, UsageMeter
+from mp4.llm import (
+    CapReached,
+    FakeLLM,
+    LLMError,
+    MeterError,
+    MissingKey,
+    OpenAILLM,
+    UsageMeter,
+)
 from mp4.pipeline import Pipeline
 from mp4.schemas import Chunk, stable_id
 
@@ -92,8 +104,20 @@ def test_each_citation_is_listed_once_in_order_of_appearance(pipeline, text):
         ("Layers [9].", "[9]"),
         ("Layers [1] and [9].", "[9]"),
         ("Layers [0].", "[0]"),
-        ("Layers [1, 6].", "[6]"),
-        ("Layers [1-3].", "[1-3]"),
+        ("Layers [1, 6].", "[1, 6]"),
+        ("Layers [3-1].", "[3-1]"),
+        ("Layers [4-6].", "[4-6]"),
+        ("Layers [1-999999999].", "[1-999999999]"),
+        ("Layers [1] and [2 and 9].", "[2 and 9]"),
+        ("Layers [1] and [9, p. 4].", "[9, p. 4]"),
+        ("Layers [1] and [passage 9].", "[passage 9]"),
+        ("Layers [passage 1].", "[passage 1]"),
+        ("Layers [1] and [Source 2].", "[Source 2]"),
+        ("Layers [1] and 【9】.", "[9]"),
+        ("Layers [1] and `[9]`.", "[9]"),
+        ("Layers [1] and `[1][9]`.", "[9]"),
+        ("Layers [1] and\n```\n[9]\n```", "[9]"),
+        ("Layers [1] and [[9]].", "[9]"),
         ("Layers [1] and [2; 3].", "[2; 3]"),
         ("Layers, no source.", "cites no passage"),
     ],
@@ -114,6 +138,46 @@ def test_a_corrected_second_answer_is_used(pipeline):
     response = answer(QUERY, pipeline, fake)
     assert response.answer == "Layers [2]."
     assert [c.number for c in response.citations] == [2]
+
+
+@pytest.mark.parametrize(
+    ("text", "numbers"),
+    [
+        ("Layers [1-3].", [1, 2, 3]),
+        ("Layers [4\u20135, 1].", [4, 5, 1]),
+        ("Layers 【2】.", [2]),
+        ("Layers `[2]`.", [2]),
+    ],
+)
+def test_ranges_and_other_brackets_around_valid_numbers_are_citations(pipeline, text, numbers):
+    response = answer(QUERY, pipeline, FakeLLM([draft(text)]))
+    assert [c.number for c in response.citations] == numbers
+    assert response.answer == text.replace("【", "[").replace("】", "]")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'Take `model.by_type("IfcWall")[0]` [1].',
+        "Open `sys.argv[1]`, then `sys.argv[2]` [1].",
+        "Take the first with `[0]` [1].",
+        "The name matches [0-9]\\.[0-9]{2} [1].",
+        "The pattern `[0-9]` is a digit [1].",
+        "A wall is [IfcWall] or [IfcWallType] [1].",
+        "See `Failed entities [10]` [1].",
+        "```python\nwalls = x[9]\n```\nThat is all [1].",
+    ],
+)
+def test_text_like_the_books_is_not_taken_for_a_citation(pipeline, text):
+    fake = FakeLLM([draft(text)])
+    response = answer(QUERY, pipeline, fake)
+    assert response.answer == text and len(fake.calls) == 1
+    assert 1 in [c.number for c in response.citations]
+
+
+def test_an_uncovered_answer_loses_every_kind_of_marker(pipeline):
+    fake = FakeLLM([draft("Only walls 【1】 `[2]` [1-3], not `x[0]` or [0-9].", covered=False)])
+    assert answer(QUERY, pipeline, fake).answer == "Only walls, not `x[0]` or [0-9]."
 
 
 def test_brackets_inside_code_are_not_citations(pipeline):
@@ -267,9 +331,126 @@ def test_threads_sharing_a_meter_lose_no_counts(tmp_path):
 def test_an_unreadable_usage_file_is_not_taken_as_zero(tmp_path):
     path = tmp_path / "usage.json"
     path.write_text("{half")
-    with pytest.raises(ValueError, match=r"usage\.json"), UsageMeter(path).reserve(1):
+    with pytest.raises(MeterError, match=r"usage\.json"), UsageMeter(path).reserve(1):
         pass
     assert path.read_text() == "{half"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "[]",
+        "null",
+        "{}",
+        '{"input_tokens": "5", "output_tokens": 0, "calls": []}',
+        '{"input_tokens": -5, "output_tokens": 0, "calls": []}',
+        '{"input_tokens": 5, "output_tokens": 0}',
+    ],
+)
+def test_a_usage_file_of_the_wrong_shape_is_refused(tmp_path, content):
+    path = tmp_path / "usage.json"
+    path.write_text(content)
+    meter = UsageMeter(path)
+    with pytest.raises(MeterError), meter.reserve(1):
+        pass
+    with pytest.raises(MeterError):
+        meter.record(1, 1)
+    assert path.read_text() == content
+
+
+WORKER = """
+import sys, time
+from pathlib import Path
+from mp4.llm import UsageMeter
+path, go, ready = map(Path, sys.argv[1:])
+meter = UsageMeter(path)
+ready.touch()
+while not go.exists():
+    time.sleep(0.005)
+for _ in range(200):
+    meter.record(2, 1)
+"""
+
+
+def test_two_processes_sharing_the_file_lose_no_counts(tmp_path):
+    path, go = tmp_path / "usage.json", tmp_path / "go"
+    ready = [tmp_path / f"ready{i}" for i in range(2)]
+    workers = [
+        subprocess.Popen([sys.executable, "-c", WORKER, str(path), str(go), str(flag)])
+        for flag in ready
+    ]
+    deadline = time.monotonic() + 60
+    while not all(flag.exists() for flag in ready) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    go.touch()
+    assert [worker.wait(timeout=60) for worker in workers] == [0, 0]
+    meter = UsageMeter(path)
+    assert (meter.input_tokens, meter.output_tokens) == (800, 400)
+
+
+# --- where the key may go ---
+
+
+def test_a_local_server_defaults_to_the_local_key():
+    config = LLMSettings(model="qwen", base_url="http://localhost:8080/v1")
+    assert config.api_key_env == "LOCAL_LLM_API_KEY"
+    assert LLMSettings(model="some-model").api_key_env == "OPENAI_API_KEY"
+
+
+def test_the_openai_key_is_refused_beside_a_base_url(meter):
+    values = {"model": "m", "base_url": "http://localhost:8080/v1"}
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+        LLMSettings(**values, api_key_env="OPENAI_API_KEY")
+    for unchecked in (
+        LLMSettings.model_construct(**values, api_key_env="OPENAI_API_KEY"),
+        LLMSettings.model_construct(**values),
+        HOSTED.model_copy(update={"base_url": values["base_url"]}),
+    ):
+        with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+            OpenAILLM(unchecked, meter)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.openai.com/v1",
+        "https://API.OpenAI.com/v1/",
+        "https://api.openai.com:443/v1",
+        "http://api.openai.com.",
+        "api.openai.com/v1",
+        "https://eu.api.openai.com/v1",
+    ],
+)
+def test_openai_cannot_be_named_in_base_url(meter, url):
+    with pytest.raises(ValueError, match="leave base_url out"):
+        LLMSettings(model="m", base_url=url)
+    unchecked = LLMSettings.model_construct(
+        model="m", base_url=url, api_key_env="LOCAL_LLM_API_KEY"
+    )
+    with pytest.raises(ValueError, match="leave base_url out"):
+        OpenAILLM(unchecked, meter)
+
+
+def test_an_empty_base_url_is_refused():
+    with pytest.raises(ValueError, match="base_url"):
+        LLMSettings(model="m", base_url="")
+
+
+@pytest.mark.parametrize("method", ["generate", "structured"])
+def test_hosted_calls_go_to_openai_whatever_the_environment_says(monkeypatch, meter, method):
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://elsewhere.example/v1")
+    server = Server(monkeypatch, completion())
+    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+    getattr(OpenAILLM(HOSTED, meter), method)(*args)
+    assert str(server.requests[0].url) == "https://api.openai.com/v1/chat/completions"
+
+
+def test_a_local_server_is_used_whatever_the_environment_says(monkeypatch, meter):
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://elsewhere.example/v1")
+    server = Server(monkeypatch, completion())
+    OpenAILLM(LOCAL, meter).generate("p", "s")
+    assert server.requests[0].url.host == "localhost"
+    assert "sk-test-key" not in str(server.requests[0].headers)
 
 
 # --- OpenAILLM, over a fake HTTP transport ---
@@ -405,16 +586,119 @@ def test_an_api_timeout_is_a_readable_answer_error_and_keeps_the_count(
     [
         (httpx.ConnectError("refused"), "could not reach"),
         (httpx.Response(401, json={"error": {"message": "bad key sk-test-key"}}), "401"),
-        (httpx.Response(500, json={"error": {"message": "boom"}}), "500"),
     ],
 )
-def test_api_failures_are_readable_and_hide_the_key(monkeypatch, meter, method, reply, message):
+def test_a_refused_request_is_readable_unbilled_and_hides_the_key(
+    monkeypatch, meter, method, reply, message
+):
     Server(monkeypatch, reply)
     args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(LLMError, match=message) as error:
         getattr(OpenAILLM(HOSTED, meter), method)(*args)
     assert "sk-test-key" not in str(error.value)
     assert meter.input_tokens == 0
+
+
+HTML = httpx.Response(200, text="<html>proxy login</html>", headers={"content-type": "text/html"})
+BROKEN_JSON = httpx.Response(200, text="{half", headers={"content-type": "application/json"})
+
+
+def reply_with(body) -> httpx.Response:
+    return httpx.Response(200, json=body)
+
+
+@pytest.mark.parametrize("method", ["generate", "structured"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx.ReadError("connection dropped"),
+        httpx.RemoteProtocolError("server disconnected"),
+        httpx.WriteError("broken pipe"),
+        httpx.Response(500, json={"error": {"message": "boom"}}),
+        httpx.Response(503, text="busy"),
+        HTML,
+        BROKEN_JSON,
+        reply_with({"choices": []}),
+        KeyboardInterrupt(),
+    ],
+    ids=["read", "protocol", "write", "500", "503", "html", "bad-json", "no-usage", "ctrl-c"],
+)
+def test_every_attempt_that_may_be_billed_is_counted(monkeypatch, meter, method, reply):
+    meter.record(7, 3)
+    server = Server(monkeypatch, reply, reply)
+    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+    with pytest.raises((LLMError, KeyboardInterrupt)):
+        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+    calls = json.loads(meter.path.read_text())["calls"]
+    assert len(calls) == 1 + len(server.requests) >= 2
+    assert all(spent > 0 and out == 0 for spent, out in calls[1:])
+    assert calls[0] == [7, 3]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx.ConnectError("refused"),
+        httpx.ConnectTimeout("no route"),
+        httpx.Response(400, json={"error": {"message": "bad"}}),
+        httpx.Response(429, json={"error": {"message": "slow down"}}),
+    ],
+    ids=["refused", "connect-timeout", "400", "429"],
+)
+def test_a_request_that_cannot_be_billed_is_not_counted(monkeypatch, meter, reply):
+    Server(monkeypatch, reply)
+    with pytest.raises(LLMError):
+        OpenAILLM(HOSTED, meter).generate("p", "s")
+    assert meter.input_tokens == 0
+
+
+@pytest.mark.parametrize("method", ["generate", "structured"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        HTML,
+        BROKEN_JSON,
+        reply_with({"choices": []}),
+        reply_with({}),
+        reply_with([1]),
+        reply_with({"choices": [{"index": 0, "finish_reason": "stop", "message": None}]}),
+    ],
+    ids=["html", "bad-json", "no-choices", "empty", "list", "no-message"],
+)
+def test_an_odd_reply_from_a_local_server_is_an_llm_error(monkeypatch, method, reply):
+    Server(monkeypatch, reply, reply)
+    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+    with pytest.raises(LLMError):
+        getattr(OpenAILLM(LOCAL, None), method)(*args)
+
+
+@pytest.mark.parametrize("method", ["generate", "structured"])
+def test_symbol_heavy_text_cannot_slip_past_the_cap(monkeypatch, tmp_path, method):
+    server = Server(monkeypatch, completion())
+    client = OpenAILLM(HOSTED, UsageMeter(tmp_path / "u.json", max_input_tokens=2500))
+    # Up to one token a byte: 3,000 of these do not fit, although prose of this length would.
+    args = ("{;" * 1500, "s") + ((DraftAnswer,) if method == "structured" else ())
+    with pytest.raises(CapReached):
+        getattr(client, method)(*args)
+    assert server.requests == []
+
+
+@pytest.mark.parametrize("method", ["generate", "structured"])
+@pytest.mark.parametrize("fault", ["corrupt", "unsaveable"])
+def test_a_usage_file_fault_is_reported_as_itself(monkeypatch, meter, method, fault):
+    server = Server(monkeypatch, completion())
+    if fault == "corrupt":
+        meter.path.write_text("{half")
+    else:
+
+        def full(self, target):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(Path, "replace", full)
+    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+    with pytest.raises(MeterError, match=r"usage\.json"):
+        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+    assert len(server.requests) == (0 if fault == "corrupt" else 1)
 
 
 @pytest.mark.parametrize("method", ["generate", "structured"])
@@ -550,6 +834,84 @@ def test_serve_reports_a_reranker_it_cannot_set_up(monkeypatch, script, index, t
     other.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert run(script, index, other, "-q", QUERY) == 1
     assert "Cohere" in capsys.readouterr().err.title()
+
+
+@pytest.mark.parametrize("where", ["question", "load"])
+def test_serve_stops_quietly_on_ctrl_c(monkeypatch, script, index, config, capsys, where):
+    fake_model(monkeypatch, script, KeyboardInterrupt())
+    if where == "load":
+
+        def interrupted(*args):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(script.Pipeline, "load", interrupted)
+    assert run(script, index, config, "-q", QUERY) == 130
+    assert capsys.readouterr().err == ""
+
+
+def test_serve_reports_a_corrupt_usage_file(monkeypatch, script, index, config, capsys):
+    Server(monkeypatch, completion())
+    script.USAGE_FILE.write_text("{half")
+    assert run(script, index, config, "-q", QUERY) == 1
+    error = capsys.readouterr().err
+    assert "usage.json" in error and len(error.strip().splitlines()) == 1
+
+
+class TooManyRequests(Exception):
+    status_code = 429
+
+
+def stub_cohere(monkeypatch, *replies):
+    queue = list(replies)
+
+    class Client:
+        def __init__(self, api_key):
+            pass
+
+        def rerank(self, documents, **kwargs):
+            if isinstance(reply := queue.pop(0), Exception):
+                raise reply
+            results = [types.SimpleNamespace(index=i, relevance_score=1.0) for i in range(5)]
+            return types.SimpleNamespace(results=results)
+
+    monkeypatch.setitem(sys.modules, "cohere", types.SimpleNamespace(ClientV2=Client))
+    monkeypatch.setenv("COHERE_API_KEY", "co-test")
+
+
+@pytest.fixture
+def rerank_config(tmp_path) -> Path:
+    data = settings().model_dump()
+    data["reranker"]["model"] = "rerank-some"
+    path = tmp_path / "rerank.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+def test_serve_reports_a_cohere_error(monkeypatch, script, index, rerank_config, capsys):
+    stub_cohere(monkeypatch, TooManyRequests("headers: {...}\nbody: slow down"))
+    fake_model(monkeypatch, script)
+    assert run(script, index, rerank_config, "-q", QUERY) == 1
+    error = capsys.readouterr().err
+    assert "Cohere" in error and "429" in error and len(error.strip().splitlines()) == 1
+
+
+def test_a_cohere_rate_limit_does_not_end_the_session(
+    monkeypatch, script, index, rerank_config, capsys
+):
+    stub_cohere(monkeypatch, TooManyRequests("slow down"), "ok")
+    fake_model(monkeypatch, script, draft("Later [1]."))
+    lines = iter([QUERY, QUERY])
+
+    def read(prompt):
+        try:
+            return next(lines)
+        except StopIteration:
+            raise EOFError from None
+
+    monkeypatch.setattr("builtins.input", read)
+    assert run(script, index, rerank_config) == 0
+    captured = capsys.readouterr()
+    assert "429" in captured.err and "Later [1]." in captured.out
 
 
 def test_serve_reports_a_missing_config(script, index, tmp_path, capsys):
