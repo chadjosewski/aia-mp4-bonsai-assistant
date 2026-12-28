@@ -1,0 +1,212 @@
+import logging
+import subprocess
+import sys
+from bisect import bisect_right
+
+import numpy as np
+import pytest
+
+from mp4 import chunking
+from mp4.chunking import FixedChunker, RecursiveChunker, SemanticChunker, count_tokens
+from mp4.embedding import HashEmbedder
+from mp4.schemas import Document, stable_id
+
+
+def words(text: str) -> int:
+    return len(text.split())
+
+
+def make_document(content: str, page_starts=(0,)) -> Document:
+    return Document(
+        id=stable_id(content),
+        content=content,
+        metadata={"source": "a.pdf", "page_starts": list(page_starts)},
+    )
+
+
+def build(kind: str, size=200, overlap=40, counter=words):
+    if kind == "semantic":
+        return SemanticChunker(HashEmbedder(), size=size, counter=counter)
+    cls = {"fixed": FixedChunker, "recursive": RecursiveChunker}[kind]
+    return cls(size=size, overlap=overlap, counter=counter)
+
+
+KINDS = ["fixed", "recursive", "semantic"]
+
+
+def sentence(n: int) -> str:
+    return f"Wall number {n} has a type, a layer set and {n % 7} openings in it."
+
+
+def long_document() -> Document:
+    pages = [
+        "\n\n".join(
+            " ".join(sentence(100 * p + 10 * q + s) for s in range(6)) + f"\n\n{q}\n\nRender\n10 mm"
+            for q in range(5)
+        )
+        for p in range(4)
+    ]
+    pages.append(" ".join(f"unpunctuated{i}" for i in range(500)))
+    starts, position = [], 0
+    for page in pages:
+        starts.append(position)
+        position += len(page) + 2
+    return make_document("\n\n".join(pages), starts)
+
+
+def assert_whole_words(content: str, chunk) -> None:
+    start, end = chunk.metadata["start_char"], chunk.metadata["end_char"]
+    assert start == 0 or content[start - 1].isspace()
+    assert end == len(content) or content[end].isspace()
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("size,overlap", [(200, 40), (30, 10), (7, 0)])
+def test_chunks_are_exact_capped_whole_word_slices(kind, size, overlap):
+    document = long_document()
+    chunks = build(kind, size, overlap).chunk(document)
+    assert len(chunks) > 1
+    covered = set()
+    for index, chunk in enumerate(chunks):
+        start, end = chunk.metadata["start_char"], chunk.metadata["end_char"]
+        assert document.content[start:end] == chunk.content
+        assert 0 < words(chunk.content) <= size
+        assert_whole_words(document.content, chunk)
+        assert chunk.metadata["page_number"] == bisect_right(
+            document.metadata["page_starts"], start
+        )
+        assert chunk.metadata["chunk_index"] == index
+        assert chunk.metadata["source"] == "a.pdf"
+        assert chunk.metadata["document_id"] == str(document.id)
+        covered.update(range(start, end))
+    assert all(i in covered for i, c in enumerate(document.content) if not c.isspace())
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_ids_repeat_on_a_second_run_and_are_distinct(kind):
+    first = [c.id for c in build(kind).chunk(long_document())]
+    assert first == [c.id for c in build(kind).chunk(long_document())]
+    assert len(set(first)) == len(first)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("content", ["", "  \n\n "])
+def test_an_empty_document_gives_no_chunks(kind, content):
+    assert build(kind).chunk(make_document(content)) == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_one_sentence_document_gives_one_chunk(kind):
+    (chunk,) = build(kind).chunk(make_document("Walls have types."))
+    assert chunk.content == "Walls have types."
+    assert chunk.metadata["page_number"] == 1
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_word_longer_than_the_cap_is_the_only_thing_split(kind):
+    def characters(text):
+        return len("".join(text.split()))
+
+    content = "ab " + "x" * 45 + " cd"
+    chunks = build(kind, size=10, overlap=0, counter=characters).chunk(make_document(content))
+    assert all(characters(c.content) <= 10 for c in chunks)
+    assert "".join("".join(c.content.split()) for c in chunks) == "".join(content.split())
+
+
+def test_fixed_neighbours_share_the_overlap():
+    content = " ".join(f"w{i}" for i in range(25))
+    chunks = FixedChunker(size=10, overlap=4, counter=words).chunk(make_document(content))
+    assert [c.content.split()[0] for c in chunks] == ["w0", "w6", "w12", "w18"]
+    assert chunks[-1].content.split()[-1] == "w24"
+
+
+@pytest.mark.parametrize("cls", [FixedChunker, RecursiveChunker])
+def test_overlap_must_be_smaller_than_size(cls):
+    with pytest.raises(ValueError):
+        cls(size=10, overlap=10)
+
+
+@pytest.mark.parametrize("separator", ["\n\n", "\n", " "])
+def test_recursive_prefers_a_break_over_mid_paragraph(separator):
+    first = "alpha beta gamma delta epsilon zeta."
+    second = "one two three four five six."
+    document = make_document(first + separator + second)
+    chunks = RecursiveChunker(size=10, overlap=0, counter=words).chunk(document)
+    assert [c.content for c in chunks] == [first, second]
+
+
+def test_recursive_prefers_a_paragraph_break_to_a_later_sentence_end():
+    document = make_document("a b c d.\n\ne f g. h i j k.")
+    chunks = RecursiveChunker(size=8, overlap=0, counter=words).chunk(document)
+    assert [c.content for c in chunks] == ["a b c d.", "e f g. h i j k."]
+
+
+def test_recursive_keeps_short_cells_with_their_neighbours():
+    content = "The settings are listed below.\n\n1\n\nRender\n10 mm\n\n2\n\nCut\n5 mm"
+    (chunk,) = RecursiveChunker(counter=words).chunk(make_document(content))
+    assert chunk.content == content
+
+
+def test_recursive_overlap_repeats_whole_pieces():
+    document = make_document("a b c d.\n\ne f.\n\ng h i j.")
+    chunks = RecursiveChunker(size=6, overlap=2, counter=words).chunk(document)
+    assert [c.content for c in chunks] == ["a b c d.\n\ne f.", "e f.\n\ng h i j."]
+
+
+WALLS = [
+    "A wall type holds the wall layers.",
+    "Each wall layer of the wall type has a thickness.",
+    "Change the wall type and every wall layer updates.",
+]
+COSTS = [
+    "Cost schedules price items using quantity rates.",
+    "Quantity rates in cost schedules price every item.",
+    "Export cost schedules with their quantity rates.",
+]
+
+
+def test_semantic_cuts_between_unrelated_topics():
+    document = make_document(" ".join(WALLS + COSTS))
+    chunks = SemanticChunker(HashEmbedder(), counter=words).chunk(document)
+    assert [c.content for c in chunks] == [" ".join(WALLS), " ".join(COSTS)]
+
+
+def test_semantic_does_not_embed_list_numbers_and_cells_on_their_own():
+    seen = []
+
+    class Recording(HashEmbedder):
+        def embed(self, texts):
+            seen.extend(texts)
+            return super().embed(texts)
+
+    content = "1.\n\nRender\n\n10 mm\n\nThe wall type holds all of the layers."
+    SemanticChunker(Recording(), counter=words).chunk(make_document(content))
+    assert seen == [content]
+
+
+def test_hash_embedder_is_deterministic_with_unit_rows():
+    texts = ["A wall, a WALL.", "", "...", "slab layers"]
+    vectors = HashEmbedder().embed(texts)
+    assert vectors.shape == (4, 256)
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1, rtol=1e-6)
+    np.testing.assert_array_equal(vectors, HashEmbedder().embed(texts))
+    assert HashEmbedder(dim=8).embed([]).shape == (0, 8)
+
+
+def test_count_tokens_skips_special_tokens_and_does_not_warn(monkeypatch, caplog):
+    from transformers import BertTokenizer
+
+    vocab = {
+        t: i for i, t in enumerate(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "wall", "."])
+    }
+    tokenizer = BertTokenizer(vocab=vocab, model_max_length=8)
+    monkeypatch.setattr(chunking, "_tokenizer", lambda: tokenizer)
+    monkeypatch.setattr(logging.getLogger("transformers"), "propagate", True)  # for caplog
+    assert count_tokens("Wall wall.") == 3
+    assert count_tokens("wall " * 100) == 100
+    assert "longer than" not in caplog.text
+
+
+def test_importing_the_module_loads_no_tokenizer():
+    code = "import sys, mp4.chunking; sys.exit('transformers' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
