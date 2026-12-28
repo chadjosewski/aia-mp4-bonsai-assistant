@@ -1,0 +1,70 @@
+"""Build each component that the settings name."""
+
+import re
+
+import numpy as np
+
+from .base import BaseChunker, BaseEmbedder, BaseReranker, BaseRetriever
+from .chunking import TOKENIZER, FixedChunker, RecursiveChunker, SemanticChunker
+from .config import Settings
+from .embedding import HashEmbedder, STEmbedder
+from .rerank import CohereReranker, CrossEncoderReranker
+from .retrieval import BM25Retriever, DenseRetriever, HybridRetriever
+from .schemas import Chunk
+
+# The semantic chunker's model is the one whose tokenizer counts the chunk sizes.
+_MINILM = TOKENIZER.removeprefix("sentence-transformers/")
+
+
+def build_embedder(settings: Settings) -> BaseEmbedder:
+    """`hash-bow-<dim>` names the offline stand-in; anything else is a SentenceTransformers model."""
+    model = settings.embedder.model
+    if offline := re.fullmatch(r"hash-bow-(\d+)", model):
+        return HashEmbedder(int(offline[1]))
+    return STEmbedder(model)
+
+
+def build_chunker(settings: Settings, embedder: BaseEmbedder) -> BaseChunker:
+    """`embedder` is only reused, by the semantic chunker, when it is already MiniLM.
+
+    Chunk boundaries must not move with the embedding model that is being compared.
+    """
+    chunker = settings.chunker
+    if chunker.kind == "fixed":
+        return FixedChunker(chunker.size, chunker.overlap)
+    if chunker.kind == "recursive":
+        return RecursiveChunker(chunker.size, chunker.overlap)
+    if embedder.name.removeprefix("sentence-transformers/") != _MINILM:
+        embedder = STEmbedder(_MINILM)
+    return SemanticChunker(embedder, chunker.size)
+
+
+def build_reranker(settings: Settings) -> BaseReranker | None:
+    """Cohere's models are named `rerank-...`; any other name is a cross-encoder."""
+    model = settings.reranker.model
+    if model is None:
+        return None
+    if model.startswith("rerank-"):
+        return CohereReranker(model)
+    return CrossEncoderReranker(model)
+
+
+def build(
+    settings: Settings,
+    chunks: list[Chunk],
+    vectors: np.ndarray | None,
+    embedder: BaseEmbedder | None = None,
+) -> BaseRetriever:
+    """The first-stage retriever. `vectors` holds one row per chunk; BM25 needs none.
+
+    Pass `embedder` to reuse the one that made `vectors` and not load the model twice.
+    """
+    kind = settings.retriever.kind
+    if kind == "bm25":
+        return BM25Retriever(chunks)
+    if vectors is None:
+        raise ValueError(f"{kind} retrieval needs the chunks' vectors")
+    dense = DenseRetriever(chunks, vectors, embedder or build_embedder(settings))
+    if kind == "dense":
+        return dense
+    return HybridRetriever(dense, BM25Retriever(chunks), settings.retriever.alpha)

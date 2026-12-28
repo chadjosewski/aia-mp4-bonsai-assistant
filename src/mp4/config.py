@@ -57,6 +57,14 @@ class Settings(_Strict):
     llm: LLMSettings
     top_k: int = Field(5, gt=0)
 
+    @model_validator(mode="after")
+    def _pool_holds_top_k(self) -> Self:
+        if self.reranker.pool < self.top_k:
+            raise ValueError(
+                f"reranker.pool ({self.reranker.pool}) must be at least top_k ({self.top_k})"
+            )
+        return self
+
     def index_key(self) -> str:
         """Identifies what a built index depends on; search-time settings can change freely."""
         built_from = {"chunker": self.chunker.model_dump(), "embedder": self.embedder.model_dump()}
