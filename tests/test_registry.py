@@ -129,6 +129,11 @@ def test_semantic_chunker_uses_minilm_whatever_the_settings_name():
     assert build_chunker(s, other).embedder.name == MINILM
 
 
+def test_semantic_chunker_loads_minilm_when_there_is_no_embedder():
+    chunker = build_chunker(settings(chunker={"kind": "semantic"}), None)  # as for BM25
+    assert chunker.embedder.name == MINILM
+
+
 @pytest.mark.parametrize("name", [MINILM, f"sentence-transformers/{MINILM}"])
 def test_semantic_chunker_reuses_a_loaded_minilm(name):
     embedder = STEmbedder(name)

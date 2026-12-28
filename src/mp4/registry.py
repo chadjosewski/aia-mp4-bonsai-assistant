@@ -24,7 +24,7 @@ def build_embedder(settings: Settings) -> BaseEmbedder:
     return STEmbedder(model)
 
 
-def build_chunker(settings: Settings, embedder: BaseEmbedder) -> BaseChunker:
+def build_chunker(settings: Settings, embedder: BaseEmbedder | None) -> BaseChunker:
     """`embedder` is only reused, by the semantic chunker, when it is already MiniLM.
 
     Chunk boundaries must not move with the embedding model that is being compared.
@@ -34,7 +34,7 @@ def build_chunker(settings: Settings, embedder: BaseEmbedder) -> BaseChunker:
         return FixedChunker(chunker.size, chunker.overlap)
     if chunker.kind == "recursive":
         return RecursiveChunker(chunker.size, chunker.overlap)
-    if embedder.name.removeprefix("sentence-transformers/") != _MINILM:
+    if embedder is None or embedder.name.removeprefix("sentence-transformers/") != _MINILM:
         embedder = STEmbedder(_MINILM)
     return SemanticChunker(embedder, chunker.size)
 

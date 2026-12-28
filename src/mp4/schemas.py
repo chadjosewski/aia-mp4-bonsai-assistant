@@ -55,3 +55,10 @@ class QAResponse(BaseModel):
     citations: list[Citation]
     chunks_used: list[Chunk]
     latency_s: float
+
+
+class IngestReport(BaseModel):
+    ingested: list[str]  # file names
+    skipped: dict[str, str]  # file name (the path, if the name repeats) -> why
+    chunks: int
+    seconds: float
