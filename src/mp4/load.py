@@ -18,6 +18,17 @@ HEADING_SIZES = ((19.0, 1), (13.5, 2), (12.0, 3))  # font size (pt) -> heading l
 # MuPDF writes its own diagnostics to stderr; failures reach the caller as PdfError instead.
 pymupdf.TOOLS.mupdf_display_errors(False)
 
+# U+FB00 to U+FB06, the Latin ligatures: how "fi" was drawn, not what was written.
+_LIGATURES = {code: unicodedata.normalize("NFKC", chr(code)) for code in range(0xFB00, 0xFB07)}
+
+
+def normalize(text: str) -> str:
+    """Composed characters and plain letters for ligatures; everything else as printed.
+
+    NFKC would change meaning in text that is shown and cited: 40² would read 402.
+    """
+    return unicodedata.normalize("NFC", text).translate(_LIGATURES)
+
 
 class PdfError(Exception):
     def __init__(self, source: str, reason: str):
@@ -27,7 +38,7 @@ class PdfError(Exception):
 
 
 def _clean(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text)  # folds ligatures such as "fi"
+    text = normalize(text)
     text = text.replace("\u00ad", "")  # soft hyphens
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = _FOOTER_NUM.sub("", text.rstrip())
@@ -92,7 +103,7 @@ def find_headings(path: Path, document: Document) -> list[tuple[int, int, str]]:
             for block in page.get_text("dict")["blocks"]:
                 for line in block.get("lines", []):
                     raw = "".join(s["text"] for s in line["spans"])
-                    text = unicodedata.normalize("NFKC", raw).strip()
+                    text = normalize(raw).strip()
                     if not text:
                         continue
                     size = max(s["size"] for s in line["spans"])

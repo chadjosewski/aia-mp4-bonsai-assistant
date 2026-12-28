@@ -17,7 +17,6 @@ import html
 import io
 import os
 import re
-import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
@@ -26,7 +25,7 @@ import pymupdf
 
 from . import files
 from .curate import Review, Section, Verdict, _slug, apply_review
-from .load import load_pdf
+from .load import load_pdf, normalize
 
 AUTHOR = "Chad Josewski and contributors"
 TABS = ("1 Look at these first", "2 Left out", "3 Kept")
@@ -519,8 +518,8 @@ def _zero_width(text: str) -> int:
 
 
 def _tokens(text: str) -> list[str]:
-    # NFKC as the loader applies it to what it reads.
-    return unicodedata.normalize("NFKC", text).translate(ZERO_WIDTH).split()
+    # Normalised as the loader does it to what it reads.
+    return normalize(text).translate(ZERO_WIDTH).split()
 
 
 def _wraps(expected: list[str], found: list[tuple[str, str]]) -> list[str] | None:

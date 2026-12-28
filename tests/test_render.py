@@ -655,3 +655,40 @@ def test_the_script_prints_what_to_check_and_counts_zero_width_characters(tmp_pa
     printed = capsys.readouterr().out
     assert "Check by eye: 2 places" in printed and r"001-walls.pdf: Saved\*" in printed
     assert "2 zero-width characters" in printed and "0 differences" in printed
+
+
+# --- the loader keeps every character as printed ---
+
+PRINTED = [
+    "A panel of 40² and 13⅓ modules.",
+    "Supply 10 m³/h of air with less CO₂.",
+    "A 5″ pipe, and so on…",
+]
+
+
+@renders
+def test_superscripts_fractions_and_marks_are_loaded_as_printed(tmp_path):
+    text = "\n\n".join([*PRINTED, "An oﬃce ﬁgure and a ﬂoor."])
+    text += "\n\n" + "\n\n".join(["Filler line of text."] * 60) + "\n\n### Area in m²\n\nLast 40²."
+    out = render_chapter([section("a", text)], tmp_path / "a.pdf", "n")
+    document = load_pdf(out)
+    for line in PRINTED:
+        assert line in document.content
+    assert "An office figure and a floor." in document.content
+
+    starts = document.metadata["page_starts"]
+    assert len(starts) > 1
+    assert document.content[starts[-1] :].endswith("Area in m²\n\nLast 40².")
+    headings = {title: at for at, _, title in find_headings(out, document)}
+    at = headings["Area in m²"]
+    assert document.content[at : at + len("Area in m²")] == "Area in m²"
+
+
+@renders
+@pytest.mark.parametrize(
+    "printed, approved_text",
+    [("402", "40²"), ("131⁄3", "13⅓"), ("m3", "m³"), ("CO2", "CO₂"), ("and...", "and…")],
+)
+def test_a_folded_character_is_a_difference(tmp_path, printed, approved_text):
+    out = render_chapter([section("a", printed)], tmp_path / "a.pdf", "n")
+    assert compare(out, [section("a", approved_text)]).differences

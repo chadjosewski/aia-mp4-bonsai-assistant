@@ -389,3 +389,10 @@ def test_cohere_without_a_key_names_the_variable(cohere_module, monkeypatch, key
         monkeypatch.setenv("COHERE_API_KEY", key)
     with pytest.raises(RuntimeError, match="COHERE_API_KEY"):
         CohereReranker("rerank-v3.5")
+
+
+@pytest.mark.parametrize("query, text", [("m2", "An area of 12 m²."), ("CO2", "Less CO₂ here.")])
+def test_bm25_finds_a_superscript_or_subscript_typed_as_a_digit(query, text):
+    chunks = make_chunks([text, "Walls have types.", "Slabs have layers."])
+    best = BM25Retriever(chunks).retrieve(query, 1)[0]
+    assert best.chunk.content == text and best.score > 0

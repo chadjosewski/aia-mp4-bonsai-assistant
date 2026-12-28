@@ -5,7 +5,7 @@ import pymupdf
 import pytest
 
 from mp4.corpus import split_book
-from mp4.load import PdfError, load_pdf
+from mp4.load import PdfError, load_pdf, normalize
 
 Line = tuple[str, float]  # text, font size; sizes of 12 pt and up are set in bold
 
@@ -113,3 +113,11 @@ def test_split_book_refuses_a_chapter_that_starts_mid_page(tmp_path):
     )
     with pytest.raises(PdfError, match="1. Walls"):
         split_book(path, tmp_path / "out")
+
+
+def test_only_latin_ligatures_are_folded():
+    ligatures = "\ufb00 \ufb01 \ufb02 \ufb03 \ufb04 \ufb05 \ufb06"
+    assert normalize(ligatures) == "ff fi fl ffi ffl st st"
+    printed = "40² 13⅓ 10 m³/h CO₂ 5″ … ¾ \ufb13"
+    assert normalize(printed) == printed
+    assert normalize("e\u0301") == "é"  # composed, as a reader would type it
