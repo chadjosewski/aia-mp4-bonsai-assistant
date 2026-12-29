@@ -13,13 +13,17 @@ from mp4.extend import extend, unjudged
 from mp4.llm import CapReached
 from mp4.registry import with_stand_ins
 from mp4.relevance import (
+    Extension,
+    Judgement,
     LabelMismatch,
     Unlabelled,
     build_pools,
     estimate,
     label,
     load_judged,
+    text_hash,
 )
+from mp4.spotcheck import score_sheet
 
 __all__ = ["no_client"]  # a fixture
 KINDS = ["fixed", "recursive", "semantic"]
@@ -265,6 +269,33 @@ def test_the_held_out_half_is_extended_only_by_name_and_shows_no_result(
     assert "relevant chunk" not in printed
     assert (folders.labels / "fixed" / "tune.json").read_bytes() == tune
     assert load_judged(folders.labels / "fixed", "held_out")[0].extensions
+
+
+def test_a_sheet_that_the_author_filled_still_scores_after_an_extension(
+    folders, no_client, tmp_path, capsys
+):
+    openpyxl = pytest.importorskip("openpyxl")
+    for kind in KINDS:
+        (folders.labels / kind / "tune.json").unlink()
+    sheet = tmp_path / "sheet.xlsx"
+    common = [str(folders.papers), "-q", str(folders.questions), "-o", str(folders.labels)]
+    assert no_client.main([*common, "--fake", "--sheet", str(sheet)]) in (0, 1)
+    book = openpyxl.load_workbook(sheet)
+    for row in range(2, 32):
+        book.active.cell(row, 5).value = "yes"
+    book.save(sheet)
+    before = score_sheet(sheet, {k: load_judged(folders.labels / k) for k in KINDS})
+    for kind in KINDS:  # as if every setup had found every passage, with a verdict for each
+        found = load_judged(folders.labels / kind)
+        extra = CHUNKS[1:6]
+        judgements = [Judgement(chunk_id=c.id, text=text_hash(c.content), relevant=n % 2 == 0,
+                                source="model") for n, c in enumerate(extra)]  # fmt: skip
+        extension = Extension(setups=[], reason="r", made_from={}, added=[c.id for c in extra])
+        more = [q.model_copy(update={"judgements": [*q.judgements, *judgements],
+                                     "extensions": [extension]}) for q in found]  # fmt: skip
+        path = folders.labels / kind / "tune.json"
+        path.write_text(json.dumps([q.model_dump(mode="json") for q in more]), encoding="utf-8")
+    assert score_sheet(sheet, {k: load_judged(folders.labels / k) for k in KINDS}) == before
 
 
 def test_an_extension_that_lowers_the_ceiling_too_far_is_a_failure(

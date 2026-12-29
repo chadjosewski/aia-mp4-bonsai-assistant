@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .questions import BroadQuestion
-from .relevance import QuestionLabels
+from .relevance import Judgement, QuestionLabels
 from .schemas import Chunk
 
 PAIRS = 30
@@ -111,28 +111,34 @@ class SheetScore(NamedTuple):
         return self.agreed / self.pairs
 
 
-def _pairs(judged: dict[str, list[QuestionLabels]]) -> tuple[dict[Pair, bool], int]:
-    """What the model judged, and how many pairs it judged both ways.
+def _pairs(judged: Iterable[tuple[str, Sequence[Judgement]]]) -> tuple[dict[Pair, bool], int]:
+    """What the model judged, and how many pairs it judged both ways, from each question's id and
+    its judgements.
 
     Chunkers can cut the same passage, and the book can repeat one. To the reader that is one
     pair, so passages are told apart by their text. A pair with both verdicts has none to compare.
     """
     ids: dict[Pair, str] = {}  # (question id, hash of the text) -> the chunk id to show
     verdicts: dict[Pair, set[bool]] = {}
-    for labels in judged.values():
-        for q in labels:
-            for j in q.judgements:
-                if j.source == "model":
-                    key = (q.id, j.text)
-                    ids[key] = min(ids.get(key, str(j.chunk_id)), str(j.chunk_id))
-                    verdicts.setdefault(key, set()).add(j.relevant)
+    for question_id, judgements in judged:
+        for j in judgements:
+            if j.source == "model":
+                key = (question_id, j.text)
+                ids[key] = min(ids.get(key, str(j.chunk_id)), str(j.chunk_id))
+                verdicts.setdefault(key, set()).add(j.relevant)
     clear = {(k[0], ids[k]): given == {True} for k, given in verdicts.items() if len(given) == 1}
     return clear, len(verdicts) - len(clear)
 
 
 def conflicts(judged: dict[str, list[QuestionLabels]]) -> int:
     """How many pairs of question and passage text the model judged both ways."""
-    return _pairs(judged)[1]
+    return _pairs((q.id, q.judgements) for labels in judged.values() for q in labels)[1]
+
+
+def _first_pairs(judged: dict[str, list[QuestionLabels]]) -> tuple[dict[Pair, bool], int]:
+    """Those of the first labels only: a sheet that the author filled still has to fit the draw
+    when the labels were extended since."""
+    return _pairs((q.id, q.first) for labels in judged.values() for q in labels)
 
 
 def _draw(judged: dict[str, list[QuestionLabels]], n: int, seed: int) -> dict[Pair, bool]:
@@ -144,7 +150,7 @@ def _draw(judged: dict[str, list[QuestionLabels]], n: int, seed: int) -> dict[Pa
         raise ValueError(f"the number of pairs must be even, to balance them, not {n}")
     if any(q.half != "tune" for labels in judged.values() for q in labels):
         raise ValueError("a sheet is only made from the tuning half")
-    verdicts, both_ways = _pairs(judged)
+    verdicts, both_ways = _first_pairs(judged)
     chosen: list[Pair] = []
     draw = random.Random(f"{seed}/draw")
     for verdict, name in ((True, "relevant"), (False, "not relevant")):
@@ -195,7 +201,7 @@ def write_sheet(
             }
         )
     save_workbook(path, "Pairs", rows, _WIDTHS, {ANSWER: _RULE}, ("yes", "no"))
-    return conflicts(judged)
+    return _first_pairs(judged)[1]
 
 
 def score_sheet(

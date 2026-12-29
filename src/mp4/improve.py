@@ -53,6 +53,10 @@ class Decision(BaseModel):
     kept: bool
 
 
+class OutsidePool(ValueError):
+    """A result cannot be judged, because it found passages that nobody labelled."""
+
+
 def load_trials(path: Path) -> list[Trial]:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return _TrialFile.model_validate(data).trials
@@ -100,7 +104,7 @@ def _refuse_incomparable(before: ExperimentResult, after: ExperimentResult) -> N
                 "result of it"
             )
         if result.outside_pool:
-            raise ValueError(
+            raise OutsidePool(
                 f"{result.experiment_id} has {result.outside_pool} passages in its first 5 places "
                 "that were never labelled, so whether it is better cannot be told: extend the "
                 "labels first, then score every setup again in a new folder"

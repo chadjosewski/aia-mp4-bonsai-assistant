@@ -77,6 +77,11 @@ class QuestionLabels(BaseModel):
     judgements: list[Judgement]  # in the order they were made: those of an extension come last
     extensions: list[Extension] = []
 
+    @property
+    def first(self) -> list[Judgement]:
+        """The judgements that the labels began with."""
+        return self.judgements[: len(self.judgements) - sum(len(e.added) for e in self.extensions)]
+
 
 class Verdict(BaseModel):
     passage: int

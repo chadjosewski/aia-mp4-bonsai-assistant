@@ -43,8 +43,8 @@ def unjudged(pools: Mapping[str, Pool], judged: Iterable[QuestionLabels]) -> dic
 
 def _rounds(labels: QuestionLabels) -> Iterator[tuple[dict[str, str], list[Judgement]]]:
     """Each time the question was labelled: what that was made from, and what it judged."""
-    at = len(labels.judgements) - sum(len(e.added) for e in labels.extensions)
-    yield labels.made_from, labels.judgements[:at]
+    yield labels.made_from, labels.first
+    at = len(labels.first)
     for extension in labels.extensions:
         found = labels.judgements[at : at + len(extension.added)]
         if [j.chunk_id for j in found] != extension.added:

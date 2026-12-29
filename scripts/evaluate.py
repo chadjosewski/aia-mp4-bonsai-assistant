@@ -6,9 +6,10 @@ uv run python scripts/evaluate.py config/experiments/grid.yaml -p data/papers/ -
 
 The models run on this computer and no hosted service is called. A setup that needs one is refused
 unless --paid is given. Each setup is saved when it is done, and the same command continues a run
-that stopped. --trials then tries changes to the best setup, one at a time, and writes each decision
-to ITERATION_LOG.md, or beside the results in a run without models. The held-out half is scored once, for one named setup of the grid: a repeat needs
---force with a reason, and both are recorded in data/held-out-runs.json.
+that stopped. --trials then tries changes to the best setup, one at a time, and writes each
+decision to ITERATION_LOG.md, or beside the results in a run without models. The held-out half is
+scored once, for one named setup of the grid: a repeat needs --force with a reason, and both are
+recorded in data/held-out-runs.json.
 """
 
 import argparse
@@ -33,6 +34,7 @@ from mp4.experiment import (
 from mp4.files import retried
 from mp4.heldout import heldout
 from mp4.improve import (
+    OutsidePool,
     figures,
     improve,
     kept_setup,
@@ -194,8 +196,8 @@ def _try(args: argparse.Namespace, base: ExperimentResult, inputs: Inputs) -> No
         decisions = improve(
             base, trials, lambda setup: run_grid([setup], inputs=inputs, out=args.out)[0]
         )
-    except ValueError as error:
-        raise ValueError(
+    except OutsidePool as error:
+        raise OutsidePool(
             f"{error}\nTo label what the trials find: scripts/make_labels.py with --extend "
             f"{args.grid} --setup {base.experiment_id} --trials {args.trials}"
         ) from error
