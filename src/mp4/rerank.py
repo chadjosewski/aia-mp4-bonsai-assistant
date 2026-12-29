@@ -1,5 +1,6 @@
 """Second-stage ranking of the first-stage candidates: a local cross-encoder or Cohere Rerank."""
 
+import hashlib
 import os
 from abc import abstractmethod
 
@@ -34,10 +35,22 @@ class CrossEncoderReranker(_ScoringReranker):
     def __init__(self, model: str):
         from sentence_transformers import CrossEncoder  # slow to import
 
+        # Without a device it takes the GPU if there is one.
         self.model = CrossEncoder(model)
 
     def _scores(self, query: str, texts: list[str]) -> list[float]:
         return list(self.model.predict([(query, t) for t in texts], show_progress_bar=False))
+
+
+class HashReranker(_ScoringReranker):
+    """Offline stand-in for a model: an order that looks random and is the same each time."""
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def _scores(self, query: str, texts: list[str]) -> list[float]:
+        digests = (hashlib.sha256(f"{self.name}\0{query}\0{t}".encode()) for t in texts)
+        return [int.from_bytes(d.digest()[:4], "big") / 2**32 for d in digests]
 
 
 class CohereReranker(_ScoringReranker):

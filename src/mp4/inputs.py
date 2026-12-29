@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .base import BaseEmbedder
+from .base import BaseEmbedder, BaseReranker
 from .config import Settings
 from .experiment import experiment_id
 from .load import document_id, load_pdf
@@ -21,6 +21,7 @@ from .registry import (
     build_reranker,
     build_stand_in_chunker,
     has_hosted_reranker,
+    has_stand_in_reranker,
 )
 from .relevance import (
     MIN_PRECISION,
@@ -41,6 +42,11 @@ from .schemas import Chunk
 
 class LabelsUnusable(ValueError):
     """Some labels cannot be used to compare setups; the message says which, and why."""
+
+
+def index_fingerprint(settings: Settings, documents: str, chunks: str) -> str:
+    """Of an index, from the fingerprints of its PDFs and its passages."""
+    return _hash([_FORMAT, settings.index_key(), documents, chunks])
 
 
 class Inputs:
@@ -70,6 +76,7 @@ class Inputs:
         self.stand_in, self.paid = stand_in, paid
         self._chunks: dict[str, list[Chunk]] = {}
         self._embedders: dict[str, BaseEmbedder] = {}
+        self._rerankers: dict[str, BaseReranker] = {}
         self._vectors: dict[tuple[str, str], np.ndarray] = {}
 
     def questions(self, half: Half) -> list[BroadQuestion]:
@@ -92,8 +99,8 @@ class Inputs:
                 raise ValueError(
                     f"{name} calls a paid service ({reranker}): add --paid to allow it"
                 )
-            if self.stand_in and reranker:
-                raise ValueError(f"{name} has a reranker, which has no stand-in")
+            if self.stand_in and reranker and not has_stand_in_reranker(setup):
+                raise ValueError(f"{name} names a real reranker in a run without models")
             if self.stand_in and not setup.embedder.model.startswith("hash-bow-"):
                 raise ValueError(f"{name} names a real model in a run without models")
 
@@ -165,19 +172,19 @@ class Inputs:
 
         The passages are those the labels were made from, which `pipeline` holds the index to.
         """
-        index = [_FORMAT, settings.index_key(), self.documents, judged[0].made_from["chunks"]]
+        chunks = judged[0].made_from["chunks"]
         return {
             "settings": _hash(settings.model_dump()),
             "questions": _hash([q.model_dump() for q in questions]),
             "labels": _hash([j.model_dump(mode="json") for j in judged]),
-            "index": _hash(index),
+            "index": index_fingerprint(settings, self.documents, chunks),
             "single facts": _hash([f.model_dump() for f in self.single_facts]),
             "models": STAND_IN if self.stand_in else "real",
         }
 
     def pipeline(self, settings: Settings, judged: Sequence[QuestionLabels]) -> Pipeline:
         """The setup's search, over exactly the passages that were labelled."""
-        reranker = build_reranker(settings)
+        reranker = self._reranker(settings)
         chunks = self.chunks(settings)
         if chunks_fingerprint(chunks) != judged[0].made_from["chunks"]:
             raise LabelsUnusable(
@@ -197,6 +204,14 @@ class Inputs:
         if model not in self._embedders:
             self._embedders[model] = build_embedder(settings)
         return self._embedders[model]
+
+    def _reranker(self, settings: Settings) -> BaseReranker | None:
+        model = settings.reranker.model
+        if model is None:
+            return None
+        if model not in self._rerankers:
+            self._rerankers[model] = build_reranker(settings)
+        return self._rerankers[model]
 
     def chunks(self, settings: Settings) -> list[Chunk]:
         """The passages of the PDFs, as the setup's chunker cuts them."""

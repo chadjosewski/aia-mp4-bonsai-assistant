@@ -9,12 +9,13 @@ from .base import BaseChunker, BaseEmbedder, BaseReranker, BaseRetriever
 from .chunking import TOKENIZER, FixedChunker, RecursiveChunker, SemanticChunker
 from .config import Settings
 from .embedding import HashEmbedder, STEmbedder
-from .rerank import CohereReranker, CrossEncoderReranker
+from .rerank import CohereReranker, CrossEncoderReranker, HashReranker
 from .retrieval import BM25Retriever, DenseRetriever, HybridRetriever
 from .schemas import Chunk
 
 # The semantic chunker's model is the one whose tokenizer counts the chunk sizes.
 _MINILM = TOKENIZER.removeprefix("sentence-transformers/")
+_STAND_IN_RERANKER = "hash-rerank-"
 
 
 def build_embedder(settings: Settings) -> BaseEmbedder:
@@ -55,10 +56,26 @@ def build_stand_in_chunker(settings: Settings) -> BaseChunker:
 
 
 def with_stand_ins(grid: Sequence[Settings]) -> list[Settings]:
-    """The setups with an offline embedder for each model, the ones the stand-in labels are for."""
+    """The setups with an offline embedder for each model, the ones the stand-in labels are for,
+    and an offline reranker for each reranker."""
     models = dict.fromkeys(s.embedder.model for s in grid)
     names = {model: f"hash-bow-{256 * 2**n}" for n, model in enumerate(models)}
-    return [s.changed(embedder={"model": names[s.embedder.model]}) for s in grid]
+    return [
+        s.changed(
+            embedder={"model": names[s.embedder.model]},
+            reranker={"model": stand_in_reranker(s.reranker.model)},
+        )
+        for s in grid
+    ]
+
+
+def stand_in_reranker(model: str | None) -> str | None:
+    """The name of the offline stand-in for a reranker, which says what it stands in for."""
+    return None if model is None else _STAND_IN_RERANKER + model.split("/")[-1]
+
+
+def has_stand_in_reranker(settings: Settings) -> bool:
+    return (settings.reranker.model or "").startswith(_STAND_IN_RERANKER)
 
 
 def has_hosted_reranker(settings: Settings) -> bool:
@@ -67,10 +84,13 @@ def has_hosted_reranker(settings: Settings) -> bool:
 
 
 def build_reranker(settings: Settings) -> BaseReranker | None:
-    """Cohere's models are named `rerank-...`; any other name is a cross-encoder."""
+    """Cohere's models are named `rerank-...` and the offline stand-ins `hash-rerank-...`; any
+    other name is a cross-encoder."""
     model = settings.reranker.model
     if model is None:
         return None
+    if has_stand_in_reranker(settings):
+        return HashReranker(model)
     if has_hosted_reranker(settings):
         return CohereReranker(model)
     return CrossEncoderReranker(model)

@@ -6,6 +6,7 @@ because the book's text is licensed separately.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import platform
@@ -82,6 +83,12 @@ class SingleFactResult(BaseModel):
     query_results: list[QueryResult]
 
 
+class ModelUse(BaseModel):
+    name: str
+    revision: str | None  # the commit on the model hub; None if the model does not say
+    device: str | None  # None for one that is hosted
+
+
 class ExperimentResult(BaseModel):
     experiment_id: str
     half: Half
@@ -89,6 +96,7 @@ class ExperimentResult(BaseModel):
     metrics: dict[str, float]  # means over the broad questions
     latency_ms: dict[str, float]  # median and p95 for one broad question
     machine: dict[str, str | int]
+    models: dict[str, ModelUse] = {}  # "embedder" and "reranker", if they are models
     query_results: list[BroadResult]
     # The sum over the questions. Each may be relevant after all, so the metrics may be too low.
     outside_pool: int
@@ -124,6 +132,8 @@ def _without_unused(setup: Settings, base: Settings) -> Settings:
         setup = setup.changed(retriever={"alpha": base.retriever.alpha})
     if setup.retriever.kind == "bm25":
         setup = setup.changed(embedder={"model": base.embedder.model})
+    if setup.reranker.model is None:
+        setup = setup.changed(reranker={"pool": base.reranker.pool})
     return setup
 
 
@@ -209,17 +219,34 @@ def _ask_single_facts(facts: Sequence[SingleFact], pipeline: Pipeline) -> Single
     )
 
 
+def _device(model: object) -> str | None:
+    device = getattr(model, "device", None)
+    if device is None or not str(device).startswith("cuda"):
+        return None if device is None else str(device)
+    import torch  # loaded already, by the model that is on it
+
+    return torch.cuda.get_device_name(device)
+
+
+def _models(pipeline: Pipeline) -> dict[str, ModelUse]:
+    """The models behind a search. A stand-in is none."""
+    dense = getattr(pipeline.retriever, "dense", pipeline.retriever)
+    settings = pipeline.settings
+    found = {}
+    for role, part, name in (
+        ("embedder", getattr(dense, "embedder", None), settings.embedder.model),
+        ("reranker", pipeline.reranker, settings.reranker.model),
+    ):
+        if (model := getattr(part, "model", None)) is not None:
+            config = getattr(getattr(model, "transformers_model", None), "config", None)
+            revision = getattr(config, "_commit_hash", None)
+            found[role] = ModelUse(name=name, revision=revision, device=_device(model))
+    return found
+
+
 def _machine(pipeline: Pipeline) -> dict[str, str | int]:
     """What the times were measured on. The computer's own name is left out."""
-    dense = getattr(pipeline.retriever, "dense", pipeline.retriever)
-    models = [
-        getattr(p, "model", None) for p in (getattr(dense, "embedder", None), pipeline.reranker)
-    ]
-    devices = {str(d) for m in models if (d := getattr(m, "device", None)) is not None}
-    if any(d.startswith("cuda") for d in devices):
-        import torch  # loaded already, by the model that is on it
-
-        devices = {torch.cuda.get_device_name(d) if d.startswith("cuda") else d for d in devices}
+    devices = {m.device for m in _models(pipeline).values() if m.device}
     return {
         "system": platform.platform(),
         "processor": platform.processor() or platform.machine(),
@@ -263,6 +290,7 @@ def run(
         metrics={name: _mean(results, name) for name in METRICS},
         latency_ms={"median": float(np.median(times)), "p95": float(np.percentile(times, 95))},
         machine=_machine(pipeline),
+        models=_models(pipeline),
         query_results=results,
         outside_pool=sum(r.outside_pool for r in results),
         single_facts=_ask_single_facts(single_facts, pipeline) if single_facts else None,
@@ -302,6 +330,9 @@ def run_grid(
                 "run it again as it was"
             )
         plan.append((settings, path, made_from, saved))
+    _refuse_mixed_labels(
+        Path(out), {s.chunker.kind: made_from["labels"] for s, _, made_from, _ in plan}
+    )
 
     results = []
     for settings, path, made_from, saved in plan:
@@ -332,6 +363,27 @@ def run_grid(
             time.perf_counter() - built,
         )
     return results
+
+
+def _refuse_mixed_labels(out: Path, labels: Mapping[str, str]) -> None:
+    """Refuse a folder with results that were scored with another state of the same labels.
+
+    They would be ranked beside the new ones, and a relevant passage that was labelled since
+    counts against them only. `labels` holds the fingerprint of each chunker's.
+    """
+    others = []
+    for path in sorted(out.glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or "experiment_id" not in data or data["half"] != "tune":
+            continue
+        now = labels.get(data["config"]["chunker"]["kind"])
+        if now is not None and data["made_from"].get("labels") != now:
+            others.append(data["experiment_id"])
+    if others:
+        raise ResultMismatch(
+            f"{out} holds results that were scored with other labels ({', '.join(others)}): score "
+            "every setup again, in a new folder"
+        )
 
 
 def rank(results: Sequence[ExperimentResult]) -> list[ExperimentResult]:

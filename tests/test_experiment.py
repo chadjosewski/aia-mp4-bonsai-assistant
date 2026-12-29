@@ -4,6 +4,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pymupdf
 import pytest
@@ -80,6 +81,13 @@ def test_a_value_that_a_setup_does_not_use_makes_no_other_setup(tmp_path):
     assert [experiment_id(s) for s in load_grid(path)] == [
         "fixed-bm25", f"fixed-dense-{MINILM}", f"fixed-hybrid-a0.3-{MINILM}",
         f"fixed-hybrid-a0.7-{MINILM}",
+    ]  # fmt: skip
+
+
+def test_a_pool_without_a_reranker_makes_no_other_setup(tmp_path):
+    path = grid_file(tmp_path, reranker__model=[None, "m"], reranker__pool=[20, 30])
+    assert [experiment_id(s) for s in load_grid(path)] == [
+        f"fixed-dense-{MINILM}", f"fixed-dense-{MINILM}-top20-m", f"fixed-dense-{MINILM}-top30-m",
     ]  # fmt: skip
 
 
@@ -178,6 +186,23 @@ def test_time_is_measured_after_one_warm_up_query(monkeypatch):
     assert result.latency_ms == pytest.approx({"median": 30, "p95": 48})
     assert result.machine["device"] == "cpu" and result.machine["processor"]
     assert "node" not in result.machine
+
+
+def test_each_model_is_recorded_with_its_device_and_revision():
+    class Model:
+        device = "mps"
+        transformers_model = SimpleNamespace(config=SimpleNamespace(_commit_hash="abc123"))
+
+    search = Search(ANSWERS)
+    search.embedder = SimpleNamespace(model=Model())
+    search.reranker = SimpleNamespace(model=SimpleNamespace(device="cpu"))  # not from the hub
+    search.settings = BASE.changed(reranker={"model": "some-reranker"})
+    made = run(search.settings, ASKED, LABELS, "tune", judged=JUDGED, pipeline=search)
+    assert {role: m.model_dump() for role, m in made.models.items()} == {
+        "embedder": {"name": MINILM, "revision": "abc123", "device": "mps"},
+        "reranker": {"name": "some-reranker", "revision": None, "device": "cpu"},
+    }
+    assert run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=Search(ANSWERS)).models == {}
 
 
 def test_the_device_of_the_model_is_recorded():
@@ -537,6 +562,39 @@ def test_a_changed_input_is_refused_by_name_before_any_work(
     no_building()
     with pytest.raises(ResultMismatch, match="other labels:"):
         run_grid(grid, inputs=folders.inputs(), out=out)
+
+
+def test_results_scored_with_other_labels_are_never_mixed_in_a_folder(
+    folders, tmp_path, monkeypatch, no_building
+):
+    grid, out = stand_ins(), tmp_path / "out"
+    run_grid([grid[0], grid[5]], inputs=folders.inputs(), out=out)  # a fixed and a recursive one
+    (out / "notes.json").write_text("[]", encoding="utf-8")  # no result, so of no concern
+    (folders.labels / "fixed" / "tune.json").unlink()
+    folders.label(monkeypatch, relevant=2)
+    run_grid([grid[6]], inputs=folders.inputs(), out=out)  # those labels are as they were
+    no_building()
+    with pytest.raises(ResultMismatch, match="other labels.*fixed-bm25.*every setup.*new folder"):
+        run_grid([grid[1]], inputs=folders.inputs(), out=out)
+
+
+def test_a_grid_with_rerankers_runs_without_models(folders, tmp_path):
+    path = grid_file(tmp_path / "g", reranker__model=[None, "org/one", "two", "rerank-v3.5"])
+    made = run_grid(with_stand_ins(load_grid(path)), inputs=folders.inputs(), out=tmp_path / "o")
+    orders = [[r.chunk_id for r in m.query_results[0].retrieved] for m in made]
+    assert len(made) == 4 and all(a != b for i, a in enumerate(orders) for b in orders[:i])
+
+
+def test_a_reranker_is_loaded_once_for_all_its_setups(folders, monkeypatch):
+    built = []
+    monkeypatch.setattr(inputs, "build_reranker", lambda s: built.append(s) or object())
+    shared = folders.inputs()
+    judged = shared.labels([BASE], "tune", shared.questions("tune"))["fixed"]
+    for kind in ("bm25", "dense"):
+        setup = BASE.changed(embedder={"model": "hash-bow-256"}, retriever={"kind": kind},
+                             reranker={"model": "hash-rerank-a"})  # fmt: skip
+        shared.pipeline(setup, judged)
+    assert len(built) == 1
 
 
 def test_other_pdfs_or_questions_change_what_a_result_was_made_from(folders, tmp_path, monkeypatch):
