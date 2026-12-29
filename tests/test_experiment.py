@@ -188,18 +188,28 @@ def test_time_is_measured_after_one_warm_up_query(monkeypatch):
     assert "node" not in result.machine
 
 
-def test_each_model_is_recorded_with_its_device_and_revision():
+def test_each_model_is_recorded_with_its_device_and_revision(tmp_path, monkeypatch):
     class Model:
         device = "mps"
-        transformers_model = SimpleNamespace(config=SimpleNamespace(_commit_hash="abc123"))
+        transformers_model = SimpleNamespace(name_or_path=f"sentence-transformers/{MINILM}")
+
+    # As the hub's own library keeps a model that it downloaded.
+    kept, commit = tmp_path / f"models--sentence-transformers--{MINILM}", "0a" * 20
+    for path, text in ((f"snapshots/{commit}/config.json", "{}"), ("refs/main", commit)):
+        (kept / path).parent.mkdir(parents=True)
+        (kept / path).write_text(text, encoding="utf-8")
+    monkeypatch.setenv("SENTENCE_TRANSFORMERS_HOME", str(tmp_path))
 
     search = Search(ANSWERS)
     search.embedder = SimpleNamespace(model=Model())
-    search.reranker = SimpleNamespace(model=SimpleNamespace(device="cpu"))  # not from the hub
+    folder = SimpleNamespace(name_or_path=str(tmp_path / "a folder"))  # not from the hub
+    search.reranker = SimpleNamespace(
+        model=SimpleNamespace(device="cpu", transformers_model=folder)
+    )
     search.settings = BASE.changed(reranker={"model": "some-reranker"})
     made = run(search.settings, ASKED, LABELS, "tune", judged=JUDGED, pipeline=search)
     assert {role: m.model_dump() for role, m in made.models.items()} == {
-        "embedder": {"name": MINILM, "revision": "abc123", "device": "mps"},
+        "embedder": {"name": MINILM, "revision": commit, "device": "mps"},
         "reranker": {"name": "some-reranker", "revision": None, "device": "cpu"},
     }
     assert run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=Search(ANSWERS)).models == {}

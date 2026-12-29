@@ -85,7 +85,7 @@ class SingleFactResult(BaseModel):
 
 class ModelUse(BaseModel):
     name: str
-    revision: str | None  # the commit on the model hub; None if the model does not say
+    revision: str | None  # the commit on the model hub; None if it is not from there
     device: str | None  # None for one that is hosted
 
 
@@ -228,6 +228,23 @@ def _device(model: object) -> str | None:
     return torch.cuda.get_device_name(device)
 
 
+def _revision(model: object) -> str | None:
+    """The commit that the model was loaded from. The model does not say, but the hub's cache on
+    this computer lists the commit that the name stood for when it was last loaded."""
+    name = getattr(getattr(model, "transformers_model", None), "name_or_path", None)
+    if name is None:
+        return None
+    from huggingface_hub import try_to_load_from_cache  # slow to import; it asks no server
+
+    try:
+        path = try_to_load_from_cache(
+            name, "config.json", cache_dir=os.getenv("SENTENCE_TRANSFORMERS_HOME")
+        )
+    except ValueError:  # a folder, and not a name on the hub
+        return None
+    return Path(path).parent.name if isinstance(path, str) else None
+
+
 def _models(pipeline: Pipeline) -> dict[str, ModelUse]:
     """The models behind a search. A stand-in is none."""
     dense = getattr(pipeline.retriever, "dense", pipeline.retriever)
@@ -238,9 +255,7 @@ def _models(pipeline: Pipeline) -> dict[str, ModelUse]:
         ("reranker", pipeline.reranker, settings.reranker.model),
     ):
         if (model := getattr(part, "model", None)) is not None:
-            config = getattr(getattr(model, "transformers_model", None), "config", None)
-            revision = getattr(config, "_commit_hash", None)
-            found[role] = ModelUse(name=name, revision=revision, device=_device(model))
+            found[role] = ModelUse(name=name, revision=_revision(model), device=_device(model))
     return found
 
 
