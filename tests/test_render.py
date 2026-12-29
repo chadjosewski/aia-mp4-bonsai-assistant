@@ -23,6 +23,7 @@ from mp4.render import (
     check_author_calls,
     compare,
     read_author_calls,
+    reader_text,
     render_chapter,
 )
 
@@ -692,3 +693,16 @@ def test_superscripts_fractions_and_marks_are_loaded_as_printed(tmp_path):
 def test_a_folded_character_is_a_difference(tmp_path, printed, approved_text):
     out = render_chapter([section("a", printed)], tmp_path / "a.pdf", "n")
     assert compare(out, [section("a", approved_text)]).differences
+
+
+def test_reader_text_drops_the_marks_and_keeps_the_layout():
+    markdown = (
+        "Set **one** `value` of 40².\nStill the same line.\n\nNext e\u0301\u200b.\n\n"
+        "- First\n    1. `Inner`\n- ```\n  code *here*\n  ```\n\n"
+        "| Pen | Use |\n| --- | --- |\n| **thin** | a \\| b |\n| thick | |\n"
+    )
+    assert reader_text(markdown) == (
+        "Set one value of 40².\nStill the same line.\n\nNext é.\n\n"
+        "• First\n    1. Inner\n•   code *here*\n\n"
+        "Pen\tUse\nthin\ta | b\nthick\t"
+    )

@@ -76,6 +76,10 @@ class LLMError(Exception):
     """A model call failed. The message is fit to show to the person who asked."""
 
 
+class BadReply(LLMError):
+    """The model answered, but not with something usable. Another request may well succeed."""
+
+
 class MissingKey(LLMError):
     pass
 
@@ -247,9 +251,9 @@ class OpenAILLM(BaseLLM):
         try:
             content = response.choices[0].message.content
         except (AttributeError, IndexError, TypeError) as error:
-            raise LLMError("the model's reply did not have the expected form") from error
+            raise BadReply("the model's reply did not have the expected form") from error
         if not isinstance(content, str) or not content:
-            raise LLMError("the model's reply was empty")
+            raise BadReply("the model's reply was empty")
         return content
 
     def structured[T: BaseModel](
@@ -298,7 +302,10 @@ class OpenAILLM(BaseLLM):
                 cause = error.__cause__
             if isinstance(cause, CapReached | MeterError):
                 raise cause from None
-            raise LLMError(self._describe(cause).replace(self._key, "***")) from error
+            # Everything else means that a reply came back and could not be read.
+            no_reply = isinstance(cause, APIConnectionError | APIStatusError)
+            kind = LLMError if no_reply else BadReply
+            raise kind(self._describe(cause).replace(self._key, "***")) from error
 
     def _describe(self, error: BaseException) -> str:
         if isinstance(error, APITimeoutError):

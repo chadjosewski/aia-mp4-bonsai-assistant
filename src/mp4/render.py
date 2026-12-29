@@ -484,15 +484,22 @@ def _cells(row: str) -> list[str]:
 
 
 def _seen(markdown: str) -> str:
-    """The text a reader of this Markdown should see."""
+    """The text of this Markdown without its marks. Items, table rows and paragraphs keep lines of
+    their own, with tabs between the cells of a row."""
     out: list[str] = []
     block: list[str] = []
     lines = markdown.split("\n")
     fence, quoted, table = "", False, False
+    marker = ""  # of a list item whose text has not been written yet
+
+    def write(text: str) -> None:
+        nonlocal marker
+        out.append(marker + text)
+        marker = ""
 
     def flush() -> None:
         if block:
-            out.append(_inline("\n".join(block)))
+            write(_inline("\n".join(block)))
             block.clear()
 
     for number, line in enumerate(lines):
@@ -502,7 +509,7 @@ def _seen(markdown: str) -> str:
             if closing.startswith(fence) and not closing.strip(fence[0]):
                 fence = ""
             else:
-                out.append(body)
+                write(body)
             continue
         quoted = bool(QUOTE.match(line))
         line = QUOTE.sub("", line)
@@ -510,7 +517,8 @@ def _seen(markdown: str) -> str:
             if RULE.match(line):
                 break
             flush()
-            out.append(mark[1] if mark.re is NUMBER else "•")
+            indent = line[: len(line) - len(line.lstrip())]
+            marker += f"{indent}{mark[1] if mark.re is NUMBER else '•'} "
             line = line[mark.end() :]
         if opened := FENCE_LINE.match(line):
             flush()
@@ -519,6 +527,8 @@ def _seen(markdown: str) -> str:
         if not line.strip():
             flush()
             table = False
+            if not marker:
+                out.append("")
             continue
         following = QUOTE.sub("", lines[number + 1]) if number + 1 < len(lines) else ""
         if not table and "|" in line and "|" in following and TABLE_RULE.match(following):
@@ -526,18 +536,34 @@ def _seen(markdown: str) -> str:
             table = True
         if table and "|" in line:
             if not TABLE_RULE.match(line):
-                out += [_inline(cell) for cell in _cells(line)]
+                write("\t".join(_inline(cell).strip() for cell in _cells(line)))
             continue
         table = False
         if RULE.match(line):
             flush()
         elif mark := HEADING_MARK.match(line):
             flush()
-            out.append(_inline(re.sub(r"[ \t]+#+[ \t]*$", "", line[mark.end() :])))
+            write(_inline(re.sub(r"[ \t]+#+[ \t]*$", "", line[mark.end() :])))
         else:
             block.append(re.sub(r"\\$", "", line))  # a trailing backslash only breaks the line
     flush()
+    if marker:
+        write("")
     return "\n".join(out)
+
+
+def _as_loaded(text: str) -> str:
+    """Normalised as the loader does it, and without the characters that print nothing."""
+    return normalize(text).translate(ZERO_WIDTH)
+
+
+def reader_text(markdown: str) -> str:
+    """What a reader of the built PDF sees of this Markdown, laid out in lines.
+
+    Its words are the ones that `mp4.load` finds in the PDF. The spaces between them may differ,
+    so compare with whitespace collapsed.
+    """
+    return _as_loaded(_seen(markdown)).strip("\n")
 
 
 class Comparison(NamedTuple):
@@ -548,11 +574,6 @@ class Comparison(NamedTuple):
 
 def _zero_width(text: str) -> int:
     return sum(ord(character) in ZERO_WIDTH for character in text)
-
-
-def _tokens(text: str) -> list[str]:
-    # Normalised as the loader does it to what it reads.
-    return normalize(text).translate(ZERO_WIDTH).split()
 
 
 def _wraps(expected: list[str], found: list[tuple[str, str]]) -> list[str] | None:
@@ -581,13 +602,14 @@ def _wraps(expected: list[str], found: list[tuple[str, str]]) -> list[str] | Non
 
 def compare(pdf: Path, sections: list[Section]) -> Comparison:
     """How the text read back from a chapter's PDF differs from the approved text."""
-    expected = _tokens(sections[0].chapter)
+    expected = _as_loaded(sections[0].chapter).split()
     zero_width = _zero_width(sections[0].chapter)
     owner = [sections[0].id] * len(expected)
     for section, headings in zip(sections, _headings(sections), strict=True):
-        texts = [title for _, title in headings] + [_seen(section.text)]
-        zero_width += sum(_zero_width(text) for text in texts)
-        tokens = [t for text in texts for t in _tokens(text)]
+        titles = [title for _, title in headings]
+        zero_width += sum(_zero_width(text) for text in [*titles, _seen(section.text)])
+        tokens = [t for title in titles for t in _as_loaded(title).split()]
+        tokens += reader_text(section.text).split()
         expected += tokens
         owner += [section.id] * len(tokens)
     content = load_pdf(pdf).content.translate(ZERO_WIDTH)

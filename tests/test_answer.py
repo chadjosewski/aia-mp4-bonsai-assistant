@@ -19,6 +19,7 @@ from mp4 import chunking, files, llm
 from mp4.answer import NOTHING_FOUND, AnswerError, DraftAnswer, answer, build_prompt
 from mp4.config import LLMSettings, Settings, load_settings
 from mp4.llm import (
+    BadReply,
     CapReached,
     FakeLLM,
     LLMError,
@@ -734,7 +735,7 @@ def test_every_instructor_attempt_is_counted(monkeypatch, meter):
 
 def test_attempts_that_all_fail_to_parse_are_still_counted(monkeypatch, meter):
     Server(monkeypatch, completion("no", (100, 10)), completion("no", (150, 20)))
-    with pytest.raises(LLMError, match="expected form"):
+    with pytest.raises(BadReply, match="expected form"):
         OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert (meter.input_tokens, meter.output_tokens) == (250, 30)
 
@@ -762,8 +763,9 @@ def test_an_api_timeout_is_a_readable_answer_error_and_keeps_the_count(
 ):
     meter.record(500, 50)
     server = Server(monkeypatch, httpx.ReadTimeout("slow"))
-    with pytest.raises(AnswerError, match="did not answer in time"):
+    with pytest.raises(AnswerError, match="did not answer in time") as error:
         answer(QUERY, pipeline, OpenAILLM(HOSTED, meter))
+    assert not isinstance(error.value.__cause__, BadReply)
     assert len(server.requests) == 1  # no unseen retries that could be billed
     # The server may have worked on it, so its estimated input is counted as spent.
     assert meter.input_tokens > 500 and meter.output_tokens == 50
@@ -785,6 +787,7 @@ def test_a_refused_request_is_readable_unbilled_and_hides_the_key(
     with pytest.raises(LLMError, match=message) as error:
         getattr(OpenAILLM(HOSTED, meter), method)(*args)
     assert "sk-test-key" not in str(error.value)
+    assert not isinstance(error.value, BadReply)  # the service failed, not one reply
     assert meter.input_tokens == 0
 
 
@@ -897,11 +900,11 @@ def test_a_usage_file_fault_is_reported_as_itself(monkeypatch, meter, method, fa
 
 
 @pytest.mark.parametrize("method", ["generate", "structured"])
-def test_an_empty_or_cut_off_reply_is_an_llm_error(monkeypatch, meter, method):
+def test_an_empty_or_cut_off_reply_is_a_bad_reply(monkeypatch, meter, method):
     cut = completion('{"answer": "La', finish="length")
     Server(monkeypatch, cut if method == "structured" else completion(None), completion(None))
     args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
-    with pytest.raises(LLMError):
+    with pytest.raises(BadReply):
         getattr(OpenAILLM(HOSTED, meter), method)(*args)
     assert meter.input_tokens == 100
 

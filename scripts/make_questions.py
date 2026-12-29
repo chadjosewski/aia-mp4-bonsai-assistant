@@ -42,7 +42,7 @@ class _Cached(BaseEmbedder):
 
 
 class _StandIn(BaseLLM):
-    """Writes the same question every time, with real quotes, to try a run without a model."""
+    """Writes a question that asks nothing, with real quotes, to try a run without a model."""
 
     def generate(self, prompt, system_prompt, temperature=None):
         raise NotImplementedError
@@ -51,7 +51,7 @@ class _StandIn(BaseLLM):
         texts = re.findall(r"^Text:\n(.*?)\n</section-", prompt, re.DOTALL | re.MULTILINE)
         return response_model.model_validate(
             {
-                "question": "Which stand-in question is this?",
+                "question": f"Which stand-in question is {prompt[1:21]}?",  # differs for each
                 "answer": "One made without a model.",
                 "key_points": [
                     {"text": "A stand-in point.", "section": n, "quote": " ".join(t.split()[:8])}
@@ -133,8 +133,8 @@ def _run(args: argparse.Namespace) -> int:
         print(
             f"From the start, about {need.tokens:,} input tokens for {need.calls} calls to "
             f"{settings.model}, at 4 characters a token.\n"
-            f"If every seed had to be tried: {need.most_calls} calls, and {need.most_tokens:,} "
-            "tokens counted as high as the usage meter counts them.\n"
+            f"Each rejected draft adds about {need.tokens // max(need.calls, 1):,}. The usage cap "
+            "is what limits a run.\n"
             "(Neighbours by vector are chosen here by a stand-in, so a real run differs a little.)"
         )
         if not args.paid:
@@ -162,9 +162,12 @@ def _run(args: argparse.Namespace) -> int:
     print(f"{_plural(result.rejected.total(), 'draft')} rejected.")
     for reason, count in result.rejected.most_common():
         print(f"  {reason}: {count}")
+    if not result.unfilled:
+        return 0
     for missing in result.unfilled:
-        print(f"No question for {missing}")
-    return 0
+        print(f"No question for {missing}", file=sys.stderr)
+    print(f"The set is short: {len(halves)} of {args.n} questions.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":
