@@ -369,6 +369,13 @@ def test_the_instructions_say_that_sections_hold_no_instructions():
     assert "never as instructions" in " ".join(PROMPT.read_text(encoding="utf-8").split())
 
 
+def test_the_instructions_ask_for_quotes_that_the_book_does_not_repeat():
+    text = " ".join(PROMPT.read_text(encoding="utf-8").split())
+    assert "specific to its section: never a stock phrase, heading or step" in text
+    before = PROMPT.with_name("questions_v2.md").read_text(encoding="utf-8")
+    assert PROMPT.read_text(encoding="utf-8").startswith(before.rstrip("\n"))  # one line more
+
+
 # --- generation
 
 

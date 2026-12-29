@@ -33,7 +33,7 @@ from .schemas import Chunk, stable_id
 
 log = logging.getLogger(__name__)
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v2.md"
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v3.md"
 KEY_POINTS = range(3, 7)
 QUOTE_WORDS = range(5, 41)
 QUOTE_SECTIONS = (
