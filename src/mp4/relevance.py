@@ -1,0 +1,396 @@
+"""Which chunks are relevant to each question: the pool to judge, and the labels.
+
+A chunk is relevant if it fully states a key point of the answer. One that holds a key point's
+whole quote does so by construction; a model judges the rest of the pool. The labels are made
+once for each chunker, before any setups are compared, and chunks outside the pool count as not
+relevant.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import random
+import re
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Literal, NamedTuple
+from uuid import UUID
+
+from pydantic import BaseModel, TypeAdapter
+
+from .base import BaseLLM
+from .files import save_json
+from .llm import BadReply, LLMError, _estimate_tokens
+from .metrics import precision_at_k, recall_at_k
+from .pipeline import Pipeline
+from .questions import (
+    CHARS_PER_TOKEN,
+    FILES,
+    BroadQuestion,
+    Estimate,
+    Half,
+    is_quoted,
+    quote_positions,
+)
+from .render import ZERO_WIDTH
+from .schemas import Chunk
+
+log = logging.getLogger(__name__)
+
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "relevance_v1.md"
+DEPTH = 10
+SEED = 41
+ATTEMPTS = 3  # at one question, before it is left without labels
+BAD_QUESTIONS = 3  # this many in a row are the model's fault and not the questions'
+
+Labels = dict[str, set[UUID]]  # question id -> its relevant chunks
+
+
+class Judgement(BaseModel):
+    chunk_id: UUID
+    relevant: bool
+    source: Literal["quote", "model"]
+
+
+class QuestionLabels(BaseModel):
+    id: str
+    half: Half
+    made_from: dict[str, str]  # what the labels depend on -> its fingerprint
+    judgements: list[Judgement]
+
+
+class Verdict(BaseModel):
+    passage: int
+    relevant: bool
+
+
+class Verdicts(BaseModel):
+    """What the model returns. Whether it is complete is checked in `_problem`."""
+
+    verdicts: list[Verdict]
+
+
+class QuoteNotFound(ValueError):
+    """A key point's quote is not in the chunks at all, so the text is not the questions' own."""
+
+
+class LabelMismatch(ValueError):
+    """The output folder holds labels made from other inputs."""
+
+
+# --- The pool
+
+
+class Pool(NamedTuple):
+    chunks: list[Chunk]  # shuffled
+    quoted: set[UUID]  # those that hold a full quote
+    split: int  # quotes that no chunk holds whole
+
+
+def _plain(text: str) -> str:
+    """Loaded text as quotes are matched against it. Every character that prints stays."""
+    return " ".join(text.translate(ZERO_WIDTH).split())
+
+
+class _DocumentText:
+    """A document put together again from its chunks, to find a quote that no chunk holds whole."""
+
+    def __init__(self, chunks: list[Chunk]):
+        self.chunks = sorted(chunks, key=lambda c: c.metadata["start_char"])
+        parts, self._base = [], self.chunks[0].metadata["start_char"]
+        end = self._base
+        for chunk in self.chunks:
+            start, stop = chunk.metadata["start_char"], chunk.metadata["end_char"]
+            if stop > end:
+                # The chunkers leave out only space, so a gap is always that.
+                parts += [" " * (start - end), chunk.content[max(end - start, 0) :]]
+                end = stop
+        words, self._starts, self._spans, at = [], [], [], 0
+        for match in re.finditer(r"\S+", "".join(parts)):
+            if word := match.group().translate(ZERO_WIDTH):
+                words.append(word)
+                self._starts.append(at)  # in the plain text, for the place in the document
+                self._spans.append(match.span())
+                at += len(word) + 1
+        self._plain = " ".join(words)
+
+    def around(self, quote: str) -> list[Chunk]:
+        """Every chunk that holds some of the quote."""
+        found = {}
+        for at in quote_positions(quote, self._plain):
+            first = bisect_right(self._starts, at) - 1
+            last = bisect_right(self._starts, at + len(quote) - 1) - 1
+            start = self._base + self._spans[first][0]
+            end = self._base + self._spans[last][1]
+            found |= {
+                c.id: c
+                for c in self.chunks
+                if c.metadata["start_char"] < end and c.metadata["end_char"] > start
+            }
+        return list(found.values())
+
+
+def build_pools(
+    questions: Sequence[BroadQuestion],
+    setups: Sequence[Pipeline],
+    chunks: list[Chunk],
+    depth: int = DEPTH,
+) -> dict[str, Pool]:
+    """For each question, what any setup finds in its top `depth` and what holds its quotes.
+
+    The setups must all search `chunks`, the output of one chunker.
+    """
+    known = {c.id: c for c in chunks}
+    plain = [(c, _plain(c.content)) for c in chunks]
+    by_document = defaultdict(list)
+    for chunk in chunks:
+        by_document[chunk.metadata["document_id"]].append(chunk)
+    documents: list[_DocumentText] = []  # only put together if a quote is split
+
+    pools, missing = {}, []
+    for question in questions:
+        quoted: dict[UUID, Chunk] = {}
+        others: dict[UUID, Chunk] = {}
+        split = 0
+        for point in question.key_points:
+            quote = _plain(point.quote)
+            if holding := {c.id: c for c, text in plain if is_quoted(quote, text)}:
+                quoted |= holding
+                continue
+            documents = documents or [_DocumentText(cs) for cs in by_document.values()]
+            if parts := {c.id: c for d in documents for c in d.around(quote)}:
+                others |= parts
+                split += 1
+            else:
+                missing.append(f"{question.id}, from section {point.section_id}")
+        for setup in setups:
+            for result in setup.retrieve(question.question, depth):
+                if result.chunk.id not in known:
+                    raise ValueError("a setup searches other chunks than the ones to be labelled")
+                others[result.chunk.id] = known[result.chunk.id]
+        # Sorted first, so that the order says nothing about which setup found a chunk or where.
+        pool = sorted((quoted | others).values(), key=lambda c: str(c.id))
+        random.Random(f"{SEED}/{question.id}").shuffle(pool)
+        pools[question.id] = Pool(pool, set(quoted), split)
+    if missing:
+        raise QuoteNotFound(
+            "these quotes are nowhere in the chunks, so the PDFs are not built from the text that "
+            "the questions were made from:\n  " + "\n  ".join(missing)
+        )
+    return pools
+
+
+def build_pool(
+    question: BroadQuestion, setups: Sequence[Pipeline], chunks: list[Chunk], depth: int = DEPTH
+) -> Pool:
+    """The pool of one question. For many, `build_pools` reads the chunks only once."""
+    return build_pools([question], setups, chunks, depth)[question.id]
+
+
+# --- Asking the model
+
+
+def build_prompt(question: BroadQuestion, passages: list[Chunk]) -> str:
+    """The question, its key points and the passages, between tags that none of them can contain.
+
+    The passages carry numbers and not their ids: a model copies a short number more reliably.
+    """
+    parts = [
+        ("question", [question.question]),
+        ("key-point", [p.text for p in question.key_points]),
+        ("passage", [c.content for c in passages]),
+    ]
+    code = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:12]
+    blocks = [
+        f'<{name}-{code} number="{n}">\n{text}\n</{name}-{code}>\n'
+        for name, texts in parts
+        for n, text in enumerate(texts, 1)
+    ]
+    return "\n".join([*blocks, f"Give one verdict for each passage, 1 to {len(passages)}."])
+
+
+def _to_ask(pool: Pool) -> list[Chunk]:
+    return [c for c in pool.chunks if c.id not in pool.quoted]
+
+
+def estimate(questions: Sequence[BroadQuestion], pools: dict[str, Pool]) -> Estimate:
+    """What labelling from the start would send if every reply were complete. Makes no call."""
+    system = PROMPT.read_text(encoding="utf-8")
+    sizes = [
+        _estimate_tokens(
+            {
+                "messages": [system, build_prompt(question, passages)],
+                "response_format": Verdicts.model_json_schema(),
+            }
+        )
+        for question in questions
+        if (passages := _to_ask(pools[question.id]))
+    ]
+    return Estimate(len(sizes), sum(sizes) // CHARS_PER_TOKEN)
+
+
+def _problem(verdicts: list[Verdict], count: int) -> str | None:
+    """What keeps a reply from being one verdict for each passage, or None."""
+    given = Counter(v.passage for v in verdicts)
+    asked = range(1, count + 1)
+    for what, numbers in (
+        ("it has no verdict for passage", [n for n in asked if n not in given]),
+        (
+            "it has a verdict for a passage that was not given,",
+            [n for n in given if n not in asked],
+        ),
+        ("it has more than one verdict for passage", [n for n in given if given[n] > 1]),
+    ):
+        if numbers:
+            return f"{what} {', '.join(map(str, sorted(numbers)))}"
+    return None
+
+
+def _ask(question: BroadQuestion, passages: list[Chunk], llm: BaseLLM, system: str) -> set[UUID]:
+    """The relevant ones among the passages; BadReply if no reply covers them all."""
+    prompt = first = build_prompt(question, passages)
+    for _ in range(ATTEMPTS):
+        try:
+            verdicts = llm.structured(prompt, system, Verdicts).verdicts
+            problem = _problem(verdicts, len(passages))
+        except BadReply as error:
+            problem = str(error)
+        if problem is None:
+            return {passages[v.passage - 1].id for v in verdicts if v.relevant}
+        log.info("%s: asked again, %s", question.id, problem)
+        prompt = (
+            f"{first}\n\nYour previous reply was rejected: {problem}. Give every verdict again."
+        )
+    raise BadReply(f"{question.id}: {problem}")
+
+
+# --- A run and its files
+
+
+def _hash(data: object) -> str:
+    return hashlib.sha256(json.dumps(data).encode()).hexdigest()
+
+
+def _made_from(question: BroadQuestion, pool: Pool, system: str, model: str) -> dict[str, str]:
+    shown = [[str(c.id), c.content, c.id in pool.quoted] for c in pool.chunks]
+    return {
+        "question": _hash(question.model_dump()),
+        "pool": _hash(shown),
+        "prompt": f"{PROMPT.name} {_hash(system)}",
+        "model": model,
+    }
+
+
+def label(
+    questions: Sequence[BroadQuestion],
+    pools: dict[str, Pool],
+    llm: BaseLLM,
+    *,
+    out: Path,
+    model: str,
+    half: Half = "tune",
+) -> Labels:
+    """Judge every pool, saving each question's labels to `out` as they are made.
+
+    `out` is for one chunker. The same call again continues a run that stopped. A question whose
+    replies stay incomplete gets no labels; the others are done first, and then it is an error.
+    """
+    if wrong := [q.id for q in questions if q.half != half]:
+        raise ValueError(f"not of the {half} half: {', '.join(wrong)}")
+    if without := [q.id for q in questions if q.id not in pools]:
+        raise ValueError(f"no pool for {', '.join(without)}")
+    system = PROMPT.read_text(encoding="utf-8")
+    inputs = {q.id: _made_from(q, pools[q.id], system, model) for q in questions}
+    path = Path(out) / FILES[half]
+    done = {r.id: r for r in load_judged(out, half)} if path.exists() else {}
+    _refuse_changed(path, done, inputs)
+
+    failed: list[str] = []
+    in_a_row = 0
+    for question in questions:
+        if question.id in done:
+            continue
+        pool = pools[question.id]
+        passages = _to_ask(pool)
+        try:
+            relevant = _ask(question, passages, llm, system) if passages else set()
+        except BadReply as error:
+            failed.append(str(error))
+            in_a_row += 1
+            if in_a_row == BAD_QUESTIONS:
+                raise LLMError(
+                    f"{BAD_QUESTIONS} questions in a row got no complete reply in {ATTEMPTS} "
+                    f"attempts each, the last being {error}"
+                ) from error
+            continue
+        in_a_row = 0
+        done[question.id] = QuestionLabels(
+            id=question.id,
+            half=half,
+            made_from=inputs[question.id],
+            judgements=[
+                Judgement(chunk_id=c.id, relevant=True, source="quote")
+                if c.id in pool.quoted
+                else Judgement(chunk_id=c.id, relevant=c.id in relevant, source="model")
+                for c in pool.chunks
+            ],
+        )
+        save_json(path, [done[i].model_dump(mode="json") for i in sorted(done)])
+        log.info("%s: labelled", question.id)
+    if failed:
+        raise LLMError(
+            f"no complete reply in {ATTEMPTS} attempts, so no labels, for " + "; ".join(failed)
+        )
+    return _relevant(done.values())
+
+
+def _refuse_changed(
+    path: Path, done: dict[str, QuestionLabels], inputs: dict[str, dict[str, str]]
+) -> None:
+    for ident, labels in done.items():
+        if ident not in inputs:
+            raise LabelMismatch(f"{path} has labels for {ident}, which is not among the questions")
+        now = inputs[ident]
+        if changed := [k for k in now if labels.made_from.get(k) != now[k]]:
+            raise LabelMismatch(
+                f"{path} has labels for {ident} made from another {' and '.join(changed)}: "
+                "write to another folder, or run it again as it was"
+            )
+
+
+def load_judged(dir: Path, half: Half = "tune") -> list[QuestionLabels]:
+    """Every judgement of the tuning half, or of the held-out one when asked for by name."""
+    if half not in FILES:
+        raise ValueError(f"no half is named {half!r}: use {' or '.join(FILES)}")
+    path = Path(dir) / FILES[half]
+    judged = TypeAdapter(list[QuestionLabels]).validate_json(path.read_bytes())
+    if any(q.half != half for q in judged):
+        raise ValueError(f"{path} holds labels that are not of the {half} half")
+    return judged
+
+
+def load_labels(dir: Path, half: Half = "tune") -> Labels:
+    """The relevant chunks of each question, of the held-out half only when asked for by name."""
+    return _relevant(load_judged(dir, half))
+
+
+def _relevant(judged) -> Labels:
+    return {q.id: {j.chunk_id for j in q.judgements if j.relevant} for q in judged}
+
+
+# --- The ceiling
+
+
+def ceiling(labels: Labels, k: int = 5) -> tuple[float, float]:
+    """The mean Precision@k and Recall@k of a search that ranks every relevant chunk first."""
+    if not labels:
+        raise ValueError("there are no labels")
+    perfect = [(list(relevant), relevant) for relevant in labels.values()]
+    return (
+        sum(precision_at_k(ranked, relevant, k) for ranked, relevant in perfect) / len(perfect),
+        sum(recall_at_k(ranked, relevant, k) for ranked, relevant in perfect) / len(perfect),
+    )

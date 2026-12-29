@@ -17,3 +17,6 @@ data/papers/
 # Questions hold quotes from the book, and half of them are held out: neither is committed until the
 # book's text is signed off.
 data/questions/
+# Labels are made with a paid run and need the author's go; a sheet to judge holds book text.
+data/labels/
+data/spotcheck/

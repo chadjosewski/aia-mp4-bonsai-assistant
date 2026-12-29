@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import random
 import re
 from collections import Counter
@@ -24,9 +23,9 @@ from typing import Literal, NamedTuple
 import numpy as np
 from pydantic import BaseModel, TypeAdapter
 
-from . import files
 from .base import BaseEmbedder, BaseLLM
 from .curate import Review, Section
+from .files import save_json
 from .llm import BadReply, LLMError, _estimate_tokens
 from .render import reader_text
 from .retrieval import BM25Retriever
@@ -111,18 +110,19 @@ def _same(question: str) -> str:
     return _collapse(question).casefold()
 
 
-def _is_quoted(quote: str, text: str) -> bool:
-    """Whether `text` holds these exact words, whole. Both must have their spaces collapsed."""
-    if not quote:
-        return False
-    at = text.find(quote)
+def quote_positions(quote: str, text: str) -> Iterator[int]:
+    """Where `text` holds these exact words, whole. Both must have their spaces collapsed."""
+    at = text.find(quote) if quote else -1
     while at >= 0:
         before = re.split(r"[\s—]", text[:at])[-1]
         after = re.split(r"[\s—]", text[at + len(quote) :], maxsplit=1)[0]
         if _AROUND_A_QUOTE.fullmatch(before) and _AROUND_A_QUOTE.fullmatch(after):
-            return True
+            yield at
         at = text.find(quote, at + 1)
-    return False
+
+
+def is_quoted(quote: str, text: str) -> bool:
+    return next(quote_positions(quote, text), None) is not None
 
 
 def _copies(question: str, sections: list[Section]) -> bool:
@@ -151,7 +151,7 @@ def check(q: BroadQuestion, sections: list[Section]) -> str | None:
         quote = _collapse(point.quote)
         if len(quote.split()) not in QUOTE_WORDS:
             return "quote_length"
-        if not _is_quoted(quote, _collapse(reader_text(by_id[point.section_id].text))):
+        if not is_quoted(quote, _collapse(reader_text(by_id[point.section_id].text))):
             return "quote_not_in_section"
     if _POINTS_AT_SOURCE.search(q.question):
         return "refers_to_its_source"
@@ -376,7 +376,7 @@ class _Run:
     def accept(self, question: BroadQuestion) -> None:
         self.questions[question.id] = question
         half = [q for q in self.questions.values() if q.half == question.half]
-        _save(
+        save_json(
             self.out / FILES[question.half],
             [q.model_dump() for q in sorted(half, key=lambda q: q.id)],
         )
@@ -390,7 +390,7 @@ class _Run:
             for s in self.strata
             if s.id in self.questions
         }
-        _save(
+        save_json(
             self.out / RECORD,
             {"settings": self.settings, "seeds": seeds, "rejected": self.rejected},
         )
@@ -399,18 +399,6 @@ class _Run:
 def _reasons(rejected: list[dict]) -> str:
     counts = Counter(r["reason"] for r in rejected)
     return ", ".join(f"{reason}: {count}" for reason, count in counts.most_common())
-
-
-def _save(path: Path, data: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Written aside and renamed, so an interrupted run cannot lose what is already paid for.
-    partial = path.with_name(f"{path.name}.{os.getpid()}.partial")
-    try:
-        text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-        partial.write_text(text, encoding="utf-8", newline="\n")
-        files.retried(lambda: os.replace(partial, path))
-    finally:
-        partial.unlink(missing_ok=True)  # still there only if it was not saved
 
 
 def _fingerprint(sections: list[Section], usable: list[Section]) -> str:
@@ -546,7 +534,7 @@ def load_single_facts(
                 continue
             total += 1
             quote = _collapse(about["evidence"])
-            if holding := [ident for ident, text in texts if _is_quoted(quote, text)]:
+            if holding := [ident for ident, text in texts if is_quoted(quote, text)]:
                 kept.append(
                     SingleFact(
                         question=item["question"],
