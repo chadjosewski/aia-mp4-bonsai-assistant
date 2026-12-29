@@ -44,6 +44,7 @@ USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap i
 CACHE = ROOT / "cache" / "embeddings"
 NEIGHBOUR_MODEL = "all-mpnet-base-v2"
 SEED = 41
+EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")  # not all for every model
 
 # The model gave out, but what was accepted is saved and the run can go on.
 _STOPPED = (CapReached, LLMError, MeterError)
@@ -80,6 +81,8 @@ class _StandIn(BaseLLM):
         return response_model.model_validate(
             {
                 "question": f"Which stand-in question is {prompt[1:21]}?",  # differs for each
+                "subject": "What stands in for a subject.",
+                "plan": [{"section": n, "adds": "A stand-in part."} for n in (1, 2, 3)],
                 "answer": "One made without a model.",
                 "key_points": [
                     {"text": "A stand-in point.", "section": n, "quote": self._quote(t)}
@@ -126,6 +129,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--limit", type=int, help="make only the first so many of the --n questions, then stop"
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        choices=EFFORTS,
+        default="medium",
+        help="how much the model reasons before it writes, sent to OpenAI only (default medium)",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in questions, without a model")
@@ -183,6 +192,8 @@ def _run(args: argparse.Namespace) -> int:
             print(f"No usable section, so no question: {stratum.id} ({stratum.place})")
 
     settings = load_settings(args.config).llm
+    meter = UsageMeter(USAGE_FILE)
+    effort = args.reasoning_effort if args.paid and settings.base_url is None else None
     if args.fake:
         llm, embedder, model = _StandIn(section_texts(chosen)), HashEmbedder(), "stand-in"
     else:
@@ -193,6 +204,7 @@ def _run(args: argparse.Namespace) -> int:
             f"From the start, about {need.tokens:,} input tokens for {need.calls} calls to "
             f"{settings.model}, at 4 characters a token.\n"
             "That is an upper guess: in the first run the real tokens were about 60% of it.\n"
+            "Output comes on top, and what the model writes while it reasons counts as output.\n"
             f"Each rejected draft adds about {need.tokens // max(need.calls, 1):,}. The usage cap "
             "is what limits a run.\n"
             "(Neighbours by vector are chosen here by a stand-in, so a real run differs a little.)"
@@ -201,24 +213,30 @@ def _run(args: argparse.Namespace) -> int:
             print("Nothing was sent. Add --paid to make the questions, or --fake to try the run.")
             return 0
         # Before the neighbour model, which is slow to load: a missing key should show at once.
-        llm = OpenAILLM(settings, UsageMeter(USAGE_FILE))
+        llm = OpenAILLM(settings, meter, reasoning_effort=effort)
         embedder, model = _Cached(STEmbedder(NEIGHBOUR_MODEL)), settings.model
 
-    result = generate(
-        corpus.sections,
-        llm,
-        args.n,
-        SEED,
-        usable=usable,
-        approved=chosen,
-        embedder=embedder,
-        out=args.out,
-        model=model,
-        base_url=settings.base_url,
-        max_rejected=args.max_rejected,
-        early_stop=not args.no_early_stop,
-        limit=args.limit,
-    )
+    try:
+        result = generate(
+            corpus.sections,
+            llm,
+            args.n,
+            SEED,
+            usable=usable,
+            approved=chosen,
+            embedder=embedder,
+            out=args.out,
+            model=model,
+            base_url=settings.base_url,
+            reasoning_effort=effort,
+            max_rejected=args.max_rejected,
+            early_stop=not args.no_early_stop,
+            limit=args.limit,
+        )
+    finally:  # also when it stops early
+        used = meter.recorded_here
+        if any(used):  # a server on this computer is not metered
+            print(f"This run used {used[0]:,} input and {used[1]:,} output tokens.")
     halves = [q.half for q in result.questions]
     print(
         f"{len(halves)} of {args.n} questions in {args.out}: {halves.count('tune')} to tune on, "

@@ -90,6 +90,7 @@ class UsageMeter:
         self.path = Path(path)
         self.max_input_tokens = max_input_tokens
         self._lock = threading.Lock()
+        self.recorded_here = (0, 0)  # input and output tokens that this meter itself recorded
         self._in_flight = 0  # estimated input of calls that have not been recorded yet
 
     @property
@@ -133,6 +134,8 @@ class UsageMeter:
                 retried(lambda: os.replace(partial, self.path))
             finally:
                 partial.unlink(missing_ok=True)  # still there only if it was not saved
+            before = self.recorded_here
+            self.recorded_here = (before[0] + input_tokens, before[1] + output_tokens)
 
     @contextmanager
     def _locked(self) -> Iterator[None]:
@@ -174,7 +177,10 @@ def _estimate_tokens(request: dict) -> int:
 
 
 def _spent(usage: object, estimate: int) -> tuple[int, int]:
-    """The input and output tokens the server reported, or else the estimate."""
+    """The input and output tokens the server reported, or else the estimate.
+
+    What a model writes while it reasons is part of `completion_tokens`.
+    """
     reported = getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None)
     return reported if all(type(n) is int for n in reported) else (estimate, 0)
 
@@ -185,6 +191,10 @@ class OpenAILLM(BaseLLM):
     Calls that leave this computer's network are metered, and cannot be made without a meter.
     `resends` is how often a local server is asked again when it fails or takes longer than
     `timeout_s`; hosted calls never are.
+
+    `reasoning_effort` is sent to OpenAI only. Left out, the model's own default holds, which may
+    be not to reason at all. A model that reasons is sent no temperature: the API can refuse both
+    together.
     """
 
     def __init__(
@@ -194,6 +204,7 @@ class OpenAILLM(BaseLLM):
         *,
         timeout_s: float = _TIMEOUT_S,
         resends: int = 2,
+        reasoning_effort: str | None = None,
     ):
         # Checked here too: settings can be built without being validated.
         check_endpoint(settings.base_url, settings.api_key_env)
@@ -210,6 +221,7 @@ class OpenAILLM(BaseLLM):
                 "sent to OpenAI: give the other server a key of its own"
             )
         self.settings = settings
+        self.reasoning_effort = reasoning_effort if openai else None
         self.meter = meter if hosted else None
         self._key, self._timeout_s = key, timeout_s
         # A redirect would take the request, key and all, somewhere the settings did not name.
@@ -234,12 +246,11 @@ class OpenAILLM(BaseLLM):
         self._instructor = instructor.from_openai(client, mode=mode)
 
     def generate(self, prompt: str, system_prompt: str, temperature: float | None = None) -> str:
-        options = {} if temperature is None else {"temperature": temperature}
         with self._readable_errors():
             response = self._client.chat.completions.create(
                 model=self.settings.model,
                 messages=_messages(prompt, system_prompt),
-                **options,
+                **self._options(temperature),
             )
         try:
             content = response.choices[0].message.content
@@ -256,15 +267,21 @@ class OpenAILLM(BaseLLM):
         response_model: type[T],
         temperature: float | None = None,
     ) -> T:
-        options = {} if temperature is None else {"temperature": temperature}
         with self._readable_errors():
             return self._instructor.chat.completions.create(
                 model=self.settings.model,
                 messages=_messages(prompt, system_prompt),
                 response_model=response_model,
                 max_retries=1,
-                **options,
+                **self._options(temperature),
             )
+
+    def _options(self, temperature: float | None) -> dict:
+        effort = self.reasoning_effort
+        options = {} if effort is None else {"reasoning_effort": effort}
+        if temperature is not None and effort in (None, "none"):
+            options["temperature"] = temperature
+        return options
 
     def _create(self, **request):
         if self.meter is None:

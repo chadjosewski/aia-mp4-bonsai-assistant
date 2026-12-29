@@ -283,10 +283,30 @@ def test_a_quote_with_other_typography_becomes_the_words_of_the_book(text, quote
         ("Leave a gap 5 mm wide by the wall.", "...5 mm wide by the wall"),
         ("Leave a gap 1,500 mm wide by the wall.", "500 mm wide by the wall"),
         ("Leave a gap by the wall of 1.5 mm.", "Leave a gap by the wall of 1."),
+        # Numbers whose digits are in groups, as in 456 500.
+        ("Its corner is at 456 500 E and 5 428 500 N now.", "Its corner is at 456"),
+        ("Its corner is at 456 500 E and 5 428 500 N now.", "Its corner is at 456..."),
+        ("Its corner is at 456\u00a0500 E and 5 428 500 N now.", "500 E and 5 428 500 N"),
+        ("Its corner is at 456 500 E and 5 428 500 N now.", "428 500 N now."),
+        ("Its corner is at 456 500 E and 5 428 500 N now.", "at 456 500 E and 5 428"),
+        ("Its corner is at 456 500 E and 5 428 500 N now.", "at 456 500 E and 5"),
     ],
 )  # fmt: skip
 def test_a_changed_word_number_unit_or_symbol_is_never_repaired(text, quote):
     assert exact_quote(quote, text) is None
+
+
+@pytest.mark.parametrize(
+    "text, quote",
+    [
+        ("Its corner is at 456 500 E and 5 428 500 N now.", "456 500 E and 5 428 500 N"),
+        ("Set level 3 and then 12 walls of 40 mm.", "12 walls of 40 mm"),
+        ("In the year 2026 500 walls were drawn here.", "500 walls were drawn here"),
+        ("The rows are 20 1500 40 and then 30.", "The rows are 20"),
+    ],
+)
+def test_numbers_side_by_side_that_are_not_one_number_may_be_parted(text, quote):
+    assert is_quoted(quote, text)
 
 
 def test_the_exact_words_are_preferred_to_a_look_alike_before_them():
@@ -379,6 +399,27 @@ def test_a_section_number_is_rejected_wherever_it_stands(text, field):
 def test_words_that_only_look_like_a_label_stay(text):
     assert without_field_name(text) == text
     assert check(question(answer=text), BOOK) is None
+
+
+@pytest.mark.parametrize(
+    "name", ["corner-shop.ifc", "Corner_Shop.IFC", "`shop (2).blend`", "shop.ids?", "'a b.bcf'",
+             "costs.csv", "shop.ifczip", "shop.v2.ifc,"]
+)  # fmt: skip
+def test_a_question_that_names_a_file_is_rejected(name):
+    assert check(question(question=f"What is wrong with {name} in here"), BOOK) == "names_a_file"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "How do I open .ifc files?",
+        "What is kept in an *.ifc or (.blend) file?",
+        "Which IDS rules does the ifcopenshell.org site list?",
+        "What is an IFC file?",
+    ],
+)
+def test_a_kind_of_file_may_be_named(text):
+    assert check(question(question=text), BOOK) is None
 
 
 @pytest.mark.parametrize("length, reason", [(35, None), (36, "question_too_long")])
@@ -565,12 +606,40 @@ def test_the_instructions_ask_for_what_the_checks_reject():
     text = " ".join(PROMPT.read_text(encoding="utf-8").split())
     for rule in (
         "at least 3 different sections",
+        "A question that section 1 answers alone is useless here",
+        "at least three sections each add a different part to",
+        "need not be the main subject",
+        "name of a file",
         "at most 30 words",
         "one fact",
         "Never write a section number",
         "specific to its section: never a stock phrase, heading or step",
     ):
         assert rule in text
+
+
+def planned() -> list[tuple[str, list[int]]]:
+    """The subject of each example, and the sections of its plan."""
+    text = PROMPT.read_text(encoding="utf-8")
+    return [
+        (
+            re.search(r"^subject: (.+)$", example, re.MULTILINE)[1],
+            [int(n) for n in re.findall(r"^- section: (\d+)\n  adds: .+$", example, re.MULTILINE)],
+        )
+        for example in re.findall(r"<example>\n(.*?)</example>", text, re.DOTALL)
+    ]
+
+
+def test_each_example_plans_the_sections_that_its_points_come_from():
+    assert len(planned()) == 2
+    for (_, sections), (_, points) in zip(planned(), examples(), strict=True):
+        assert 1 in sections and 3 <= len(sections) <= 5
+        assert sections == sorted({int(n) for _, n, _ in points})
+
+
+def test_the_reply_begins_with_the_subject_and_the_plan():
+    order = list(Draft.model_json_schema()["properties"])
+    assert order == ["subject", "plan", "question", "answer", "key_points"]
 
 
 def examples() -> list[tuple[str, list[tuple[str, str, str]]]]:
@@ -629,6 +698,8 @@ class Writer(BaseLLM):
 def draft(prompt: str) -> dict:
     texts = re.findall(r"^Text:\n(.*?)\n</section-", prompt, re.DOTALL | re.MULTILINE)
     return {
+        "subject": "What has to be done to the parts.",
+        "plan": [{"section": n, "adds": f"The label of part {n}."} for n in (1, 2, 3)],
         "question": f"What has to happen to {prompt[1:21]} prior to drawing?",
         "answer": "Each one gets a label.",
         "key_points": [
@@ -953,6 +1024,9 @@ def test_a_rejected_draft_is_saved_as_the_model_wrote_it_before_the_next_call(tm
     assert saved["seed"] == record["rejected"][0]["seed"]
     assert saved["question"] == "Why is the zebra striped?"
     assert saved["answer"] == "Each one gets a label."
+    assert saved["subject"] == "What has to be done to the parts."
+    assert [p["adds"] for p in saved["plan"]] == [f"The label of part {n}." for n in (1, 2, 3)]
+    assert saved["plan"][0]["section_id"] == saved["seed"]
     assert [p["quote"] for p in saved["key_points"]][
         1
     ] == "words that are \u201cnowhere\u201d in it"
@@ -977,6 +1051,47 @@ def test_a_tuning_draft_that_asks_a_held_out_question_is_saved_without_its_words
     assert result.rejected == {"repeats_a_question": 1}
     [saved] = drafts(tmp_path)
     assert set(saved) == {"reason", "seed"}
+
+
+def test_a_rejection_is_recorded_before_its_draft_so_that_no_failure_is_paid_for_twice(
+    tmp_path, monkeypatch
+):
+    def full(path, text):
+        raise OSError("disk full")
+
+    first = Writer({1: {"answer": ""}})
+    with monkeypatch.context() as patched, pytest.raises(OSError, match="disk full"):
+        patched.setattr("mp4.questions.save_text", full)
+        run(first, tmp_path)
+    second = Writer()
+    result = run(second, tmp_path)
+    assert result.rejected == {"blank_text": 1} and len(result.questions) == 10
+    assert not set(first.prompts) & set(second.prompts)
+
+
+@pytest.mark.parametrize(
+    "sections, adds",
+    [((1, 2), "x"), ((1, 2, 3, 4, 5, 6), "x"), ((1, 2, 2), "x"), ((2, 3, 4), "x"),
+     ((1, 2, 13), "x"), ((1, 2, 3), " ")],
+)  # fmt: skip
+def test_a_draft_without_a_proper_plan_is_rejected(tmp_path, sections, adds):
+    made = [{"section": n, "adds": adds} for n in sections]
+    assert run(Writer({1: {"plan": made}}), tmp_path).rejected == {"bad_plan": 1}
+
+
+def test_a_draft_without_a_subject_is_rejected(tmp_path):
+    assert run(Writer({1: {"subject": " "}}), tmp_path).rejected == {"bad_plan": 1}
+
+
+def test_a_fault_of_the_question_is_named_before_one_of_its_plan(tmp_path):
+    result = run(Writer({1: {"plan": [], "answer": ""}}), tmp_path)
+    assert result.rejected == {"blank_text": 1}
+
+
+def test_an_accepted_question_is_saved_without_its_plan(tmp_path):
+    run(Writer(), tmp_path)
+    saved = json.loads((tmp_path / "tune.json").read_text(encoding="utf-8"))
+    assert set(saved[0]) == {"id", "question", "answer", "key_points", "half"}
 
 
 def test_a_reply_that_cannot_be_read_is_saved_by_its_reason(tmp_path):
@@ -1041,7 +1156,8 @@ def test_a_run_stopped_between_its_two_files_is_put_right(tmp_path):
     assert json.loads(record.read_text(encoding="utf-8")) == complete
 
 
-@pytest.mark.parametrize("changes", [{"seed": 42}, {"model": "other"}, {"n": 12}])
+@pytest.mark.parametrize("changes", [{"seed": 42}, {"model": "other"}, {"n": 12},
+                                     {"reasoning_effort": "high"}])  # fmt: skip
 def test_a_folder_from_a_run_with_other_settings_is_refused(tmp_path, changes):
     run(Writer(), tmp_path)
     before = (tmp_path / "tune.json").read_bytes()
@@ -1267,7 +1383,7 @@ def test_a_stopped_paid_run_says_so_and_can_be_run_again(
 ):
     module, out = script(), tmp_path / "questions"
     writers = iter([Writer({4: stop}), Writer()])
-    monkeypatch.setattr(module, "OpenAILLM", lambda settings, meter: next(writers))
+    monkeypatch.setattr(module, "OpenAILLM", lambda settings, meter, **_: next(writers))
     monkeypatch.setattr(module, "STEmbedder", lambda name: HashEmbedder())
     monkeypatch.setattr(module, "CACHE", tmp_path / "cache")
     argv = [str(corpus), "-o", str(out), "--paid", "--n", "20"]
@@ -1277,6 +1393,46 @@ def test_a_stopped_paid_run_says_so_and_can_be_run_again(
     assert len(load_questions(out)) + len(load_questions(out, "held_out")) == 3
     assert module.main(argv) == 0
     assert "20 of 20 questions" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "url, argv, effort",
+    [(None, [], "medium"), (None, ["--reasoning-effort", "high"], "high"),
+     ("http://localhost:1/v1", [], None)],
+)  # fmt: skip
+def test_a_paid_run_reasons_and_says_what_it_used(
+    corpus, tmp_path, monkeypatch, capsys, url, argv, effort
+):
+    module, out, asked = script(), tmp_path / "questions", []
+
+    def client(settings, meter, reasoning_effort=None):
+        asked.append(reasoning_effort)
+
+        class Metered(Writer):
+            def structured(self, prompt, system_prompt, response_model):
+                meter.record(1000, 200)
+                return super().structured(prompt, system_prompt, response_model)
+
+        return Metered({5: CapReached("cap")} if len(asked) == 1 else {})
+
+    config = tmp_path / "c.yaml"
+    text = module.DEFAULT_CONFIG.read_text(encoding="utf-8")
+    if url:
+        text = text.replace("base_url: null", f"base_url: {url}")
+        text = text.replace("OPENAI_API_KEY", "LOCAL_LLM_API_KEY")
+    config.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(module, "OpenAILLM", client)
+    monkeypatch.setattr(module, "STEmbedder", lambda name: HashEmbedder())
+    monkeypatch.setattr(module, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(module, "USAGE_FILE", tmp_path / "usage.json")
+    argv = [str(corpus), "-o", str(out), "--paid", "--n", "20", "--config", str(config), *argv]
+    assert module.main(argv) == 1
+    assert "5,000 input and 1,000 output tokens" in capsys.readouterr().out
+    assert module.main(argv) == 0
+    assert "16,000 input and 3,200 output tokens" in capsys.readouterr().out  # of this run only
+    assert asked == [effort] * 2
+    record = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    assert record["settings"]["reasoning_effort"] == effort
 
 
 def test_a_missing_key_is_one_line_and_not_a_traceback(corpus, tmp_path, monkeypatch, capsys):

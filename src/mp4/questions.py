@@ -1,8 +1,8 @@
 """Broad questions whose answers need several sections of the book, and the checks on them.
 
 The book is divided into as many strata as there are questions, and one section of each is the
-seed of its question. The model sees the seed with eleven related sections and writes a question,
-an answer and key points, each with an exact quote. Whether that is usable is decided in code and
+seed of its question. The model sees the seed with eleven related sections, plans what each of
+several adds, and writes a question, an answer and key points, each with an exact quote. Whether that is usable is decided in code and
 not left to the prompt, and every rejected draft is counted. Two slips are put right first: a quote
 that differs from the book in typography alone, and a "text:" before a sentence.
 
@@ -36,9 +36,10 @@ from .schemas import Chunk, stable_id
 
 log = logging.getLogger(__name__)
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v4.md"
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v5.md"
 KEY_POINTS = range(3, 7)
 MIN_SECTIONS = 3  # that the key points of a question come from
+PLANNED = range(3, 6)  # sections in the plan of a question
 QUESTION_WORDS = 35  # at most; the prompt asks for 30
 QUOTE_WORDS = range(5, 41)
 QUOTE_SECTIONS = (
@@ -77,10 +78,21 @@ class DraftPoint(BaseModel):
     quote: str
 
 
+class PlannedPart(BaseModel):
+    section: int
+    adds: str
+
+
 class Draft(BaseModel):
     """What the model returns. Limits are left to `check`: a reply that breaks one here would be
-    asked for again, unseen and at full price."""
+    asked for again, unseen and at full price.
 
+    A model writes the fields in this order. The first two make it look for what several sections
+    share before it settles on a question; they are not part of the question.
+    """
+
+    subject: str
+    plan: list[PlannedPart]
     question: str
     answer: str
     key_points: list[DraftPoint]
@@ -108,10 +120,17 @@ _POINTS_AT_SOURCE = re.compile(
 )
 # A section by the number that the model was shown. "A cross-section 40 mm wide" is not one.
 _NAMES_A_SECTION = re.compile(r"(?<![\w-])(?:section|passage)s?\s*[:#]?\s*\d", re.IGNORECASE)
+# A file by its name, as an exercise uses it. The kind alone, as in ".ifc files", is not one.
+_NAMES_A_FILE = re.compile(
+    r"[\w)\]]\.(?:ifc(?:zip|xml|json)?|blend\d*|ids|bcf(?:zip)?|csv|ods|xlsx?|json|geojson|xml|zip"
+    r"|dxf|dwg|obj|ply|gltf|glb|usd[acz]?|gpkg|ttl|qgs|inp|pcf)\b",
+    re.IGNORECASE,
+)
 _FIELD_NAME = re.compile(r"^(?:\s*text\s*:)+\s*", re.IGNORECASE)
 # What may stand between a quote and the space or dash that ends its first or last word. Anything
 # else belongs to the word: without it "40" would pass as a quote of "40²", "-40" or "40°C".
 _AROUND_A_QUOTE = re.compile(r"""[.,;:!?…()\[\]{}"'“”‘’]*""")
+_GROUP_BEFORE, _GROUP_AFTER = re.compile(r"(?<!\d)\d{1,3}$"), re.compile(r"\s\d{3}(?!\d)")
 
 
 # Characters that a model writes for one another without changing what is said. Primes, "×", "²" and
@@ -153,6 +172,10 @@ def _is_whole(text: str, start: int, end: int) -> bool:
     after = re.split(r"[\s—]", text[end:], maxsplit=1)[0]
     if before.endswith((".", ",")) and text[start].isdigit():
         return False  # the 5 of ".5"
+    # The 456 or the 500 of "456 500", whose digits are in groups.
+    for at in (start - 1, end):
+        if at > 0 and _GROUP_BEFORE.search(text, 0, at) and _GROUP_AFTER.match(text, at):
+            return False
     return bool(_AROUND_A_QUOTE.fullmatch(before) and _AROUND_A_QUOTE.fullmatch(after))
 
 
@@ -260,9 +283,23 @@ def check(
         return "question_too_long"
     if _POINTS_AT_SOURCE.search(q.question):
         return "refers_to_its_source"
+    if _NAMES_A_FILE.search(q.question):
+        return "names_a_file"
     if copies(q.question, [texts[s.id] for s in sections], COPIED_WORDS):
         return "copies_the_book"
     return None
+
+
+def _planned(draft: Draft, offered: int) -> bool:
+    """Whether the draft names its subject, and what each of several sections adds to it."""
+    numbers = [part.section for part in draft.plan]
+    return (
+        all(text.strip() for text in (draft.subject, *(part.adds for part in draft.plan)))
+        and len(numbers) in PLANNED
+        and len(set(numbers)) == len(numbers)
+        and 1 in numbers
+        and all(1 <= number <= offered for number in numbers)
+    )
 
 
 # --- Which sections each question starts from
@@ -373,17 +410,27 @@ def build_prompt(offered: list[Section]) -> str:
     bodies = [f"Place: {_place(s)}\nText:\n{reader_text(s.text)}" for s in offered]
     tag = f"section-{hashlib.sha256('\0'.join(bodies).encode()).hexdigest()[:12]}"
     blocks = [f'<{tag} number="{n}">\n{body}\n</{tag}>\n' for n, body in enumerate(bodies, 1)]
-    return "\n".join([*blocks, "Write one question that starts from section 1."])
+    return "\n".join(
+        [
+            *blocks,
+            "Write one question that section 1 and at least two other sections each answer a part of.",
+        ]
+    )
+
+
+def _section_id(number: int, offered: list[Section]) -> str:
+    if 1 <= number <= len(offered):
+        return offered[number - 1].id
+    return f"section {number}, which was not offered"
 
 
 def _question(
     draft: Draft, stratum: Stratum, offered: list[Section], texts: dict[str, str]
 ) -> BroadQuestion:
     """The draft as a question, without field names and with its quotes in the book's own words."""
-    ids = {n: s.id for n, s in enumerate(offered, 1)}
     points = []
     for p in draft.key_points:
-        section_id = ids.get(p.section, f"section {p.section}, which was not offered")
+        section_id = _section_id(p.section, offered)
         quote = exact_quote(p.quote, texts.get(section_id, ""))
         points.append(
             KeyPoint(
@@ -401,14 +448,19 @@ def _question(
     )
 
 
-def _as_written(draft: Draft, question: BroadQuestion) -> dict:
+def _as_written(draft: Draft, offered: list[Section]) -> dict:
     """The model's own words, with the ids of the sections in place of their numbers."""
     return {
+        "subject": draft.subject,
+        "plan": [
+            {"section_id": _section_id(part.section, offered), "adds": part.adds}
+            for part in draft.plan
+        ],
         "question": draft.question,
         "answer": draft.answer,
         "key_points": [
-            {"text": p.text, "section_id": made.section_id, "quote": p.quote}
-            for p, made in zip(draft.key_points, question.key_points, strict=True)
+            {"text": p.text, "section_id": _section_id(p.section, offered), "quote": p.quote}
+            for p in draft.key_points
         ],
     }
 
@@ -496,11 +548,11 @@ class _Run:
         detail: str = "",
         draft: dict | None = None,
     ) -> None:
-        self._save_draft(stratum, {"reason": reason, "seed": seed.id}, draft)
         self.rejected.append(
             {"id": stratum.id, "seed": seed.id, "reason": reason, "detail": detail}
         )
-        self.save_record()
+        self.save_record()  # first: a draft that is not recorded would be paid for again
+        self._save_draft(stratum, {"reason": reason, "seed": seed.id}, draft)
         log.info("%s: rejected (%s), seed %s", stratum.id, detail or reason, seed.id)
 
     def _save_draft(self, stratum: Stratum, why: dict, draft: dict | None) -> None:
@@ -587,6 +639,7 @@ def generate(
     out: Path,
     model: str,
     base_url: str | None,
+    reasoning_effort: str | None = None,
     max_rejected: int = MAX_REJECTED,
     early_stop: bool = True,
     limit: int | None = None,
@@ -594,7 +647,8 @@ def generate(
     """Ask for one question per stratum, saving each to `out` as it is accepted.
 
     `sections` is the whole book, `approved` what is in the PDFs and `usable` what may be shown,
-    both by default all of it. `model` and `base_url` say what `llm` calls. A reply that
+    both by default all of it. `model` and `base_url` say what `llm` calls, and `reasoning_effort`
+    what it asks of the model, None if nothing. A reply that
     cannot be read is one more rejected draft. The usage cap, a failing service, or too many such
     replies in a row stop the run; the same call again continues it. So do `max_rejected` rejected
     drafts, earlier runs included, and then only a higher limit continues it. With `early_stop`
@@ -621,6 +675,7 @@ def generate(
             "message": hashlib.sha256(build_prompt(usable[:2]).encode()).hexdigest(),
             "reply": hashlib.sha256(json.dumps(Draft.model_json_schema()).encode()).hexdigest(),
             "server": base_url or "OpenAI",
+            "reasoning_effort": reasoning_effort,
             "quote_sections": QUOTE_SECTIONS,
             "sections": _fingerprint(sections, usable, texts),
         },
@@ -650,13 +705,15 @@ def generate(
             reason = check(question, offered, texts)
             if reason is None and start.id not in {p.section_id for p in question.key_points}:
                 reason = "seed_not_used"
+            if reason is None and not _planned(draft, len(offered)):
+                reason = "bad_plan"
             if reason is None and run.repeats(question):
                 reason = "repeats_a_question"
             if reason is None:
                 run.accept(question)
                 log.info("%s: accepted", stratum.id)
                 break
-            run.reject(stratum, start, reason, draft=_as_written(draft, question))
+            run.reject(stratum, start, reason, draft=_as_written(draft, offered))
     return Result(
         questions=sorted(run.questions.values(), key=lambda q: q.id),
         rejected=Counter(r["reason"] for r in run.rejected),

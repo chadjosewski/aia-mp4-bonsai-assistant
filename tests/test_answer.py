@@ -733,6 +733,38 @@ def test_a_structured_call_can_name_its_temperature(monkeypatch):
     assert server.body()["temperature"] == 0
 
 
+@pytest.mark.parametrize("method", ["generate", "structured"])
+@pytest.mark.parametrize("effort, sent", [("medium", False), ("high", False), ("none", True)])
+def test_a_model_that_reasons_is_never_sent_a_temperature(monkeypatch, meter, method, effort, sent):
+    server = Server(monkeypatch, completion())
+    client = OpenAILLM(HOSTED, meter, reasoning_effort=effort)
+    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+    getattr(client, method)(*args, temperature=0)
+    assert server.body()["reasoning_effort"] == effort
+    assert ("temperature" in server.body()) == sent
+
+
+def test_reasoning_effort_is_sent_only_when_set_and_only_to_openai(monkeypatch, meter):
+    server = Server(monkeypatch, completion(), completion())
+    OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer, temperature=0)
+    assert "reasoning_effort" not in server.body() and server.body()["temperature"] == 0
+    OpenAILLM(LOCAL, None, reasoning_effort="medium").structured(
+        "p", "s", DraftAnswer, temperature=0
+    )
+    assert "reasoning_effort" not in server.body(1) and server.body(1)["temperature"] == 0
+
+
+def test_reasoning_tokens_are_counted_as_output(monkeypatch, meter):
+    meter.record(7, 3)  # an earlier run
+    reply = completion(tokens=(100, 900)).json()
+    reply["usage"]["completion_tokens_details"] = {"reasoning_tokens": 850}
+    Server(monkeypatch, httpx.Response(200, json=reply))
+    again = UsageMeter(meter.path)
+    OpenAILLM(HOSTED, again, reasoning_effort="medium").structured("p", "s", DraftAnswer)
+    assert (again.input_tokens, again.output_tokens) == (107, 903)
+    assert again.recorded_here == (100, 900)
+
+
 def test_the_timeout_and_the_resends_of_a_local_server_are_settings(monkeypatch):
     server = Server(monkeypatch, *[httpx.ReadTimeout("slow")] * 3)
     with pytest.raises(LLMError, match=r"in time \(75 s\)"):
