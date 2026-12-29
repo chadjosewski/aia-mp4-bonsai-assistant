@@ -50,6 +50,10 @@ class ResultMismatch(ValueError):
     """The output folder holds results made from other inputs."""
 
 
+class OutsidePool(ValueError):
+    """A result cannot be judged, because it found passages that nobody labelled."""
+
+
 class Retrieved(BaseModel):
     chunk_id: UUID
     page: int
@@ -399,6 +403,44 @@ def _refuse_mixed_labels(out: Path, labels: Mapping[str, str]) -> None:
             f"{out} holds results that were scored with other labels ({', '.join(others)}): score "
             "every setup again, in a new folder"
         )
+
+
+def check_models(one: ExperimentResult, two: ExperimentResult) -> None:
+    """Refuse to compare results of two embedding models, or of two revisions of any model.
+
+    Another reranker is a change to compare, and so is a search that needs no model. Another device
+    gets a warning only: it changes the times, and the scores hardly.
+    """
+    for role in ("embedder", "reranker"):
+        first, second = (_model_named(r.config, role) for r in (one, two))
+        if first is None or second is None:
+            continue
+        uses = one.models.get(role), two.models.get(role)
+        revisions = [None if use is None else use.revision for use in uses]
+        if (first != second and role == "embedder") or (
+            first == second and revisions[0] != revisions[1]
+        ):
+            at = [r or "an unknown revision" for r in revisions]
+            raise ValueError(
+                f"{one.experiment_id} and {two.experiment_id} do not compare, because the {role} "
+                f"was {first} at {at[0]} and then {second} at {at[1]}: score both again with one"
+            )
+        devices = [None if use is None else use.device for use in uses]
+        if devices[0] != devices[1]:
+            log.warning(
+                "%s and %s ran their %s on different devices, %s and %s, so their times do not "
+                "compare",
+                one.experiment_id,
+                two.experiment_id,
+                role,
+                *devices,
+            )
+
+
+def _model_named(settings: Settings, role: str) -> str | None:
+    if role == "reranker":
+        return settings.reranker.model
+    return None if settings.retriever.kind == "bm25" else settings.embedder.model
 
 
 def rank(results: Sequence[ExperimentResult]) -> list[ExperimentResult]:

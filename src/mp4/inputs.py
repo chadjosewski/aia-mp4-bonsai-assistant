@@ -105,12 +105,18 @@ class Inputs:
                 raise ValueError(f"{name} names a real model in a run without models")
 
     def labels(
-        self, setups: Sequence[Settings], half: Half, questions: Sequence[BroadQuestion]
+        self,
+        setups: Sequence[Settings],
+        half: Half,
+        questions: Sequence[BroadQuestion],
+        *,
+        to_extend: bool = False,
     ) -> dict[str, list[QuestionLabels]]:
         """The judgements for each chunker of the setups, or LabelsUnusable naming every problem.
 
         The ceiling is that of the tuning half, whichever half is asked for: a miss in the
-        held-out half would already be a result of that half.
+        held-out half would already be a result of that half. Labels `to_extend` may miss it, since
+        an extension that stopped half-way may have to be finished before they meet it again.
         """
         halves: dict[Half, Sequence[BroadQuestion]] = {half: questions}
         halves.setdefault("tune", questions if half == "tune" else self.questions("tune"))
@@ -119,7 +125,7 @@ class Inputs:
             for each, asked in halves.items():
                 path = self._labels / kind / FILES[each]
                 judged = load_judged(path.parent, each) if path.exists() else None
-                if problem := self._problem(judged, each, asked):
+                if problem := self._problem(judged, each, asked, to_extend):
                     problems.append(f"{kind}, {each} half: {problem} ({path})")
                 if each == half:
                     usable[kind] = judged
@@ -134,6 +140,7 @@ class Inputs:
         judged: list[QuestionLabels] | None,
         half: Half,
         questions: Sequence[BroadQuestion],
+        to_extend: bool,
     ) -> str | None:
         if judged is None:
             return "there are none"
@@ -153,7 +160,7 @@ class Inputs:
             made = "with a model" if self.stand_in else "without a model"
             return f"made {made}, unlike this run"
         labels = _relevant(judged)
-        if half == "tune" and not meets_ceiling(labels):
+        if half == "tune" and not to_extend and not meets_ceiling(labels):
             precision, recall = ceiling(labels)
             return (
                 f"they miss the ceiling, since a perfect search would reach Precision@5 "

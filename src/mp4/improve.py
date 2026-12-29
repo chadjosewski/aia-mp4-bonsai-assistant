@@ -10,7 +10,15 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .config import Settings
-from .experiment import METRICS, ExperimentResult, _without_unused, experiment_id
+from .experiment import (
+    METRICS,
+    ExperimentResult,
+    OutsidePool,
+    _without_unused,
+    check_models,
+    experiment_id,
+)
+from .files import save_text
 from .registry import stand_in_reranker
 
 # What a trial may change: the labels and the index stay the same then.
@@ -51,10 +59,6 @@ class Decision(BaseModel):
     after: dict[str, float]
     delta: dict[str, float]
     kept: bool
-
-
-class OutsidePool(ValueError):
-    """A result cannot be judged, because it found passages that nobody labelled."""
 
 
 def load_trials(path: Path) -> list[Trial]:
@@ -119,6 +123,7 @@ def _refuse_incomparable(before: ExperimentResult, after: ExperimentResult) -> N
             f"{before.experiment_id} and {after.experiment_id} were scored with other "
             f"{' and '.join(different)}"
         )
+    check_models(before, after)
 
 
 def _is_better(after: dict[str, float], before: dict[str, float]) -> bool:
@@ -224,6 +229,5 @@ def write_log(path: Path, run: str, decisions: Sequence[Decision], date: str) ->
     if new or not path.exists():
         while lines[-1] == "":
             lines.pop()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("\n".join([*lines, *new]) + "\n", encoding="utf-8", newline="\n")
+        save_text(path, "\n".join([*lines, *new]) + "\n")
     return len(new)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
-from .experiment import METRICS, SINGLE_FACT_METRICS, ExperimentResult, load_result
+from .experiment import METRICS, SINGLE_FACT_METRICS, ExperimentResult, check_models, load_result
 
 TOLERANCE = 0.05  # how far a metric may move when the same setup is run again
 
@@ -41,7 +41,8 @@ def _figures(path: Path, result: ExperimentResult, with_facts: bool) -> dict[str
 def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> Repeat:
     """Whether every metric of a repeated run is within `tolerance` of the first run's.
 
-    Times are left out: they are not a measure of what was found.
+    Times are left out: they are not a measure of what was found. Runs of two revisions of a model
+    are not compared.
     """
     one, two = load_result(first), load_result(second)
     if (one.experiment_id, one.half, one.made_from) != (
@@ -50,6 +51,7 @@ def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> 
         two.made_from,
     ):
         raise ValueError(f"{first} and {second} are not two runs of the same setup and inputs")
+    check_models(one, two)
     with_facts = bool(one.single_facts or two.single_facts)
     before, after = _figures(first, one, with_facts), _figures(second, two, with_facts)
     changes = []

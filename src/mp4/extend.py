@@ -7,10 +7,14 @@ and what the labels were made from must be as it was: only the pool may grow.
 
 from __future__ import annotations
 
+import re
+import shutil
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 
 from .base import BaseLLM
+from .files import retried
 from .questions import FILES, BroadQuestion, Half
 from .relevance import (
     PROMPT,
@@ -20,6 +24,7 @@ from .relevance import (
     Labels,
     Pool,
     QuestionLabels,
+    _hash,
     _judge,
     _made_from,
     _relevant,
@@ -144,3 +149,59 @@ def extend(
 
     _judge(questions, new, llm, system, save)
     return _relevant(done.values())
+
+
+# --- The backup
+
+
+def back_up(
+    labels: Path, setups: Mapping[str, Sequence[str]], reason: str, half: Half
+) -> tuple[Path, bool]:
+    """Copy the folder of all labels beside itself, before an extension writes to it.
+
+    `setups` are the names of those to label for, by chunker. Returns the copy, and whether it was
+    made now: an extension that goes on after a stop has one already, and that one is kept. The
+    files are copied as they are, those of the other half too, and none of that half is read.
+    """
+    labels = Path(labels).resolve()
+    reason = reason.strip()
+    mark = _hash([half, {kind: list(names) for kind, names in setups.items()}, reason])[:8]
+    name = re.compile(rf"{re.escape(labels.name)}-before-\d{{4}}-\d\d-\d\d-{mark}(-\d+)?")
+
+    def without_this(folder: Path) -> list[list[QuestionLabels]]:
+        """The labels of the half as they are without what this extension added."""
+        return [
+            [_without(q, names, reason) for q in load_judged(folder / kind, half)]
+            for kind, names in setups.items()
+        ]
+
+    now = without_this(labels)
+    for earlier in sorted(p for p in labels.parent.iterdir() if name.fullmatch(p.name)):
+        try:
+            if without_this(earlier) == now:
+                return earlier, False
+        except (OSError, ValueError):  # damaged since, so of no use as a backup
+            continue
+
+    today = datetime.now().astimezone().date().isoformat()
+    first = target = labels.with_name(f"{labels.name}-before-{today}-{mark}")
+    number = 1
+    while target.exists():
+        number += 1
+        target = first.with_name(f"{first.name}-{number}")
+    # Copied aside and renamed, so that a copy that broke off is never taken for a backup.
+    partial = target.with_name(f"{target.name}.partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    try:
+        shutil.copytree(labels, partial)
+        retried(lambda: partial.rename(target))
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+    return target, True
+
+
+def _without(labels: QuestionLabels, setups: Sequence[str], reason: str) -> QuestionLabels:
+    judgements, extensions = list(labels.judgements), list(labels.extensions)
+    while extensions and (extensions[-1].setups, extensions[-1].reason) == (list(setups), reason):
+        judgements = judgements[: len(judgements) - len(extensions.pop().added)]
+    return labels.model_copy(update={"judgements": judgements, "extensions": extensions})

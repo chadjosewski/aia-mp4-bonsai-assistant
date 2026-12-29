@@ -16,6 +16,7 @@ from mp4.config import load_settings
 from mp4.embedding import HashEmbedder
 from mp4.experiment import (
     ExperimentResult,
+    OutsidePool,
     ResultMismatch,
     best,
     experiment_id,
@@ -395,6 +396,29 @@ def test_a_comparison_never_passes_over_what_is_missing(tmp_path, one, two, mess
     paths = saved(tmp_path / "1.json", result(**one)), saved(tmp_path / "2.json", result(**two))
     with pytest.raises(ValueError, match=message):
         compare_repeats(*paths)
+
+
+def models(revision="a1", device="cuda:0", **others):
+    made = {"embedder": {"name": MINILM, "revision": revision, "device": device}, **others}
+    return {"models": made}
+
+
+def test_repeats_with_another_revision_of_a_model_are_not_compared(tmp_path):
+    one = saved(tmp_path / "1.json", result(**models()))
+    assert compare_repeats(one, saved(tmp_path / "2.json", result(**models()))).passed
+    for other, named in ((models("b2"), "b2"), (models(None), "unknown"), ({}, "unknown")):
+        two = saved(tmp_path / "2.json", result(**other))
+        with pytest.raises(ValueError, match=f"embedder.*{MINILM}.*a1.*{MINILM}.*{named}"):
+            compare_repeats(one, two)
+
+
+def test_repeats_on_another_device_are_compared_with_a_warning(tmp_path, caplog):
+    one = saved(tmp_path / "1.json", result(**models()))
+    assert compare_repeats(one, one).passed and not caplog.records
+    assert compare_repeats(one, saved(tmp_path / "2.json", result(**models(device="cpu")))).passed
+    [warning] = caplog.records
+    assert warning.levelname == "WARNING"
+    assert "cuda:0" in warning.message and "cpu" in warning.message
 
 
 @pytest.mark.parametrize(
@@ -813,6 +837,42 @@ def test_a_run_that_is_refused_does_not_count(ready):
     with pytest.raises(ValueError, match="--paid"):
         score_held_out(ready, settings=BASE.changed(reranker=COHERE))
     assert runs(ready) == []
+
+
+def unlabel(ready) -> int:
+    """Take the verdict from what the setup finds first, for two questions. How many that is."""
+    path = ready.labels / "fixed" / "held_out.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    inputs = ready.inputs(stand_in=False)
+    questions = inputs.questions("held_out")
+    judged = inputs.labels([BASE], "held_out", questions)["fixed"]
+    found = inputs.pipeline(BASE, judged).retrieve(questions[0].question, 10)
+    for labels, places in ((data[0], (4, 5)), (data[1], (0, 1))):  # the sixth place is no matter
+        gone = {str(found[n].chunk.id) for n in places}
+        labels["judgements"] = [j for j in labels["judgements"] if j["chunk_id"] not in gone]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return 3
+
+
+def test_a_held_out_run_with_passages_outside_the_pool_is_refused_and_does_not_count(
+    ready, evaluate, capsys
+):
+    outside, before = unlabel(ready), ready.guard.read_bytes()
+    assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 1
+    printed, error = capsys.readouterr()
+    assert f"{outside} passages" in error and "not recorded" in error
+    command = f"--extend GRID --setup {experiment_id(BASE)} --half held_out --reason"
+    assert "make_labels.py" in error and command in error
+    assert not re.search("relevant|ndcg|mrr|recall|precision", printed + error, re.IGNORECASE)
+    assert ready.guard.read_bytes() == before and not ready.out.exists()
+
+
+def test_a_forced_repeat_is_refused_for_the_same_reason(ready):
+    score_held_out(ready)
+    unlabel(ready)
+    with pytest.raises(OutsidePool):
+        score_held_out(ready, force=True, reason="Why.")
+    assert len(runs(ready)) == 1 and len(list(ready.out.iterdir())) == 1
 
 
 def test_a_missing_list_of_runs_is_not_an_empty_one(ready):

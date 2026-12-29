@@ -112,6 +112,52 @@ def test_results_that_do_not_compare_are_refused(other, message):
             improve(scored(**other), [alpha(0.3)], scored)
 
 
+def used(settings, revision="a1", device="cuda:0"):
+    """The models of a result, each at this revision."""
+    names = {"reranker": settings.reranker.model}
+    if settings.retriever.kind != "bm25":
+        names["embedder"] = settings.embedder.model
+    return {role: {"name": name, "revision": revision, "device": device}
+            for role, name in names.items() if name}  # fmt: skip
+
+
+def test_results_of_two_revisions_of_a_model_are_not_compared():
+    base = scored(models=used(HYBRID))
+    with pytest.raises(ValueError, match=f"embedder.*{MINILM}.*a1.*{MINILM}.*b2"):
+        improve(base, [alpha(0.3)], lambda s: scored(s, models=used(s, "b2")))
+
+    def score(settings):  # the reranker was updated between two trials that share it
+        old = settings.retriever.alpha == 0.5
+        made = used(settings, "r1" if old else "r2")
+        made["embedder"]["revision"] = "a1"
+        return scored(settings, ndcg=0.9, models=made)
+
+    with pytest.raises(ValueError, match="reranker.*m at r1.*m at r2"):
+        improve(base, [rerank(), alpha(0.3)], score)
+
+
+def test_another_embedding_model_is_not_compared():
+    other = HYBRID.changed(embedder={"model": "other"})
+    with pytest.raises(ValueError, match=f"embedder.*{MINILM}.*other"):
+        improve(scored(models=used(HYBRID)), [alpha(0.3)],
+                lambda s: scored(other, models=used(other)))  # fmt: skip
+
+
+def test_a_change_of_reranker_or_kind_of_search_is_what_a_trial_is_for():
+    bm25 = BASE.changed(retriever={"kind": "bm25"})
+    hybrid = Trial(change={"retriever.kind": "hybrid"}, reason="r")
+    made = improve(scored(bm25, models=used(bm25)), [hybrid, rerank("m"), rerank("n")],
+                   lambda s: scored(s, ndcg=0.9, mrr=0.8, models=used(s)))  # fmt: skip
+    assert len(made) == 3
+
+
+def test_a_trial_on_another_device_is_decided_with_a_warning(caplog):
+    improve(scored(models=used(HYBRID)), [alpha(0.3)],
+            lambda s: scored(s, models=used(s, device="cpu")))  # fmt: skip
+    [warning] = caplog.records
+    assert "cuda:0" in warning.message and "cpu" in warning.message
+
+
 def test_the_reachable_setups_are_those_of_every_way_the_trials_can_end():
     found = [experiment_id(s) for s in reachable(HYBRID, [alpha(0.3), alpha(0.5), rerank("a"),
                                                           rerank("b")])]  # fmt: skip
@@ -174,6 +220,23 @@ def test_entries_are_written_from_the_decisions_and_never_twice(tmp_path):
     assert "NDCG@5 0.8000" in before and "NDCG@5 0.8500" in after and "NDCG@5 +0.0500" in delta
     for cell in (before, after, delta):
         assert all(name in cell for name in ("MRR", "Recall@5", "Precision@5"))
+
+
+def test_a_log_that_cannot_be_written_stays_whole(tmp_path, monkeypatch):
+    path = tmp_path / "log.md"
+    path.write_text(LOG, encoding="utf-8")
+    made = improve(scored(), [alpha(0.3)], scored)
+
+    def refused(*args):
+        raise PermissionError("open elsewhere")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("mp4.files.REPLACE_WAIT_S", 0.01)
+        patch.setattr("mp4.files.os.replace", refused)
+        with pytest.raises(PermissionError):
+            write_log(path, "run-1", made, "2026-01-02")
+    assert path.read_text(encoding="utf-8") == LOG and len(list(tmp_path.iterdir())) == 1
+    assert write_log(path, "run-1", made, "2026-01-02") == 1
 
 
 def test_a_file_that_is_not_the_log_is_left_alone(tmp_path):

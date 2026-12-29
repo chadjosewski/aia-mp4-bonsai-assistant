@@ -60,11 +60,14 @@ def retried[T](action: Callable[[], T]) -> T:
 
 
 def save_json(path: Path, data: object) -> None:
+    save_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def save_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # Written aside and renamed, so an interrupted run cannot lose what is already paid for.
     partial = path.with_name(f"{path.name}.{os.getpid()}.partial")
     try:
-        text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         partial.write_text(text, encoding="utf-8", newline="\n")
         retried(lambda: os.replace(partial, path))
     finally:

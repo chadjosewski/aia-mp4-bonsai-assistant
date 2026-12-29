@@ -11,7 +11,8 @@ The exit code is 1 if a perfect search over the tuning labels would still miss t
 
 --extend adds to labels that exist: it asks only about passages that the setups of a grid put in
 their first places and that have no verdict. --setup takes one setup of the grid, and --trials every
-setup that those changes to it can lead to. Every setup is then to be scored again, in a new folder.
+setup that those changes to it can lead to. The label folder is first copied to a dated one beside
+it. Every setup is then to be scored again, in a new folder.
 """
 
 import argparse
@@ -29,7 +30,7 @@ from mp4.base import BaseEmbedder, BaseLLM
 from mp4.config import Settings, load_settings
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
 from mp4.experiment import experiment_id, load_grid
-from mp4.extend import extend, refuse_changed, unjudged
+from mp4.extend import back_up, extend, refuse_changed, unjudged
 from mp4.improve import load_trials, reachable, trials_with_stand_ins
 from mp4.inputs import Inputs
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
@@ -290,7 +291,7 @@ def _extend(args: argparse.Namespace) -> int:
     )
     inputs.refuse_unrunnable(wanted)
     questions = inputs.questions(args.half)
-    judged = inputs.labels(wanted, args.half, questions)
+    judged = inputs.labels(wanted, args.half, questions, to_extend=True)
     print(
         f"{len(wanted)} setups to label for, on {len(questions)} questions of the {args.half} half."
     )
@@ -320,17 +321,21 @@ def _extend(args: argparse.Namespace) -> int:
         print("Nothing was sent. Add --paid to label them, or --fake to try it on stand-in labels.")
         return 0
 
+    names = {kind: [experiment_id(s) for s in wanted if s.chunker.kind == kind] for kind in judged}
+    if passages:
+        backup, made = back_up(args.out, names, args.reason, args.half)
+        print(f"The labels as they were {'are now' if made else 'are still'} in {backup}")
+
     failed, missed = [], []
     for kind, found in pools.items():
-        setups = [s for s in wanted if s.chunker.kind == kind]
         try:
             labels = extend(
                 questions,
                 found,
                 llm,
                 out=args.out / kind,
-                chunks=inputs.chunks(setups[0]),
-                setups=[experiment_id(s) for s in setups],
+                chunks=inputs.chunks(next(s for s in wanted if s.chunker.kind == kind)),
+                setups=names[kind],
                 reason=args.reason,
                 half=args.half,
                 **made_with,

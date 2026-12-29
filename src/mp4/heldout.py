@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import subprocess
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
 from .config import Settings
-from .experiment import ExperimentResult, experiment_id, run
+from .experiment import ExperimentResult, OutsidePool, experiment_id, run
 from .files import locked, retried, save_json
 from .inputs import Inputs
-from .relevance import _relevant, judged_ids
+from .pipeline import Pipeline
+from .questions import BroadQuestion
+from .relevance import DEPTH, QuestionLabels, _relevant, judged_ids
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -62,6 +65,25 @@ def refuse_unscored(guard: Path, setup: str) -> None:
         )
 
 
+def _refuse_outside_pool(
+    questions: Sequence[BroadQuestion], judged: Sequence[QuestionLabels], pipeline: Pipeline
+) -> None:
+    """Refuse while a passage in the first 5 places was never labelled. It says nothing else."""
+    pools = judged_ids(judged)
+    outside = sum(
+        r.chunk.id not in pools[q.id]
+        for q in questions
+        for r in pipeline.retrieve(q.question, DEPTH)[:5]  # as deep as `run` asks
+    )
+    if outside:
+        raise OutsidePool(
+            f"the search finds {outside} passages in its first 5 places, over all questions, that "
+            "were never labelled. Label them first, with the grid file for GRID and a reason for "
+            "TEXT: scripts/make_labels.py PAPERS -q QUESTIONS -o LABELS --extend GRID --setup "
+            f"{experiment_id(pipeline.settings)} --half held_out --reason TEXT --paid"
+        )
+
+
 def heldout(
     settings: Settings,
     force: bool = False,
@@ -74,7 +96,8 @@ def heldout(
     """Score one setup on the held-out half, which is done once.
 
     `guard` lists every such run and is kept in the repository. A run is written there just before
-    the questions are asked, so that one that breaks off counts too. A repeat needs `force` and a
+    the questions are scored, so that one that breaks off counts too. Before that, a search that
+    finds passages without a label is refused, and does not count: it shows no score. A repeat needs `force` and a
     reason, and is listed like the first.
     """
     guard = Path(guard)
@@ -100,6 +123,7 @@ def heldout(
     questions = inputs.questions("held_out")
     judged = inputs.labels([settings], "held_out", questions)[settings.chunker.kind]
     pipeline = inputs.pipeline(settings, judged)
+    _refuse_outside_pool(questions, judged, pipeline)
     entry = {
         "date": datetime.now().astimezone().isoformat(timespec="seconds"),
         "setup": ident,

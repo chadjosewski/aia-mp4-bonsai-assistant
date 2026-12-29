@@ -1,7 +1,9 @@
 import json
+import re
+import subprocess
 
 import pytest
-from test_experiment import GRID, Folders, grid_file, script
+from test_experiment import GRID, ROOT, Folders, grid_file, script
 from test_experiment import Judge as First
 from test_relevance import CHUNKS, ROOF, TEXTS, Judge, Setup, no_client, question
 
@@ -10,6 +12,7 @@ from mp4 import relevance
 from mp4.embedding import HashEmbedder
 from mp4.experiment import experiment_id, load_grid, run_grid
 from mp4.extend import extend, unjudged
+from mp4.inputs import LabelsUnusable
 from mp4.llm import CapReached
 from mp4.registry import with_stand_ins
 from mp4.relevance import (
@@ -18,9 +21,11 @@ from mp4.relevance import (
     LabelMismatch,
     Unlabelled,
     build_pools,
+    ceiling,
     estimate,
     label,
     load_judged,
+    load_labels,
     text_hash,
 )
 from mp4.spotcheck import score_sheet
@@ -252,7 +257,7 @@ def test_without_leave_to_pay_the_new_passages_are_counted_and_nothing_is_sent(
     before = (folders.labels / "fixed" / "tune.json").read_bytes()
     assert no_client.main(argv(folders, "--reason", "r", grid=grid)) == 0
     printed = capsys.readouterr().out
-    assert "new passages" in printed and "Nothing was sent" in printed
+    assert "new passages" in printed and "Nothing was sent" in printed and not backups(folders)
     assert (folders.labels / "fixed" / "tune.json").read_bytes() == before
 
 
@@ -269,6 +274,165 @@ def test_the_held_out_half_is_extended_only_by_name_and_shows_no_result(
     assert "relevant chunk" not in printed
     assert (folders.labels / "fixed" / "tune.json").read_bytes() == tune
     assert load_judged(folders.labels / "fixed", "held_out")[0].extensions
+
+
+class Stops(First):
+    """Calls all that it is asked about relevant, and gives another reply to the calls listed."""
+
+    def __init__(self, faults: dict[int, object]):
+        super().__init__(99)
+        self.faults, self.calls = faults, 0
+
+    def structured(self, *args, **kwargs):
+        self.calls += 1
+        made = super().structured(*args, **kwargs)
+        fault = self.faults.get(self.calls)
+        if isinstance(fault, BaseException):
+            raise fault
+        return made.model_copy(update={"verdicts": made.verdicts[1:]}) if fault else made
+
+
+def recall(folders) -> float:
+    return ceiling(load_labels(folders.labels / "fixed"))[1]
+
+
+def backups(folders) -> list:
+    return sorted(p for p in folders.root.iterdir() if "-before-" in p.name)
+
+
+@pytest.mark.parametrize(
+    ("faults", "said"),
+    [
+        ({3: CapReached("cap")}, "same command continues"),
+        ({2: "a", 3: "b", 4: "c"}, "asks for the"),
+    ],
+    ids=["cap", "incomplete replies"],
+)
+def test_an_extension_that_stops_below_the_ceiling_goes_on_and_finishes(
+    folders, no_client, monkeypatch, capsys, faults, said
+):
+    llm = Stops(faults)
+    monkeypatch.setattr(no_client, "_StandIn", lambda: llm)
+    command = argv(folders, *trials(folders), "--fake")
+    before = {p.name: p.read_bytes() for p in (folders.labels / "fixed").iterdir()}
+    assert no_client.main(command) == 1
+    assert said in capsys.readouterr().err and recall(folders) < 0.9
+    done = [bool(q.extensions) for q in load_judged(folders.labels / "fixed")]
+    assert sum(done) == 2
+    llm = Stops({})
+    assert no_client.main(command) == 1  # the ceiling is still checked when all is labelled
+    assert "ceiling is missed for fixed" in capsys.readouterr().err
+    assert llm.calls == 1 and all(q.extensions for q in load_judged(folders.labels / "fixed"))
+    # One backup for the two, of the labels as they were before the first.
+    [backup] = backups(folders)
+    assert {p.name: p.read_bytes() for p in (backup / "fixed").iterdir()} == before
+    with pytest.raises(LabelsUnusable, match="ceiling"):
+        run_grid(with_stand_ins(load_grid(GRID))[:1], inputs=folders.inputs(),
+                 out=folders.root / "out")  # fmt: skip
+
+
+def test_labels_below_the_ceiling_are_extended_further_in_either_half(
+    folders, no_client, tmp_path, monkeypatch, capsys
+):
+    folders.label(monkeypatch, "held_out")
+    monkeypatch.setattr(no_client, "_StandIn", lambda: Stops({}))
+    assert no_client.main(argv(folders, *trials(folders), "--fake")) == 1
+    assert recall(folders) < 0.9
+    grid = grid_file(tmp_path / "g", reranker__model=["another"])
+    assert no_client.main(argv(folders, "--reason", "More.", "--fake", grid=grid)) == 1
+    assert len(load_judged(folders.labels / "fixed")[0].extensions) == 2
+    capsys.readouterr()
+    more = (*trials(folders), "--fake", "--half", "held_out")
+    assert no_client.main(argv(folders, *more)) == 0
+    said = "".join(capsys.readouterr())
+    assert "Best possible" not in said and "is missed" not in said
+    assert all(q.extensions for q in load_judged(folders.labels / "fixed", "held_out"))
+
+
+def test_other_faults_in_the_labels_still_stop_an_extension(folders, no_client, capsys):
+    path = folders.labels / "fixed" / "tune.json"
+    path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8"))[1:]), encoding="utf-8")
+    assert no_client.main(argv(folders, *trials(folders), "--fake")) == 1
+    assert "incomplete" in capsys.readouterr().err and backups(folders) == []
+
+
+# --- The backup
+
+
+def test_the_whole_folder_is_copied_once_for_each_extension_and_the_place_is_printed(
+    folders, no_client, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(no_client, "_StandIn", Judge)
+    (folders.labels / "fixed" / "held_out.json").write_bytes(b"\xff not to be parsed")
+    files = {p.relative_to(folders.labels): p.read_bytes()
+             for p in folders.labels.rglob("*") if p.is_file()}  # fmt: skip
+    command = argv(folders, *trials(folders), "--fake")
+    assert no_client.main(command) == 0
+    [first] = backups(folders)
+    assert first.parent == folders.labels.parent
+    assert re.fullmatch(r"labels-before-\d{4}-\d\d-\d\d-[0-9a-f]{8}", first.name)
+    assert str(first) in capsys.readouterr().out
+    kept = {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()}
+    assert kept == files
+
+    assert no_client.main(command) == 0  # nothing new, so nothing is written
+    assert backups(folders) == [first]
+    grid = grid_file(tmp_path / "g", reranker__model=["another"])
+    assert no_client.main(argv(folders, "--reason", "More.", "--fake", grid=grid)) == 0
+    assert len(backups(folders)) == 2
+
+
+def test_an_extension_that_stopped_before_its_first_save_is_not_copied_again(
+    folders, no_client, monkeypatch
+):
+    llm = Stops({1: CapReached("cap"), 2: CapReached("cap")})
+    monkeypatch.setattr(no_client, "_StandIn", lambda: llm)
+    for _ in range(3):
+        no_client.main(argv(folders, *trials(folders), "--fake"))
+    assert llm.calls == 5 and len(backups(folders)) == 1
+
+
+def test_the_same_extension_of_other_labels_gets_a_backup_of_its_own(
+    folders, no_client, monkeypatch
+):
+    monkeypatch.setattr(no_client, "_StandIn", Judge)
+    command = argv(folders, *trials(folders), "--fake")
+    assert no_client.main(command) == 0
+    [first] = backups(folders)
+    kept = (first / "fixed" / "tune.json").read_bytes()
+    (folders.labels / "fixed" / "tune.json").unlink()
+    folders.label(monkeypatch, relevant=2)
+    monkeypatch.setattr(no_client, "_StandIn", Judge)
+    assert no_client.main(command) == 0
+    assert len(backups(folders)) == 2 and (first / "fixed" / "tune.json").read_bytes() == kept
+
+
+def test_a_backup_that_lost_a_file_does_not_count_as_one(folders, no_client, monkeypatch):
+    monkeypatch.setattr(no_client, "_StandIn", lambda: Stops({1: CapReached("cap")}))
+    for kept in (1, 2):
+        no_client.main(argv(folders, *trials(folders), "--fake"))
+        assert len(backups(folders)) == kept
+        (backups(folders)[0] / "fixed" / "tune.json").unlink(missing_ok=True)
+
+
+def test_a_copy_that_breaks_off_is_no_backup_and_stops_the_extension(
+    folders, no_client, monkeypatch, capsys
+):
+    def breaks(source, target, **kwargs):
+        target.mkdir()
+        raise OSError("disk full")
+
+    before = (folders.labels / "fixed" / "tune.json").read_bytes()
+    monkeypatch.setattr(extend_module.shutil, "copytree", breaks)
+    assert no_client.main(argv(folders, *trials(folders), "--fake")) == 1
+    assert "disk full" in capsys.readouterr().err and backups(folders) == []
+    assert (folders.labels / "fixed" / "tune.json").read_bytes() == before
+
+
+def test_backups_beside_the_labels_are_not_for_the_repository():
+    path = "data/labels-before-2026-01-02-0a1b2c3d/fixed/tune.json"
+    found = subprocess.run(["git", "-C", str(ROOT), "check-ignore", path], check=False)
+    assert found.returncode == 0
 
 
 def test_a_sheet_that_the_author_filled_still_scores_after_an_extension(

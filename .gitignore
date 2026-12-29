@@ -22,4 +22,5 @@ data/papers/
 data/questions/
 # Labels are made with a paid run and need the author's go; a sheet to judge holds book text.
 data/labels/
+data/labels-before-*/
 data/spotcheck/

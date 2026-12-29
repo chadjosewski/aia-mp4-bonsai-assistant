@@ -26,6 +26,7 @@ import yaml
 from mp4.embedding import EmbeddingCache
 from mp4.experiment import (
     ExperimentResult,
+    OutsidePool,
     experiment_id,
     load_grid,
     rank,
@@ -34,7 +35,6 @@ from mp4.experiment import (
 from mp4.files import retried
 from mp4.heldout import heldout
 from mp4.improve import (
-    OutsidePool,
     figures,
     improve,
     kept_setup,
