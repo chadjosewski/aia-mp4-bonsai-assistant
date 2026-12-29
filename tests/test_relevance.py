@@ -18,6 +18,7 @@ from mp4.relevance import (
     PROMPT,
     LabelMismatch,
     QuoteNotFound,
+    Unlabelled,
     build_pool,
     build_pools,
     build_prompt,
@@ -276,6 +277,46 @@ def test_a_model_that_fails_question_after_question_is_stopped(tmp_path):
     with pytest.raises(LLMError, match="in a row"):
         run(llm, tmp_path)
     assert len(llm.prompts) == 3 * ATTEMPTS
+
+
+class Failing(Judge):
+    """Never gives a complete reply about these questions."""
+
+    def __init__(self, *failing: str):
+        super().__init__()
+        self.failing = failing
+
+    @property
+    def asked(self) -> list[str]:
+        return list(dict.fromkeys(re.search(r"What is (\S+) about", p)[1] for p in self.prompts))
+
+    def structured(self, prompt, system_prompt, response_model):
+        reply = super().structured(prompt, system_prompt, response_model)
+        if re.search(r"What is (\S+) about", prompt)[1] in self.failing:
+            reply.verdicts.pop()
+        return reply
+
+
+TEN = [question(ROOF, id=f"q{i:02}") for i in range(1, 11)]
+TEN_POOLS = build_pools(TEN, [Setup(CHUNKS)], CHUNKS)
+
+
+def test_scattered_failures_are_not_in_a_row_on_a_resume_either(tmp_path):
+    scattered = ("q01", "q04", "q07")
+    for asked in ([q.id for q in TEN], list(scattered)):
+        llm = Failing(*scattered)
+        with pytest.raises(Unlabelled, match="q01.*q04.*q07"):
+            run(llm, tmp_path, TEN, TEN_POOLS)
+        assert llm.asked == asked and len(load_labels(tmp_path)) == 7
+
+
+def test_neighbouring_failures_stop_a_first_run_and_a_resume(tmp_path):
+    for asked in (["q01", "q02", "q03", "q04", "q05"], ["q03", "q04", "q05"]):
+        llm = Failing("q03", "q04", "q05")
+        with pytest.raises(LLMError, match="in a row") as stopped:
+            run(llm, tmp_path, TEN, TEN_POOLS)
+        assert not isinstance(stopped.value, Unlabelled)
+        assert llm.asked == asked and len(load_labels(tmp_path)) == 2
 
 
 @pytest.mark.parametrize("stop", [CapReached("cap"), LLMError("down"), KeyboardInterrupt()])
@@ -545,6 +586,27 @@ def test_a_question_that_keeps_failing_does_not_keep_the_others_from_starting(
         assert re.search(rf"{kind}: .*tune-1", captured.err)
     assert "Best possible" not in captured.out  # it would be over some of the questions only
     assert not sheet.exists() and "same command" in captured.err
+
+
+def test_a_resume_with_scattered_failures_goes_on_to_the_next_chunker(
+    inputs, no_client, tmp_path, monkeypatch, capsys
+):
+    (inputs[1] / "tune.json").write_text(
+        json.dumps([q.model_dump() for q in TEN]), encoding="utf-8"
+    )
+    out = tmp_path / "labels"
+    judges = [Failing("q01", "q04", "q07") for _ in range(2)]
+    made = iter(judges)
+    monkeypatch.setattr(no_client, "_StandIn", lambda: next(made))
+    assert no_client.main(argv(inputs, out, "--fake")) == 1
+    for kind in KINDS[1:]:  # as if the first run had ended after the first chunker
+        (out / kind / "tune.json").unlink()
+    capsys.readouterr()
+    assert no_client.main(argv(inputs, out, "--fake")) == 1
+    error = capsys.readouterr().err
+    for kind in KINDS:
+        assert len(load_labels(out / kind)) == 7
+        assert re.search(rf"{kind}: .*q01.*q04.*q07", error)
 
 
 def test_failures_are_listed_even_when_the_run_is_then_stopped(

@@ -333,6 +333,7 @@ def label(
     in_a_row = 0
     for question in questions:
         if question.id in done:
+            in_a_row = 0  # a resume asks only for what is missing, which may lie far apart
             continue
         pool = pools[question.id]
         passages = _to_ask(pool)
