@@ -17,7 +17,14 @@ from mp4.base import BaseEmbedder, BaseLLM
 from mp4.config import load_settings
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
-from mp4.questions import estimate, generate, plan, usable_sections
+from mp4.questions import (
+    MAX_REJECTED,
+    TooManyRejected,
+    estimate,
+    generate,
+    plan,
+    usable_sections,
+)
 from mp4.render import approved, read_corpus
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +84,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also use sections flagged as contradicting another, once the book is fixed",
     )
+    parser.add_argument(
+        "--max-rejected",
+        type=int,
+        default=MAX_REJECTED,
+        help=f"stop once this many drafts are rejected, resumes included (default {MAX_REJECTED})",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in questions, without a model")
     mode.add_argument("--paid", action="store_true", help="call the model in the settings")
@@ -96,6 +109,12 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"Stopped: {error}\nWhat was accepted is saved in {args.out}. "
             "The same command continues from there.",
+            file=sys.stderr,
+        )
+    except TooManyRejected as error:
+        print(
+            f"Stopped: {error}\nWhat was accepted is saved in {args.out}. "
+            "Look at the reasons first. The same command with a higher --max-rejected continues.",
             file=sys.stderr,
         )
     except ModuleNotFoundError as error:
@@ -153,6 +172,7 @@ def _run(args: argparse.Namespace) -> int:
         embedder=embedder,
         out=args.out,
         model=model,
+        max_rejected=args.max_rejected,
     )
     halves = [q.half for q in result.questions]
     print(

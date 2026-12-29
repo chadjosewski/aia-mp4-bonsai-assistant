@@ -39,6 +39,7 @@ KEY_POINTS = range(3, 7)
 QUOTE_WORDS = range(5, 41)
 COPIED_WORDS = 6  # a question sharing this many words in a row gives itself away to BM25
 BAD_REPLIES = 5  # this many in a row are the service's fault and not the sections'
+MAX_REJECTED = 100  # in all runs together: a prompt that keeps failing would spend the whole cap
 NEAREST, FROM_CHAPTER = 4, 3
 CHARS_PER_TOKEN = 4  # rough, for English prose
 
@@ -78,6 +79,10 @@ class Draft(BaseModel):
 
 class RunMismatch(ValueError):
     """The output folder holds questions made with other settings."""
+
+
+class TooManyRejected(Exception):
+    """So many drafts were rejected that the prompt or the model needs a look before going on."""
 
 
 # --- Checks
@@ -391,6 +396,11 @@ class _Run:
         )
 
 
+def _reasons(rejected: list[dict]) -> str:
+    counts = Counter(r["reason"] for r in rejected)
+    return ", ".join(f"{reason}: {count}" for reason, count in counts.most_common())
+
+
 def _save(path: Path, data: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # Written aside and renamed, so an interrupted run cannot lose what is already paid for.
@@ -420,12 +430,14 @@ def generate(
     embedder: BaseEmbedder,
     out: Path,
     model: str,
+    max_rejected: int = MAX_REJECTED,
 ) -> Result:
     """Ask for one question per stratum, saving each to `out` as it is accepted.
 
     `sections` is the whole book and `usable` what may be shown, by default all of it. A reply that
     cannot be read is one more rejected draft. The usage cap, a failing service, or too many such
-    replies in a row stop the run; the same call again continues it.
+    replies in a row stop the run; the same call again continues it. So do `max_rejected` rejected
+    drafts, earlier runs included, and then only a higher limit continues it.
     """
     usable = sections if usable is None else usable
     strata = plan(sections, usable, n, seed)
@@ -447,6 +459,11 @@ def generate(
     bad_replies = 0  # in a row
     for stratum in strata:
         for start in run.untried(stratum):
+            if len(run.rejected) >= max_rejected:
+                raise TooManyRejected(
+                    f"{len(run.rejected)} drafts were rejected in all, and the limit is "
+                    f"{max_rejected} ({_reasons(run.rejected)})"
+                )
             offered = related.offer(start)
             try:
                 draft = llm.structured(build_prompt(offered), system, Draft)

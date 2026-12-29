@@ -17,6 +17,7 @@ from mp4.questions import (
     KeyPoint,
     Related,
     RunMismatch,
+    TooManyRejected,
     build_prompt,
     check,
     estimate,
@@ -533,6 +534,33 @@ def test_unusable_sections_are_never_offered(tmp_path):
     assert not any("zebra" in p for p in llm.prompts)
 
 
+def test_a_run_stops_at_the_limit_of_rejected_drafts_and_says_why(tmp_path):
+    first = Writer({1: {"answer": ""}, 2: BadReply("cut off"), 4: {"answer": ""}, 5: LLMError("x")})
+    with pytest.raises(LLMError):
+        run(first, tmp_path, max_rejected=4)
+    second = Writer({i: {"answer": ""} for i in range(1, 9)})
+    with pytest.raises(TooManyRejected, match="4 drafts.*blank_text: 3, unusable_reply: 1"):
+        run(second, tmp_path, max_rejected=4)
+    assert len(second.prompts) == 1  # three were rejected before the resume
+    third = Writer()
+    with pytest.raises(TooManyRejected):
+        run(third, tmp_path, max_rejected=4)
+    assert third.prompts == []
+    assert len(run(Writer(), tmp_path, max_rejected=5).questions) == 10
+
+
+def test_a_finished_run_is_not_stopped_by_its_rejections(tmp_path):
+    whole = run(Writer({1: {"answer": ""}}), tmp_path)
+    assert run(Writer(), tmp_path, max_rejected=1) == whole
+
+
+def test_the_limit_of_rejected_drafts_is_a_hundred_unless_raised(tmp_path):
+    llm = Writer({i: {"answer": ""} for i in range(1, 200)})
+    with pytest.raises(TooManyRejected, match="100 drafts"):
+        run(llm, tmp_path)
+    assert len(llm.prompts) == 100
+
+
 @pytest.mark.parametrize("stop", [CapReached("cap"), LLMError("down"), KeyboardInterrupt()])
 def test_a_stopped_run_continues_without_asking_again(tmp_path, stop):
     first = Writer({2: {"answer": ""}, 6: stop})
@@ -714,6 +742,18 @@ def test_a_set_that_ends_short_is_named_and_is_a_failure(
     assert no_client.main([str(corpus), "-o", str(tmp_path / "q"), "--fake", "--n", "20"]) == 1
     captured = capsys.readouterr()
     assert "q001 (1. Chapter to 2. Chapter)" in captured.err and "short" in captured.err
+
+
+def test_too_many_rejections_stop_the_script_until_the_limit_is_raised(
+    corpus, no_client, tmp_path, monkeypatch, capsys
+):
+    writers = iter([Writer({i: {"answer": ""} for i in range(1, 9)}), Writer()])
+    monkeypatch.setattr(no_client, "_StandIn", lambda: next(writers))
+    argv = [str(corpus), "-o", str(tmp_path / "q"), "--fake", "--n", "20"]
+    assert no_client.main([*argv, "--max-rejected", "3"]) == 1
+    error = capsys.readouterr().err
+    assert "blank_text: 3" in error and "--max-rejected" in error
+    assert no_client.main([*argv, "--max-rejected", "4"]) == 0
 
 
 def test_contradictions_can_be_let_in_once_the_book_is_fixed(corpus, no_client, tmp_path, capsys):
