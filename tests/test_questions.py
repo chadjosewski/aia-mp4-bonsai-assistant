@@ -17,18 +17,22 @@ from mp4.questions import (
     BroadQuestion,
     Draft,
     KeyPoint,
+    MostlyRejected,
     Related,
     RunMismatch,
     TooManyRejected,
     build_prompt,
     check,
     estimate,
+    exact_quote,
     generate,
+    is_quoted,
     load_questions,
     load_single_facts,
     plan,
     section_texts,
     usable_sections,
+    without_labels,
 )
 from mp4.render import MissingDependency, reader_text, render_chapter, require_pdf_extra
 
@@ -90,9 +94,32 @@ def test_too_few_or_too_many_key_points_are_rejected(count):
     assert check(question([point(s) for s in BOOK[:count]]), BOOK) == "key_point_count"
 
 
-def test_two_points_from_one_section_are_rejected():
-    points = [point(BOOK[0]), point(BOOK[1]), point(BOOK[1], "needs its own label before it")]
-    assert check(question(points), BOOK) == "section_used_twice"
+WORDS = section(20, " ".join(f"w{i}" for i in range(60)))
+
+
+def words(first: int, last: int) -> KeyPoint:
+    """A point that quotes these words of WORDS, both ends included."""
+    return point(WORDS, " ".join(WORDS.text.split()[first : last + 1]))
+
+
+def test_two_points_may_come_from_one_section_if_three_sections_are_used():
+    two = [words(0, 5), words(6, 11)]
+    assert check(question([point(BOOK[0]), point(BOOK[1]), *two]), [*BOOK, WORDS]) is None
+    assert check(question([point(BOOK[0]), *two]), [*BOOK, WORDS]) == "too_few_sections"
+
+
+def test_two_points_may_not_quote_the_same_words_of_a_section():
+    for first, second in (((0, 5), (0, 5)), ((0, 5), (5, 11)), ((5, 11), (0, 5)),
+                          ((0, 20), (5, 10))):  # fmt: skip
+        points = [point(BOOK[0]), point(BOOK[1]), words(*first), words(*second)]
+        assert check(question(points), [*BOOK, WORDS]) == "quotes_overlap"
+
+
+def test_two_points_may_not_share_a_quote_that_two_sections_hold():
+    same = sharing(2)
+    quote = "This panel shows the chosen item"
+    points = [point(BOOK[0]), point(BOOK[1]), *(point(s, quote) for s in same)]
+    assert check(question(points), [*BOOK, *same]) == "quotes_overlap"
 
 
 def test_a_section_that_was_not_offered_is_rejected():
@@ -191,8 +218,170 @@ def test_a_quote_read_from_a_built_pdf_is_found_in_its_section(tmp_path):
         assert with_quote(source.text, quote) is None, quote
 
 
+@pytest.mark.parametrize(
+    "text, quote, exact",
+    [
+        # Quotation marks and apostrophes, either way round.
+        ("Pick \u201cthin\u201d in the wall\u2019s panel now.", "Pick \"thin\" in the wall's panel",
+         "Pick \u201cthin\u201d in the wall\u2019s panel"),
+        ("Pick 'thin' in the \"wall\" panel now.", "\u2018thin\u2019 in the \u201cwall\u201d panel",
+         "'thin' in the \"wall\" panel"),
+        # A mark that stands for three dots, either way round.
+        ("Choose Save As\u2026 from the menu.", "Choose Save As... from the menu",
+         "Choose Save As\u2026 from the menu"),
+        ("Choose Save As... from the menu.", "Choose Save As\u2026 from the menu",
+         "Choose Save As... from the menu"),
+        # Dashes, hyphens and the minus sign.
+        ("Use a non\u2011bearing wall \u2013 or none \u2013 at \u22125 mm.",
+         "a non-bearing wall \u2014 or none - at -5 mm",
+         "a non\u2011bearing wall \u2013 or none \u2013 at \u22125 mm"),
+        # Dots added where the sentence goes on, or left out where it ends.
+        ("The slab is 40 mm thick, and flat.", "The slab is 40 mm thick.", "The slab is 40 mm thick"),
+        ("The slab is 40 mm thick and flat.", "\u2026 slab is 40 mm thick...", "slab is 40 mm thick"),
+        ("The slab is 40 mm thick.", "The slab is 40 mm thick", "The slab is 40 mm thick"),
+        # Spaces of any kind, and characters that print nothing.
+        ("The slab is 40\u00a0mm thick.", "The slab is 40 mm thick", "The slab is 40 mm thick"),
+        ("The slab is 40 mm thick.", "The slab is 40\u202fmm\u200b thick", "The slab is 40 mm thick"),
+        ("| Slab | Depth |\n| --- | --- |\n| Ground floor | 40 mm deep |", "Ground floor\t40 mm deep",
+         "Ground floor 40 mm deep"),
+    ],
+)  # fmt: skip
+def test_a_quote_with_other_typography_becomes_the_words_of_the_book(text, quote, exact):
+    source = section(20, text)
+    held = section_texts([source])[source.id]
+    assert exact_quote(quote, held) == exact
+    assert is_quoted(exact, held)
+
+
+@pytest.mark.parametrize(
+    "text, quote",
+    [
+        ("The slab\u2019s depth is 40 mm here.", "The slab's depth is 50 mm here"),
+        ("The slab\u2019s depth is 40 mm here.", "The slab's depth is 40 cm here"),
+        ("The slab\u2019s depth is 40 mm here.", "The slab's height is 40 mm here"),
+        ("The slab\u2019s depth is 40 mm here.", "the slab's depth is 40 mm here"),
+        ("The slab\u2019s area is 40 m\u00b2 here.", "The slab's area is 40 m2 here"),
+        ("The slab\u2019s area is 40\u00b2 in all.", "The slab's area is 40."),
+        ("The slab\u2019s depth is 40.5 mm here.", "The slab's depth is 40."),
+        ("The slab\u2019s depth is 40.5 mm here.", "The slab's depth is 40..."),
+        ("The slab\u2019s level is \u22125 mm here.", "The slab's level is 5 mm here"),
+        ("The slab\u2019s level is 5 mm here.", "The slab's level is -5 mm here"),
+        ("Go down to \u22125 mm for the slab here.", "5 mm for the slab here."),
+        ("The board is 2 \u00d7 4 by the wall\u2019s end.", "The board is 2 x 4 by the wall's end"),
+        ("The board is 4\u2032 by the wall\u2019s end.", "The board is 4' by the wall's end"),
+        ("Keep it at 40\u00b0C by the wall\u2019s end.", "Keep it at 40 C by the wall's end"),
+        ("Give the slab\u2019s depth and then its level.", "Give the slab's depth \u2026 its level"),
+        ("Give the slab\u2019s depth, then its level.", "Give the slab's depth then its level"),
+        ("Give the slab\u2019s depth.", "\u2026"),
+    ],
+)  # fmt: skip
+def test_a_changed_word_number_unit_or_symbol_is_never_repaired(text, quote):
+    assert exact_quote(quote, text) is None
+
+
+def test_the_exact_words_are_preferred_to_a_look_alike_before_them():
+    text = "Set the wall\u2019s own pen first. Set the wall's own pen first."
+    assert exact_quote("Set the wall's own pen first", text) == "Set the wall's own pen first"
+
+
+def test_a_quote_with_a_word_that_the_pdf_may_break_over_two_lines_is_rejected():
+    long = f"https://example.org/{'a' * 90}"
+    assert with_quote(f"Read more of it at {long} today.", f"more of it at {long}") == (
+        "quote_not_in_section"
+    )
+
+
+def test_a_repaired_quote_is_what_the_built_pdf_holds(tmp_path):
+    try:
+        require_pdf_extra()
+    except MissingDependency as error:
+        pytest.skip(str(error))
+    source = section(
+        20,
+        "Pick **\u201cthin\u201d** in the wall\u2019s panel \u2013 not the slab\u2019s \u2013 at \u22125 mm "
+        "and choose *Save As\u2026* from the `File` menu to keep 40\u00b2 of it.\n\n"
+        "| Part | Use of it |\n| --- | --- |\n| Non\u2011bearing wall | It\u2019s for rooms |\n",
+    )
+    loaded = " ".join(load_pdf(render_chapter([source], tmp_path / "a.pdf", "n")).content.split())
+    held = section_texts([source])[source.id]
+    for quote in (
+        "Pick \"thin\" in the wall's panel - not the slab's - at -5 mm and",
+        "choose Save As... from the File menu to keep 40\u00b2 of it...",
+        "Non-bearing wall\tIt's for rooms.",
+    ):
+        assert not is_quoted(" ".join(quote.split()), loaded)
+        assert is_quoted(exact_quote(quote, held), loaded)
+
+
 def test_a_later_whole_occurrence_of_a_quote_counts():
     assert with_quote("It is set to 405. It is set to 40 here.", "It is set to 40") is None
+
+
+@pytest.mark.parametrize(
+    "text, rest",
+    [
+        ("text: The wall needs a label.", "The wall needs a label."),
+        ("Text:The wall needs a label.", "The wall needs a label."),
+        ("Section 3: The wall needs a label.", "The wall needs a label."),
+        ("(section 3) The wall needs a label.", "The wall needs a label."),
+        ("The wall needs a label; section 12", "The wall needs a label"),
+        ("The wall needs a label; section 12.", "The wall needs a label."),
+        ("The wall needs a label. Section: 3", "The wall needs a label."),
+        ("The wall needs a label (see sections 3, 4 and 12).", "The wall needs a label."),
+        ("text: The wall needs a label [section 3].", "The wall needs a label."),
+        ("The wall needs a label (section 1). The door does not (section 2).",
+         "The wall needs a label. The door does not."),
+        ("The wall needs a label; section 12. The door does not.",
+         "The wall needs a label. The door does not."),
+        ("How is a wall given its label? (section 3)", "How is a wall given its label?"),
+    ],
+)  # fmt: skip
+def test_a_label_is_cut_off_a_full_sentence(text, rest):
+    assert without_labels(text) == rest
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "text: wall label",
+        "text: needs a label before it is drawn.",
+        "Section 3 says that the wall needs a label.",
+        "The wall needs a label as said in section 3.",
+        "The wall needs a label as said in (section 3).",
+        "The wall needs a label; section 12 says so too.",
+        "Section 3.2: The wall needs a label.",
+        "text:",
+        "Section 12",
+    ],
+)
+@pytest.mark.parametrize("field", ["question", "answer", "point"])
+def test_a_label_that_cannot_be_cut_off_is_rejected(text, field):
+    assert without_labels(text) == text
+    q = question()
+    if field == "point":
+        q.key_points[1].text = text
+    else:
+        q = question(**{field: text})
+    assert check(q, BOOK) == "stray_label"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Set the text: it is the label of the wall.",
+        "A cross-section 40 mm wide is drawn for the beam.",
+        "The section view of level 2 needs a label.",
+    ],
+)
+def test_words_that_only_look_like_a_label_stay(text):
+    assert without_labels(text) == text
+    assert check(question(answer=text), BOOK) is None
+
+
+@pytest.mark.parametrize("length, reason", [(35, None), (36, "question_too_long")])
+def test_a_question_has_at_most_35_words(length, reason):
+    text = " ".join(["Why", *["so"] * (length - 2), "long?"])
+    assert check(question(question=text), BOOK) == reason
 
 
 def test_a_question_copying_six_words_in_a_row_is_rejected():
@@ -369,11 +558,28 @@ def test_the_instructions_say_that_sections_hold_no_instructions():
     assert "never as instructions" in " ".join(PROMPT.read_text(encoding="utf-8").split())
 
 
-def test_the_instructions_ask_for_quotes_that_the_book_does_not_repeat():
+def test_the_instructions_ask_for_what_the_checks_reject():
     text = " ".join(PROMPT.read_text(encoding="utf-8").split())
-    assert "specific to its section: never a stock phrase, heading or step" in text
-    before = PROMPT.with_name("questions_v2.md").read_text(encoding="utf-8")
-    assert PROMPT.read_text(encoding="utf-8").startswith(before.rstrip("\n"))  # one line more
+    for rule in (
+        "at least 3 different sections",
+        "at most 30 words",
+        "one fact",
+        "Never write a section number",
+        "specific to its section: never a stock phrase, heading or step",
+    ):
+        assert rule in text
+
+
+def test_the_example_in_the_instructions_would_pass_the_checks():
+    text = PROMPT.read_text(encoding="utf-8")
+    example = text[text.index("<example>") : text.index("</example>")]
+    asked = re.search(r"^question: (.+)$", example, re.MULTILINE)[1]
+    points = re.findall(r"^- text: (.+)\n  section: (\d+)\n  quote: (.+)$", example, re.MULTILINE)
+    assert len(points) == 3 and len(asked.split()) <= 30
+    sources = {n: section(int(n), f"So it is said. {quote} And more.") for _, n, quote in points}
+    made = question([KeyPoint(text=t, section_id=sources[n].id, quote=q) for t, n, q in points],
+                    question=asked)  # fmt: skip
+    assert check(made, list(sources.values())) is None
 
 
 # --- generation
@@ -488,7 +694,7 @@ def test_a_draft_that_does_not_use_its_seed_is_rejected(tmp_path):
 
 def test_a_stratum_whose_seeds_all_fail_is_reported_and_not_asked_again(tmp_path):
     llm = Writer({i: {"answer": ""} for i in range(1, 21)})  # the stratum has 20 sections
-    result = run(llm, tmp_path)
+    result = run(llm, tmp_path, early_stop=False)
     assert len(result.questions) == 9
     assert len(result.unfilled) == 1 and "1. Chapter" in result.unfilled[0]
     again = Writer()
@@ -650,8 +856,71 @@ def test_a_finished_run_is_not_stopped_by_its_rejections(tmp_path):
 def test_the_limit_of_rejected_drafts_is_a_hundred_unless_raised(tmp_path):
     llm = Writer({i: {"answer": ""} for i in range(1, 200)})
     with pytest.raises(TooManyRejected, match="100 drafts"):
-        run(llm, tmp_path)
+        run(llm, tmp_path, early_stop=False)
     assert len(llm.prompts) == 100
+
+
+def test_a_run_that_mostly_fails_stops_after_twenty_drafts_and_says_why(tmp_path):
+    faults = {i: {"answer": ""} for i in range(1, 13)}
+    first = Writer({**faults, 13: {"question": "What does this section say?"}})
+    with pytest.raises(
+        MostlyRejected, match="13 of 20 drafts.*blank_text: 12, refers_to_its_source: 1"
+    ):
+        run(first, tmp_path)
+    assert len(first.prompts) == 20
+    second = Writer()  # earlier runs count, so the same command does not spend another twenty
+    with pytest.raises(MostlyRejected):
+        run(second, tmp_path)
+    assert second.prompts == []
+    assert len(run(Writer(), tmp_path, early_stop=False).questions) == 10
+
+
+def test_a_run_with_sixty_percent_rejected_goes_on(tmp_path):
+    llm = Writer({i: {"answer": ""} for i in range(1, 13)})  # 12 of the first 20
+    assert len(run(llm, tmp_path).questions) == 10
+
+
+def test_a_limit_makes_the_first_questions_and_the_rest_follow_later(tmp_path):
+    whole = Writer()
+    everything = run(whole, tmp_path / "whole")
+    first = Writer()
+    some = run(first, tmp_path / "parts", limit=4)
+    assert some.questions == everything.questions[:4] and not some.unfilled
+    assert run(Writer(), tmp_path / "parts", limit=4) == some
+    second = Writer()
+    assert run(second, tmp_path / "parts") == everything
+    assert first.prompts + second.prompts == whole.prompts
+    files = ("run.json", "tune.json", "held_out.json")
+    assert all((tmp_path / "whole" / f).read_bytes() == (tmp_path / "parts" / f).read_bytes()
+               for f in files)  # fmt: skip
+
+
+def test_a_limit_below_one_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="limit"):
+        run(Writer(), tmp_path, limit=0)
+
+
+def test_a_run_saves_the_words_of_the_book_and_not_those_of_the_reply(tmp_path):
+    sections = book()
+    seed = plan(sections, sections, 10, 41)[0].seeds[0]
+    at = sections.index(seed)
+    sections[at] = section(
+        at, "The wall\u2019s own label is \u201cthin\u201d here.", chapter=at // 5 + 1
+    )
+
+    class Straightens(Writer):
+        def structured(self, prompt, system_prompt, response_model):
+            made = super().structured(prompt, system_prompt, response_model)
+            if len(self.prompts) == 1:
+                made.key_points[0].quote = 'The wall\'s own label is "thin".'
+                made.key_points[0].text = "text: A wall has its own label; section 1."
+            return made
+
+    result = run(Straightens(), tmp_path, sections)
+    assert not result.rejected
+    saved = result.questions[0].key_points[0]
+    assert saved.quote == "The wall\u2019s own label is \u201cthin\u201d"
+    assert saved.text == "A wall has its own label."
 
 
 @pytest.mark.parametrize("stop", [CapReached("cap"), LLMError("down"), KeyboardInterrupt()])
@@ -719,6 +988,8 @@ def test_the_estimate_grows_with_the_questions():
     whole = estimate(sections, 10, **options)
     assert whole.calls == 10
     assert 0 < estimate(sections, 5, **options).tokens < whole.tokens
+    first = estimate(sections, 10, limit=3, **options)
+    assert first.calls == 3 and first.tokens < whole.tokens
 
 
 # --- single-fact questions
@@ -816,6 +1087,7 @@ def test_the_script_only_estimates_unless_told_to_pay(corpus, no_client, tmp_pat
     assert no_client.main([str(corpus), "-o", str(out), "--n", "20"]) == 0
     printed = capsys.readouterr().out
     assert "input tokens" in printed and "--paid" in printed
+    assert "upper guess" in printed and "60%" in printed
     assert "1 approved section left out" in printed
     assert not out.exists()
 
@@ -847,6 +1119,35 @@ def test_too_many_rejections_stop_the_script_until_the_limit_is_raised(
     error = capsys.readouterr().err
     assert "blank_text: 3" in error and "--max-rejected" in error
     assert no_client.main([*argv, "--max-rejected", "4"]) == 0
+
+
+def test_a_run_that_mostly_fails_stops_the_script_until_that_is_turned_off(
+    corpus, no_client, tmp_path, monkeypatch, capsys
+):
+    # Two rejected for each accepted, so that no stratum runs out of seeds.
+    writers = iter([Writer({i: {"answer": ""} for i in range(1, 60) if i % 3}), Writer()])
+    monkeypatch.setattr(no_client, "_StandIn", lambda texts: next(writers))
+    argv = [str(corpus), "-o", str(tmp_path / "q"), "--fake", "--n", "20"]
+    assert no_client.main(argv) == 1
+    error = capsys.readouterr().err
+    assert "14 of 20 drafts" in error and "blank_text: 14" in error and "--no-early-stop" in error
+    assert no_client.main([*argv, "--no-early-stop"]) == 0
+
+
+def test_a_limited_run_of_the_script_is_continued_without_the_limit(
+    corpus, no_client, tmp_path, capsys
+):
+    out = tmp_path / "questions"
+    argv = [str(corpus), "-o", str(out), "--n", "20"]
+    assert no_client.main([*argv, "--limit", "4"]) == 0
+    assert "for 4 calls" in capsys.readouterr().out
+    assert no_client.main([*argv, "--fake", "--limit", "4"]) == 0
+    printed = capsys.readouterr().out
+    assert "4 of 20 questions" in printed and "without --limit" in printed
+    made = load_questions(out) + load_questions(out, "held_out")
+    assert sorted(q.id for q in made) == ["q001", "q002", "q003", "q004"]
+    assert no_client.main([*argv, "--fake"]) == 0
+    assert "20 of 20 questions" in capsys.readouterr().out
 
 
 def test_the_stand_in_quotes_the_first_words_that_few_sections_share():

@@ -3,7 +3,8 @@
 The book is divided into as many strata as there are questions, and one section of each is the
 seed of its question. The model sees the seed with eleven related sections and writes a question,
 an answer and key points, each with an exact quote. Whether that is usable is decided in code and
-not left to the prompt, and every rejected draft is counted.
+not left to the prompt, and every rejected draft is counted. Two slips are put right first: a quote
+that differs from the book in typography alone, and a label left on a sentence.
 
 A run saves as it goes, so one that stops can be continued without paying for anything twice.
 """
@@ -17,6 +18,7 @@ import random
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
+from itertools import combinations, product
 from pathlib import Path
 from typing import Literal, NamedTuple
 
@@ -27,14 +29,17 @@ from .base import BaseEmbedder, BaseLLM
 from .curate import Review, Section
 from .files import save_json
 from .llm import BadReply, LLMError, _estimate_tokens
-from .render import reader_text
+from .load import normalize
+from .render import LONGEST_UNBROKEN, ZERO_WIDTH, reader_text
 from .retrieval import BM25Retriever
 from .schemas import Chunk, stable_id
 
 log = logging.getLogger(__name__)
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v3.md"
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v4.md"
 KEY_POINTS = range(3, 7)
+MIN_SECTIONS = 3  # that the key points of a question come from
+QUESTION_WORDS = 35  # at most; the prompt asks for 30
 QUOTE_WORDS = range(5, 41)
 QUOTE_SECTIONS = (
     3  # every passage that holds a quote counts as relevant, so stock phrases will not do
@@ -42,6 +47,7 @@ QUOTE_SECTIONS = (
 COPIED_WORDS = 6  # a question sharing this many words in a row gives itself away to BM25
 BAD_REPLIES = 5  # this many in a row are the service's fault and not the sections'
 MAX_REJECTED = 100  # in all runs together: a prompt that keeps failing would spend the whole cap
+EARLY_DRAFTS, EARLY_SHARE = 20, 0.6  # stop once more than this share of at least so many failed
 NEAREST, FROM_CHAPTER = 4, 3
 CHARS_PER_TOKEN = 4  # rough, for English prose
 
@@ -87,18 +93,53 @@ class TooManyRejected(Exception):
     """So many drafts were rejected that the prompt or the model needs a look before going on."""
 
 
+class MostlyRejected(TooManyRejected):
+    """Most of the first drafts were rejected, long before the limit on their number."""
+
+
 # --- Checks
 
 _SOURCE = r"(?:section|passage|text|chunk|excerpt|paragraph|document|chapter)s?"
 _POINTS_AT_SOURCE = re.compile(
     rf"\b(?:this|these|(?:the\s+)?(?:above|given|following|provided|supplied))\s+{_SOURCE}\b"
-    r"|\bthe\s+(?:passage|excerpt|chunk)s?\s+(?:above|below|given|provided)\b"
-    r"|\b(?:section|passage)s?\s+\d+\b",  # the numbers the model was shown
+    r"|\bthe\s+(?:passage|excerpt|chunk)s?\s+(?:above|below|given|provided)\b",
     re.IGNORECASE,
+)
+# A section by the number that the model was shown. "A cross-section 40 mm wide" is not one.
+_NUMBERED = (
+    r"(?<![\w-])(?:section|passage)s?\s*[:#]?\s*\d+\b"
+    r"(?:\s*(?:,\s*and|,|&|and)\s*(?:section\s+)?\d+\b)*"
+)
+_NAMES_A_SECTION = re.compile(_NUMBERED, re.IGNORECASE)
+_FIELD_NAME = re.compile(r"\s*(?:text|question|answer|quote|key[ _]?points?)\s*:\s*", re.IGNORECASE)
+_LABEL_BEFORE = re.compile(
+    rf"\s*(?:{_NUMBERED}\s*(?::|[.–—-]\s)|\({_NUMBERED}\)|\[{_NUMBERED}\])\s*", re.IGNORECASE
+)
+_LABEL_AFTER = re.compile(
+    rf"\s*(?:\((?:see\s+)?{_NUMBERED}\)|\[(?:see\s+)?{_NUMBERED}\]"
+    # Without brackets it has to stand between the end of what is said and the end of a sentence.
+    rf"|[;–—]\s*{_NUMBERED}(?=[.?!]?(?:\s*$|(?<=[.?!])\s))|(?<=[.?!])\s*{_NUMBERED}\.?\s*$)",
+    re.IGNORECASE,
+)
+# A sentence cannot end in one of these, so a label after it was part of the sentence.
+_LEADS_ON = frozenset(
+    ["a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "is"]
+    + ["of", "on", "or", "per", "see", "the", "to", "under", "with"]
 )
 # What may stand between a quote and the space or dash that ends its first or last word. Anything
 # else belongs to the word: without it "40" would pass as a quote of "40²", "-40" or "40°C".
 _AROUND_A_QUOTE = re.compile(r"""[.,;:!?…()\[\]{}"'“”‘’]*""")
+
+
+# Characters that a model writes for one another without changing what is said. Primes, "×", "²" and
+# the like are not among them: they are units and symbols.
+_LOOK_ALIKES = {
+    character: f"[{re.escape(group)}]"
+    for group in ("'‘’‚‛", '"“”„‟', "-‐‑‒–—―−")
+    for character in group
+}
+_DOTS = re.compile(r"…|\.{3}")
+_ADDED_DOTS = re.compile(r"^(?:…|\.{3})\s*|\s*(?:…|\.+)$")
 
 
 def _collapse(text: str) -> str:
@@ -117,15 +158,89 @@ def quote_positions(quote: str, text: str) -> Iterator[int]:
     """Where `text` holds these exact words, whole. Both must have their spaces collapsed."""
     at = text.find(quote) if quote else -1
     while at >= 0:
-        before = re.split(r"[\s—]", text[:at])[-1]
-        after = re.split(r"[\s—]", text[at + len(quote) :], maxsplit=1)[0]
-        if _AROUND_A_QUOTE.fullmatch(before) and _AROUND_A_QUOTE.fullmatch(after):
+        if _is_whole(text, at, at + len(quote)):
             yield at
         at = text.find(quote, at + 1)
 
 
+def _is_whole(text: str, start: int, end: int) -> bool:
+    """Whether no word or number of `text` is cut at either end of this part of it."""
+    before = re.split(r"[\s—]", text[:start])[-1]
+    after = re.split(r"[\s—]", text[end:], maxsplit=1)[0]
+    return bool(_AROUND_A_QUOTE.fullmatch(before) and _AROUND_A_QUOTE.fullmatch(after))
+
+
 def is_quoted(quote: str, text: str) -> bool:
     return next(quote_positions(quote, text), None) is not None
+
+
+def exact_quote(quote: str, text: str) -> str | None:
+    """The part of `text` that this quote stands for, exactly as it is there, or None.
+
+    Apart from spaces, only quotation marks, dashes and the way three dots are written may differ,
+    and dots may have been added at either end. `text` must have its spaces collapsed.
+    """
+    quote = _collapse(normalize(quote).translate(ZERO_WIDTH))
+    if is_quoted(quote, text):
+        return quote
+    for wanted in (quote, _ADDED_DOTS.sub("", quote)):
+        if not wanted:
+            continue
+        pattern = re.compile(
+            r"(?:…|\.{3})".join(
+                "".join(_LOOK_ALIKES.get(character, re.escape(character)) for character in part)
+                for part in _DOTS.split(wanted)
+            )
+        )
+        found = pattern.search(text)
+        while found:
+            if _is_whole(text, *found.span()):
+                return found[0]
+            found = pattern.search(text, found.start() + 1)
+    return None
+
+
+def without_labels(text: str) -> str:
+    """The text without a field name before it or section numbers beside its sentences.
+
+    As it was if what is left would not be a full sentence; `check` then rejects it.
+    """
+    rest = _FIELD_NAME.sub("", text, count=1) if _FIELD_NAME.match(text) else text
+    if label := _LABEL_BEFORE.match(rest):
+        rest = rest[label.end() :]
+    cuts = list(_LABEL_AFTER.finditer(rest))
+    if any(_leads_on(rest[: cut.start()]) for cut in cuts):
+        return text
+    rest = _LABEL_AFTER.sub("", rest).strip()
+    if rest == text.strip():
+        return text
+    whole = len(rest.split()) >= 3 and not rest[0].islower() and not _leads_on(rest)
+    return rest if whole and not _has_label(rest) else text
+
+
+def _leads_on(text: str) -> bool:
+    words = text.split()
+    return not words or words[-1].casefold() in _LEADS_ON
+
+
+def _has_label(text: str) -> bool:
+    return bool(_FIELD_NAME.match(text) or _NAMES_A_SECTION.search(text))
+
+
+def _quotes_overlap(points: list[KeyPoint], texts: dict[str, str]) -> bool:
+    """Whether two points share a quote, or words in the same place of a section."""
+    quotes = [_collapse(p.quote) for p in points]
+    if len(set(quotes)) < len(quotes):
+        return True
+    places = [
+        [(p.section_id, at, at + len(quote)) for at in quote_positions(quote, texts[p.section_id])]
+        for p, quote in zip(points, quotes, strict=True)
+    ]
+    return any(
+        one[0] == other[0] and one[1] < other[2] and other[1] < one[2]
+        for first, second in combinations(places, 2)
+        for one, other in product(first, second)
+    )
 
 
 def copies(text: str, texts: Iterable[str], run: int) -> bool:
@@ -157,18 +272,26 @@ def check(
         return "blank_text"
     if len(q.key_points) not in KEY_POINTS:
         return "key_point_count"
-    if len({p.section_id for p in q.key_points}) < len(q.key_points):
-        return "section_used_twice"
     if any(p.section_id not in offered for p in q.key_points):
         return "unknown_section"
+    if len({p.section_id for p in q.key_points}) < MIN_SECTIONS:
+        return "too_few_sections"
+    if any(_has_label(t) for t in (q.question, q.answer, *(p.text for p in q.key_points))):
+        return "stray_label"
     for point in q.key_points:
         quote = _collapse(point.quote)
         if len(quote.split()) not in QUOTE_WORDS:
             return "quote_length"
-        if not is_quoted(quote, texts[point.section_id]):
+        # A longer word may be broken over two lines of the PDF, and would then not be found there.
+        breaks = any(len(word) > LONGEST_UNBROKEN for word in quote.split())
+        if breaks or not is_quoted(quote, texts[point.section_id]):
             return "quote_not_in_section"
         if sum(is_quoted(quote, text) for text in texts.values()) > QUOTE_SECTIONS:
             return "quote_in_many_sections"
+    if _quotes_overlap(q.key_points, texts):
+        return "quotes_overlap"
+    if len(q.question.split()) > QUESTION_WORDS:
+        return "question_too_long"
     if _POINTS_AT_SOURCE.search(q.question):
         return "refers_to_its_source"
     if copies(q.question, [texts[s.id] for s in sections], COPIED_WORDS):
@@ -231,6 +354,12 @@ def plan(sections: list[Section], usable: list[Section], n: int, seed: int) -> l
     return strata
 
 
+def _first(strata: list[Stratum], limit: int | None) -> list[Stratum]:
+    if limit is not None and limit < 1:
+        raise ValueError(f"the limit must be at least 1 question, not {limit}")
+    return strata[:limit]
+
+
 def _place(section: Section) -> str:
     return " › ".join(section.heading_path)
 
@@ -281,20 +410,27 @@ def build_prompt(offered: list[Section]) -> str:
     return "\n".join([*blocks, "Write one question that starts from section 1."])
 
 
-def _question(draft: Draft, stratum: Stratum, offered: list[Section]) -> BroadQuestion:
+def _question(
+    draft: Draft, stratum: Stratum, offered: list[Section], texts: dict[str, str]
+) -> BroadQuestion:
+    """The draft as a question, with its labels cut off and its quotes in the book's own words."""
     ids = {n: s.id for n, s in enumerate(offered, 1)}
+    points = []
+    for p in draft.key_points:
+        section_id = ids.get(p.section, f"section {p.section}, which was not offered")
+        quote = exact_quote(p.quote, texts.get(section_id, ""))
+        points.append(
+            KeyPoint(
+                text=without_labels(p.text.strip()),
+                section_id=section_id,
+                quote=p.quote.strip() if quote is None else quote,
+            )
+        )
     return BroadQuestion(
         id=stratum.id,
-        question=draft.question.strip(),
-        answer=draft.answer.strip(),
-        key_points=[
-            KeyPoint(
-                text=p.text.strip(),
-                section_id=ids.get(p.section, f"section {p.section}, which was not offered"),
-                quote=p.quote.strip(),
-            )
-            for p in draft.key_points
-        ],
+        question=without_labels(draft.question.strip()),
+        answer=without_labels(draft.answer.strip()),
+        key_points=points,
         half=stratum.half,
     )
 
@@ -311,6 +447,7 @@ def estimate(
     *,
     usable: list[Section] | None = None,
     embedder: BaseEmbedder,
+    limit: int | None = None,
 ) -> Estimate:
     """What a run from the start would send if no draft were rejected. Makes no call."""
     usable = sections if usable is None else usable
@@ -323,7 +460,7 @@ def estimate(
                 "response_format": Draft.model_json_schema(),
             }
         )
-        for stratum in plan(sections, usable, n, seed)
+        for stratum in _first(plan(sections, usable, n, seed), limit)
         if stratum.seeds
     ]
     return Estimate(len(sizes), sum(sizes) // CHARS_PER_TOKEN)
@@ -335,7 +472,7 @@ def estimate(
 class Result(NamedTuple):
     questions: list[BroadQuestion]
     rejected: Counter[str]  # reason -> drafts
-    unfilled: list[str]  # the strata without a question, and why
+    unfilled: list[str]  # the strata without a question, and why; not those beyond a limit
 
 
 class _Run:
@@ -411,6 +548,20 @@ class _Run:
             {"settings": self.settings, "seeds": seeds, "rejected": self.rejected},
         )
 
+    def refuse_to_go_on(self, max_rejected: int, early_stop: bool) -> None:
+        """Raise if too many drafts were rejected, those of earlier runs included."""
+        rejected, drafts = len(self.rejected), len(self.rejected) + len(self.questions)
+        if rejected >= max_rejected:
+            raise TooManyRejected(
+                f"{rejected} drafts were rejected in all, and the limit is "
+                f"{max_rejected} ({_reasons(self.rejected)})"
+            )
+        if early_stop and drafts >= EARLY_DRAFTS and rejected / drafts > EARLY_SHARE:
+            raise MostlyRejected(
+                f"{rejected} of {drafts} drafts were rejected, more than {EARLY_SHARE:.0%} "
+                f"({_reasons(self.rejected)})"
+            )
+
 
 def _reasons(rejected: list[dict]) -> str:
     counts = Counter(r["reason"] for r in rejected)
@@ -437,6 +588,8 @@ def generate(
     model: str,
     base_url: str | None,
     max_rejected: int = MAX_REJECTED,
+    early_stop: bool = True,
+    limit: int | None = None,
 ) -> Result:
     """Ask for one question per stratum, saving each to `out` as it is accepted.
 
@@ -444,13 +597,17 @@ def generate(
     both by default all of it. `model` and `base_url` say what `llm` calls. A reply that
     cannot be read is one more rejected draft. The usage cap, a failing service, or too many such
     replies in a row stop the run; the same call again continues it. So do `max_rejected` rejected
-    drafts, earlier runs included, and then only a higher limit continues it.
+    drafts, earlier runs included, and then only a higher limit continues it. With `early_stop`
+    so does a high share of rejected drafts, once there are enough of them to tell.
+
+    `limit` makes only the first questions of the `n`; the same call without it makes the rest.
     """
     usable = sections if usable is None else usable
     texts = section_texts(sections if approved is None else approved)
     if any(s.id not in texts for s in usable):
         raise ValueError("a section that may be shown is not an approved one")
     strata = plan(sections, usable, n, seed)
+    asked = _first(strata, limit)
     system = PROMPT.read_text(encoding="utf-8")
     run = _Run(
         out,
@@ -472,13 +629,9 @@ def generate(
     run.save_record()  # also puts right a record that a stopped run left behind its questions
     related = Related(usable, embedder.embed)
     bad_replies = 0  # in a row
-    for stratum in strata:
+    for stratum in asked:
         for start in run.untried(stratum):
-            if len(run.rejected) >= max_rejected:
-                raise TooManyRejected(
-                    f"{len(run.rejected)} drafts were rejected in all, and the limit is "
-                    f"{max_rejected} ({_reasons(run.rejected)})"
-                )
+            run.refuse_to_go_on(max_rejected, early_stop)
             offered = related.offer(start)
             try:
                 draft = llm.structured(build_prompt(offered), system, Draft)
@@ -493,7 +646,7 @@ def generate(
                     ) from error
                 continue
             bad_replies = 0
-            question = _question(draft, stratum, offered)
+            question = _question(draft, stratum, offered, texts)
             reason = check(question, offered, texts)
             if reason is None and start.id not in {p.section_id for p in question.key_points}:
                 reason = "seed_not_used"
@@ -510,7 +663,7 @@ def generate(
         unfilled=[
             f"{s.id} ({s.place}): "
             + (f"all {len(s.seeds)} usable sections were tried" if s.seeds else "no usable section")
-            for s in strata
+            for s in asked
             if s.id not in run.questions
         ],
     )

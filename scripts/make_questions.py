@@ -1,9 +1,12 @@
 """Make the broad questions from a curated corpus folder, one half in each of two files.
 
 uv run python scripts/make_questions.py <corpus> -o data/questions/ [--fake | --paid] [--n 100]
+    [--limit 10]
 
 The folder holds sections.jsonl, agent-verdicts.jsonl and review/*.xlsx. Reading the workbook needs
 the `pdf` extra. Without --fake or --paid nothing is made: it prints what a paid run would send.
+With --limit only the first questions are made, for a small trial. The same command without it
+continues from there.
 """
 
 import argparse
@@ -18,8 +21,11 @@ from mp4.config import load_settings
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.questions import (
+    EARLY_DRAFTS,
+    EARLY_SHARE,
     MAX_REJECTED,
     QUOTE_SECTIONS,
+    MostlyRejected,
     TooManyRejected,
     estimate,
     generate,
@@ -103,6 +109,15 @@ def main(argv: list[str] | None = None) -> int:
         default=MAX_REJECTED,
         help=f"stop once this many drafts are rejected, resumes included (default {MAX_REJECTED})",
     )
+    parser.add_argument(
+        "--no-early-stop",
+        action="store_true",
+        help=f"go on even if more than {EARLY_SHARE:.0%} of at least {EARLY_DRAFTS} drafts "
+        "are rejected".replace("%", "%%"),
+    )
+    parser.add_argument(
+        "--limit", type=int, help="make only the first so many of the --n questions, then stop"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in questions, without a model")
     mode.add_argument("--paid", action="store_true", help="call the model in the settings")
@@ -125,9 +140,10 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
     except TooManyRejected as error:
+        way = "--no-early-stop" if isinstance(error, MostlyRejected) else "a higher --max-rejected"
         print(
             f"Stopped: {error}\nWhat was accepted is saved in {args.out}. "
-            "Look at the reasons first. The same command with a higher --max-rejected continues.",
+            f"Look at the reasons first. The same command with {way} continues.",
             file=sys.stderr,
         )
     except ModuleNotFoundError as error:
@@ -161,10 +177,13 @@ def _run(args: argparse.Namespace) -> int:
     if args.fake:
         llm, embedder, model = _StandIn(section_texts(chosen)), HashEmbedder(), "stand-in"
     else:
-        need = estimate(corpus.sections, args.n, SEED, usable=usable, embedder=HashEmbedder())
+        need = estimate(
+            corpus.sections, args.n, SEED, usable=usable, embedder=HashEmbedder(), limit=args.limit
+        )
         print(
             f"From the start, about {need.tokens:,} input tokens for {need.calls} calls to "
             f"{settings.model}, at 4 characters a token.\n"
+            "That is an upper guess: in the first run the real tokens were about 60% of it.\n"
             f"Each rejected draft adds about {need.tokens // max(need.calls, 1):,}. The usage cap "
             "is what limits a run.\n"
             "(Neighbours by vector are chosen here by a stand-in, so a real run differs a little.)"
@@ -188,6 +207,8 @@ def _run(args: argparse.Namespace) -> int:
         model=model,
         base_url=settings.base_url,
         max_rejected=args.max_rejected,
+        early_stop=not args.no_early_stop,
+        limit=args.limit,
     )
     halves = [q.half for q in result.questions]
     print(
@@ -197,6 +218,10 @@ def _run(args: argparse.Namespace) -> int:
     print(f"{_plural(result.rejected.total(), 'draft')} rejected.")
     for reason, count in result.rejected.most_common():
         print(f"  {reason}: {count}")
+    if args.limit is not None and args.limit < args.n:
+        print(
+            f"Only the first {args.limit} were asked for. The rest: this command without --limit."
+        )
     if not result.unfilled:
         return 0
     for missing in result.unfilled:

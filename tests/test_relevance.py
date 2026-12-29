@@ -110,6 +110,23 @@ def test_a_quote_in_several_chunks_makes_each_of_them_relevant():
     assert build_pool(question(ROOF), [], chunks).quoted == {chunks[0].id, chunks[-1].id}
 
 
+def test_two_points_from_one_section_count_their_chunk_once_and_are_both_shown():
+    text = "The pen width is set in the sheet panel. A door swings to the side of its type."
+    points = [
+        KeyPoint(text=f"Point {n}.", section_id="s1", quote=quote)
+        for n, quote in enumerate(("pen width is set in the", "swings to the side of its type"), 1)
+    ]
+    asked = question(ROOF).model_copy(update={"key_points": points})
+    whole = chunks_of(text, [(0, len(text))])
+    pool = build_pool(asked, [], whole)
+    assert len(pool.chunks) == 1 and pool.quoted == ids(whole) and pool.split == 0
+    cut = text.index("A door")
+    halves = chunks_of(text, [(0, cut - 1), (cut, len(text))])
+    assert build_pool(asked, [], halves).quoted == ids(halves)
+    prompt = build_prompt(asked, whole)
+    assert "Point 1." in prompt and "Point 2." in prompt
+
+
 def test_only_spaces_and_characters_that_print_nothing_may_differ():
     text = "The slab\n\nis 40\u200b mm\tthick \u200b and covers 40\u00b2 of 5*2 floor."
     chunks = one_each([text])
