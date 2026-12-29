@@ -32,7 +32,7 @@ from mp4.questions import (
     plan,
     section_texts,
     usable_sections,
-    without_labels,
+    without_field_name,
 )
 from mp4.render import MissingDependency, reader_text, render_chapter, require_pdf_extra
 
@@ -172,6 +172,7 @@ def test_only_whitespace_may_differ_between_a_quote_and_its_section():
         ("Now set the lowest level to -5 mm for the slab.", "5 mm for the slab."),
         ("Keep the oven for this at 40°C all day.", "Keep the oven for this at 40"),
         ("An overlay needs a pen of its own.", "lay needs a pen of its own"),
+        ("The gap is .5 mm wide at the top.", "5 mm wide at the top."),
     ],
 )
 def test_a_quote_that_cuts_a_word_or_number_is_rejected(text, quote):
@@ -239,6 +240,8 @@ def test_a_quote_read_from_a_built_pdf_is_found_in_its_section(tmp_path):
         ("The slab is 40 mm thick, and flat.", "The slab is 40 mm thick.", "The slab is 40 mm thick"),
         ("The slab is 40 mm thick and flat.", "\u2026 slab is 40 mm thick...", "slab is 40 mm thick"),
         ("The slab is 40 mm thick.", "The slab is 40 mm thick", "The slab is 40 mm thick"),
+        ("Leave a gap .5 mm wide by it.", "...a gap .5 mm wide by it", "a gap .5 mm wide by it"),
+        ("Leave a gap 5 mm wide by it.", "... 5 mm wide by it", "5 mm wide by it"),
         # Spaces of any kind, and characters that print nothing.
         ("The slab is 40\u00a0mm thick.", "The slab is 40 mm thick", "The slab is 40 mm thick"),
         ("The slab is 40 mm thick.", "The slab is 40\u202fmm\u200b thick", "The slab is 40 mm thick"),
@@ -273,6 +276,13 @@ def test_a_quote_with_other_typography_becomes_the_words_of_the_book(text, quote
         ("Give the slab\u2019s depth and then its level.", "Give the slab's depth \u2026 its level"),
         ("Give the slab\u2019s depth, then its level.", "Give the slab's depth then its level"),
         ("Give the slab\u2019s depth.", "\u2026"),
+        ("Leave a gap .5 mm wide by the wall.", "5 mm wide by the wall"),
+        ("Leave a gap .5 mm wide by the wall.", "...5 mm wide by the wall"),
+        ("Leave a gap .5 mm wide by the wall.", "\u20265 mm wide by the wall."),
+        ("Leave a gap (.5 mm wide) by the wall.", "5 mm wide) by the wall"),
+        ("Leave a gap 5 mm wide by the wall.", "...5 mm wide by the wall"),
+        ("Leave a gap 1,500 mm wide by the wall.", "500 mm wide by the wall"),
+        ("Leave a gap by the wall of 1.5 mm.", "Leave a gap by the wall of 1."),
     ],
 )  # fmt: skip
 def test_a_changed_word_number_unit_or_symbol_is_never_repaired(text, quote):
@@ -318,45 +328,38 @@ def test_a_later_whole_occurrence_of_a_quote_counts():
 
 
 @pytest.mark.parametrize(
-    "text, rest",
-    [
-        ("text: The wall needs a label.", "The wall needs a label."),
-        ("Text:The wall needs a label.", "The wall needs a label."),
-        ("Section 3: The wall needs a label.", "The wall needs a label."),
-        ("(section 3) The wall needs a label.", "The wall needs a label."),
-        ("The wall needs a label; section 12", "The wall needs a label"),
-        ("The wall needs a label; section 12.", "The wall needs a label."),
-        ("The wall needs a label. Section: 3", "The wall needs a label."),
-        ("The wall needs a label (see sections 3, 4 and 12).", "The wall needs a label."),
-        ("text: The wall needs a label [section 3].", "The wall needs a label."),
-        ("The wall needs a label (section 1). The door does not (section 2).",
-         "The wall needs a label. The door does not."),
-        ("The wall needs a label; section 12. The door does not.",
-         "The wall needs a label. The door does not."),
-        ("How is a wall given its label? (section 3)", "How is a wall given its label?"),
-    ],
+    "text", ["text: The wall needs a label.", " TEXT :The wall needs a label.",
+             "Text:  text: The wall needs a label.", "The wall needs a label."]
 )  # fmt: skip
-def test_a_label_is_cut_off_a_full_sentence(text, rest):
-    assert without_labels(text) == rest
+def test_only_a_field_name_before_the_text_is_cut_off(text):
+    assert without_field_name(text) == "The wall needs a label."
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "text: wall label",
-        "text: needs a label before it is drawn.",
-        "Section 3 says that the wall needs a label.",
-        "The wall needs a label as said in section 3.",
-        "The wall needs a label as said in (section 3).",
-        "The wall needs a label; section 12 says so too.",
+        "Section 3: The wall needs a label.",
+        "Sections 3 - 5: The wall needs a label.",
+        "Sections 3\u20135: The wall needs a label.",
         "Section 3.2: The wall needs a label.",
-        "text:",
+        "Section 3 says that the wall needs a label.",
+        "Create a drawing called (Section 1) first.",
+        "The label is not used until (section 3).",
+        "The wall uses values other than (section 3).",
+        "Set the height, not (section 3), first.",
+        "The width follows the standard's own rule (section 6).",
+        "The wall needs a label (see sections 3, 4 and 12).",
+        "The wall needs a label; section 12",
+        "The wall needs a label; SECTION: 12.",
+        "The wall needs a label. [passage 3]",
+        "text: The wall needs a label; section 3.",
         "Section 12",
     ],
 )
 @pytest.mark.parametrize("field", ["question", "answer", "point"])
-def test_a_label_that_cannot_be_cut_off_is_rejected(text, field):
-    assert without_labels(text) == text
+def test_a_section_number_is_rejected_wherever_it_stands(text, field):
+    text = without_field_name(text)
+    assert re.search(r"\d", text)  # nothing but the field name was cut off
     q = question()
     if field == "point":
         q.key_points[1].text = text
@@ -374,7 +377,7 @@ def test_a_label_that_cannot_be_cut_off_is_rejected(text, field):
     ],
 )
 def test_words_that_only_look_like_a_label_stay(text):
-    assert without_labels(text) == text
+    assert without_field_name(text) == text
     assert check(question(answer=text), BOOK) is None
 
 
@@ -570,16 +573,37 @@ def test_the_instructions_ask_for_what_the_checks_reject():
         assert rule in text
 
 
-def test_the_example_in_the_instructions_would_pass_the_checks():
+def examples() -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """The question of each example, with the text, section and quote of its points."""
     text = PROMPT.read_text(encoding="utf-8")
-    example = text[text.index("<example>") : text.index("</example>")]
-    asked = re.search(r"^question: (.+)$", example, re.MULTILINE)[1]
-    points = re.findall(r"^- text: (.+)\n  section: (\d+)\n  quote: (.+)$", example, re.MULTILINE)
-    assert len(points) == 3 and len(asked.split()) <= 30
-    sources = {n: section(int(n), f"So it is said. {quote} And more.") for _, n, quote in points}
-    made = question([KeyPoint(text=t, section_id=sources[n].id, quote=q) for t, n, q in points],
-                    question=asked)  # fmt: skip
-    assert check(made, list(sources.values())) is None
+    return [
+        (
+            re.search(r"^question: (.+)$", example, re.MULTILINE)[1],
+            re.findall(r"^- text: (.+)\n  section: (\d+)\n  quote: (.+)$", example, re.MULTILINE),
+        )
+        for example in re.findall(r"<example>\n(.*?)</example>", text, re.DOTALL)
+    ]
+
+
+def test_the_examples_in_the_instructions_would_pass_the_checks():
+    for asked, points in examples():
+        assert len(asked.split()) <= 30
+        held: dict[str, str] = {}
+        for _, n, quote in points:
+            held[n] = f"{held.get(n, 'So it is said.')} {quote}. And more."
+        sources = {n: section(int(n), text) for n, text in held.items()}
+        made = question([KeyPoint(text=t, section_id=sources[n].id, quote=q) for t, n, q in points],
+                        question=asked)  # fmt: skip
+        assert check(made, list(sources.values())) is None
+
+
+def test_the_examples_do_not_teach_one_form():
+    (one, few), (other, many) = examples()
+    assert one.split()[0] != other.split()[0]
+    assert (len(few), len(many)) == (3, 5)
+    assert len({n for _, n, _ in few}) == 3 and len({n for _, n, _ in many}) == 4
+    text = " ".join(PROMPT.read_text(encoding="utf-8").split())
+    assert "vary in form: how, why, what happens if, which one" in text
 
 
 # --- generation
@@ -895,6 +919,72 @@ def test_a_limit_makes_the_first_questions_and_the_rest_follow_later(tmp_path):
                for f in files)  # fmt: skip
 
 
+def drafts(folder: Path) -> list[dict]:
+    lines = (folder / "rejected.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def half_of(call: int) -> str:
+    return plan(book(), book(), 10, 41)[call - 1].half
+
+
+TUNE, HELD_OUT = (
+    next(i for i in range(1, 11) if half_of(i) == half) for half in ("tune", "held_out")
+)
+
+
+def test_a_rejected_draft_is_saved_as_the_model_wrote_it_before_the_next_call(tmp_path):
+    class Changes(Writer):
+        def structured(self, prompt, system_prompt, response_model):
+            if len(self.prompts) == TUNE:
+                assert len(drafts(tmp_path)) == 1  # written before this call
+            made = super().structured(prompt, system_prompt, response_model)
+            if len(self.prompts) == TUNE:
+                made.question = "Why is the zebra striped?"
+                made.key_points[1].quote = "words that are \u201cnowhere\u201d in it"
+            return made
+
+    llm = Changes({TUNE + 1: CapReached("cap")})
+    with pytest.raises(CapReached):
+        run(llm, tmp_path)
+    [saved] = drafts(tmp_path)
+    record = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert saved["reason"] == "quote_not_in_section"
+    assert saved["seed"] == record["rejected"][0]["seed"]
+    assert saved["question"] == "Why is the zebra striped?"
+    assert saved["answer"] == "Each one gets a label."
+    assert [p["quote"] for p in saved["key_points"]][
+        1
+    ] == "words that are \u201cnowhere\u201d in it"
+    assert saved["key_points"][0]["section_id"] == saved["seed"]
+    run(Writer({1: {"answer": ""}}), tmp_path)
+    assert [d["reason"] for d in drafts(tmp_path)] == ["quote_not_in_section", "blank_text"]
+
+
+def test_a_rejected_draft_of_the_held_out_half_is_saved_without_its_words(tmp_path):
+    result = run(Writer({HELD_OUT: {"question": "Zebra?", "answer": ""}}), tmp_path)
+    assert result.rejected == {"blank_text": 1}
+    [saved] = drafts(tmp_path)
+    assert set(saved) == {"reason", "seed"} and saved["reason"] == "blank_text"
+    for name in ("rejected.jsonl", "run.json"):
+        assert "Zebra" not in (tmp_path / name).read_text(encoding="utf-8")
+
+
+def test_a_tuning_draft_that_asks_a_held_out_question_is_saved_without_its_words(tmp_path):
+    calls = [i for i in range(HELD_OUT + 1, 11) if half_of(i) == "tune"]
+    same = {"question": "How is a zebra labelled?"}
+    result = run(Writer({HELD_OUT: same, calls[0]: same}), tmp_path)
+    assert result.rejected == {"repeats_a_question": 1}
+    [saved] = drafts(tmp_path)
+    assert set(saved) == {"reason", "seed"}
+
+
+def test_a_reply_that_cannot_be_read_is_saved_by_its_reason(tmp_path):
+    run(Writer({TUNE: BadReply("cut off")}), tmp_path)
+    [saved] = drafts(tmp_path)
+    assert set(saved) == {"reason", "seed"} and saved["reason"] == "unusable_reply"
+
+
 def test_a_limit_below_one_is_refused(tmp_path):
     with pytest.raises(ValueError, match="limit"):
         run(Writer(), tmp_path, limit=0)
@@ -913,7 +1003,7 @@ def test_a_run_saves_the_words_of_the_book_and_not_those_of_the_reply(tmp_path):
             made = super().structured(prompt, system_prompt, response_model)
             if len(self.prompts) == 1:
                 made.key_points[0].quote = 'The wall\'s own label is "thin".'
-                made.key_points[0].text = "text: A wall has its own label; section 1."
+                made.key_points[0].text = "text: A wall has its own label."
             return made
 
     result = run(Straightens(), tmp_path, sections)
@@ -1195,6 +1285,14 @@ def test_a_missing_key_is_one_line_and_not_a_traceback(corpus, tmp_path, monkeyp
     monkeypatch.setattr(module, "USAGE_FILE", tmp_path / "usage.json")
     assert module.main([str(corpus), "-o", str(tmp_path / "q"), "--paid", "--n", "20"]) == 1
     assert "OPENAI_API_KEY" in capsys.readouterr().err
+
+
+def test_the_help_says_what_is_saved_of_a_rejected_draft(capsys):
+    with pytest.raises(SystemExit):
+        script().main(["--help"])
+    printed = " ".join(capsys.readouterr().out.split())
+    assert "rejected.jsonl" in printed
+    assert "held-out half only the reason and the seed" in printed
 
 
 def test_a_folder_that_is_no_corpus_is_one_line(tmp_path, capsys):

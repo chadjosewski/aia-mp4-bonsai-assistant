@@ -7,6 +7,8 @@ The folder holds sections.jsonl, agent-verdicts.jsonl and review/*.xlsx. Reading
 the `pdf` extra. Without --fake or --paid nothing is made: it prints what a paid run would send.
 With --limit only the first questions are made, for a small trial. The same command without it
 continues from there.
+Rejected drafts are saved in rejected.jsonl in the output folder: in full for the tuning half, and
+of the held-out half only the reason and the seed.
 """
 
 import argparse
@@ -94,7 +96,14 @@ def _plural(count: int, noun: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("corpus", type=Path)
-    parser.add_argument("-o", "--out", type=Path, required=True)
+    parser.add_argument(
+        "-o",
+        "--out",
+        type=Path,
+        required=True,
+        help="folder for the questions, kept out of git. Rejected drafts are saved there in full "
+        "in rejected.jsonl, but of the held-out half only the reason and the seed",
+    )
     parser.add_argument("--n", type=int, default=100, help="how many questions (default 100)")
     parser.add_argument("--review", type=Path, help="the review workbook")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="settings YAML")

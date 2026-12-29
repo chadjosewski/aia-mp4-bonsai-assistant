@@ -42,20 +42,45 @@ The key points:
 Never write a section number or a field name in the question, in the answer or in the "text" of a
 point: no "section 3", no "text:". The number of a section belongs in "section" and nowhere else.
 
-This is what a good question with three key points looks like. Its subject is not in the book: take
-its form from it and nothing else.
+Questions should vary in form: how, why, what happens if, which one. Let the sections decide the form
+and the number of points, and do not fall back on one form because an example has it.
+
+These two examples show how an answer, its points and their quotes fit together. Their subjects are
+not in the book.
 <example>
-question: How do I keep a sourdough starter alive while I am away for a month?
-answer: Feed the starter and let it rise once, then put it in the fridge, where it lasts for weeks
-without care. When you are back, feed it twice before you bake with it.
+question: Why does my sourdough loaf come out flat when the starter has been in the fridge for weeks?
+answer: Weeks in the fridge leave a starter weak. A loaf made with a weak starter stays flat. Two
+feeds bring the starter back to strength.
 key points:
-- text: A starter should be fed before it goes into the fridge.
+- text: Weeks in the fridge leave a starter weak.
   section: 1
-  quote: Always feed the starter a few hours before you chill it
-- text: The cold slows a starter down so much that it lasts five weeks without food.
+  quote: A starter grows weak when it spends weeks in the fridge
+- text: A loaf made with a weak starter stays flat.
   section: 4
-  quote: In the fridge a starter lives for five weeks without being fed
-- text: A chilled starter needs two feeds before it can raise a loaf.
+  quote: a loaf made with a weak starter stays flat in the oven
+- text: Two feeds bring a weak starter back to strength.
   section: 7
-  quote: Give a cold starter two feeds before you bake with it
+  quote: Give a weak starter two feeds to bring back its strength
+</example>
+<example>
+question: Which tyres suit a bicycle that is ridden to work all winter?
+answer: Winter tyres suit it, because their rubber stays soft in the cold and soft rubber grips a wet
+road better than hard rubber. A puncture layer keeps winter grit out of the tube. On ice only tyres
+with metal studs hold their grip, but the studs wear down quickly on dry roads.
+key points:
+- text: The rubber of winter tyres stays soft in the cold.
+  section: 1
+  quote: The rubber of a winter tyre stays soft when it is cold
+- text: Soft rubber grips a wet road better than hard rubber.
+  section: 1
+  quote: Soft rubber has a better grip on a wet road than hard rubber
+- text: A puncture layer keeps winter grit out of the tube.
+  section: 3
+  quote: The puncture layer of a tyre keeps winter grit out of the tube
+- text: Only tyres with metal studs grip on ice.
+  section: 6
+  quote: On ice only tyres with metal studs hold their grip
+- text: Metal studs wear down quickly on dry roads.
+  section: 9
+  quote: Dry roads wear metal studs down quickly
 </example>

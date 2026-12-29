@@ -4,7 +4,7 @@ The book is divided into as many strata as there are questions, and one section 
 seed of its question. The model sees the seed with eleven related sections and writes a question,
 an answer and key points, each with an exact quote. Whether that is usable is decided in code and
 not left to the prompt, and every rejected draft is counted. Two slips are put right first: a quote
-that differs from the book in typography alone, and a label left on a sentence.
+that differs from the book in typography alone, and a "text:" before a sentence.
 
 A run saves as it goes, so one that stops can be continued without paying for anything twice.
 """
@@ -27,7 +27,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from .base import BaseEmbedder, BaseLLM
 from .curate import Review, Section
-from .files import save_json
+from .files import save_json, save_text
 from .llm import BadReply, LLMError, _estimate_tokens
 from .load import normalize
 from .render import LONGEST_UNBROKEN, ZERO_WIDTH, reader_text
@@ -54,6 +54,7 @@ CHARS_PER_TOKEN = 4  # rough, for English prose
 Half = Literal["tune", "held_out"]
 FILES: dict[str, str] = {"tune": "tune.json", "held_out": "held_out.json"}
 RECORD = "run.json"
+REJECTED = "rejected.jsonl"  # the drafts themselves, to see why they failed
 
 
 class KeyPoint(BaseModel):
@@ -106,26 +107,8 @@ _POINTS_AT_SOURCE = re.compile(
     re.IGNORECASE,
 )
 # A section by the number that the model was shown. "A cross-section 40 mm wide" is not one.
-_NUMBERED = (
-    r"(?<![\w-])(?:section|passage)s?\s*[:#]?\s*\d+\b"
-    r"(?:\s*(?:,\s*and|,|&|and)\s*(?:section\s+)?\d+\b)*"
-)
-_NAMES_A_SECTION = re.compile(_NUMBERED, re.IGNORECASE)
-_FIELD_NAME = re.compile(r"\s*(?:text|question|answer|quote|key[ _]?points?)\s*:\s*", re.IGNORECASE)
-_LABEL_BEFORE = re.compile(
-    rf"\s*(?:{_NUMBERED}\s*(?::|[.–—-]\s)|\({_NUMBERED}\)|\[{_NUMBERED}\])\s*", re.IGNORECASE
-)
-_LABEL_AFTER = re.compile(
-    rf"\s*(?:\((?:see\s+)?{_NUMBERED}\)|\[(?:see\s+)?{_NUMBERED}\]"
-    # Without brackets it has to stand between the end of what is said and the end of a sentence.
-    rf"|[;–—]\s*{_NUMBERED}(?=[.?!]?(?:\s*$|(?<=[.?!])\s))|(?<=[.?!])\s*{_NUMBERED}\.?\s*$)",
-    re.IGNORECASE,
-)
-# A sentence cannot end in one of these, so a label after it was part of the sentence.
-_LEADS_ON = frozenset(
-    ["a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "is"]
-    + ["of", "on", "or", "per", "see", "the", "to", "under", "with"]
-)
+_NAMES_A_SECTION = re.compile(r"(?<![\w-])(?:section|passage)s?\s*[:#]?\s*\d", re.IGNORECASE)
+_FIELD_NAME = re.compile(r"^(?:\s*text\s*:)+\s*", re.IGNORECASE)
 # What may stand between a quote and the space or dash that ends its first or last word. Anything
 # else belongs to the word: without it "40" would pass as a quote of "40²", "-40" or "40°C".
 _AROUND_A_QUOTE = re.compile(r"""[.,;:!?…()\[\]{}"'“”‘’]*""")
@@ -139,7 +122,8 @@ _LOOK_ALIKES = {
     for character in group
 }
 _DOTS = re.compile(r"…|\.{3}")
-_ADDED_DOTS = re.compile(r"^(?:…|\.{3})\s*|\s*(?:…|\.+)$")
+# Dots right before a digit are left: they may hold the point of ".5".
+_ADDED_DOTS = re.compile(r"^(?:…|\.{3})(?:\s+|(?!\d))|\s*(?:…|\.+)$")
 
 
 def _collapse(text: str) -> str:
@@ -167,6 +151,8 @@ def _is_whole(text: str, start: int, end: int) -> bool:
     """Whether no word or number of `text` is cut at either end of this part of it."""
     before = re.split(r"[\s—]", text[:start])[-1]
     after = re.split(r"[\s—]", text[end:], maxsplit=1)[0]
+    if before.endswith((".", ",")) and text[start].isdigit():
+        return False  # the 5 of ".5"
     return bool(_AROUND_A_QUOTE.fullmatch(before) and _AROUND_A_QUOTE.fullmatch(after))
 
 
@@ -200,31 +186,9 @@ def exact_quote(quote: str, text: str) -> str | None:
     return None
 
 
-def without_labels(text: str) -> str:
-    """The text without a field name before it or section numbers beside its sentences.
-
-    As it was if what is left would not be a full sentence; `check` then rejects it.
-    """
-    rest = _FIELD_NAME.sub("", text, count=1) if _FIELD_NAME.match(text) else text
-    if label := _LABEL_BEFORE.match(rest):
-        rest = rest[label.end() :]
-    cuts = list(_LABEL_AFTER.finditer(rest))
-    if any(_leads_on(rest[: cut.start()]) for cut in cuts):
-        return text
-    rest = _LABEL_AFTER.sub("", rest).strip()
-    if rest == text.strip():
-        return text
-    whole = len(rest.split()) >= 3 and not rest[0].islower() and not _leads_on(rest)
-    return rest if whole and not _has_label(rest) else text
-
-
-def _leads_on(text: str) -> bool:
-    words = text.split()
-    return not words or words[-1].casefold() in _LEADS_ON
-
-
-def _has_label(text: str) -> bool:
-    return bool(_FIELD_NAME.match(text) or _NAMES_A_SECTION.search(text))
+def without_field_name(text: str) -> str:
+    """The text without a "text:" that the model wrote before it."""
+    return _FIELD_NAME.sub("", text).strip()
 
 
 def _quotes_overlap(points: list[KeyPoint], texts: dict[str, str]) -> bool:
@@ -276,7 +240,9 @@ def check(
         return "unknown_section"
     if len({p.section_id for p in q.key_points}) < MIN_SECTIONS:
         return "too_few_sections"
-    if any(_has_label(t) for t in (q.question, q.answer, *(p.text for p in q.key_points))):
+    if any(
+        _NAMES_A_SECTION.search(t) for t in (q.question, q.answer, *(p.text for p in q.key_points))
+    ):
         return "stray_label"
     for point in q.key_points:
         quote = _collapse(point.quote)
@@ -413,7 +379,7 @@ def build_prompt(offered: list[Section]) -> str:
 def _question(
     draft: Draft, stratum: Stratum, offered: list[Section], texts: dict[str, str]
 ) -> BroadQuestion:
-    """The draft as a question, with its labels cut off and its quotes in the book's own words."""
+    """The draft as a question, without field names and with its quotes in the book's own words."""
     ids = {n: s.id for n, s in enumerate(offered, 1)}
     points = []
     for p in draft.key_points:
@@ -421,18 +387,30 @@ def _question(
         quote = exact_quote(p.quote, texts.get(section_id, ""))
         points.append(
             KeyPoint(
-                text=without_labels(p.text.strip()),
+                text=without_field_name(p.text),
                 section_id=section_id,
                 quote=p.quote.strip() if quote is None else quote,
             )
         )
     return BroadQuestion(
         id=stratum.id,
-        question=without_labels(draft.question.strip()),
-        answer=without_labels(draft.answer.strip()),
+        question=without_field_name(draft.question),
+        answer=without_field_name(draft.answer),
         key_points=points,
         half=stratum.half,
     )
+
+
+def _as_written(draft: Draft, question: BroadQuestion) -> dict:
+    """The model's own words, with the ids of the sections in place of their numbers."""
+    return {
+        "question": draft.question,
+        "answer": draft.answer,
+        "key_points": [
+            {"text": p.text, "section_id": made.section_id, "quote": p.quote}
+            for p, made in zip(draft.key_points, question.key_points, strict=True)
+        ],
+    }
 
 
 class Estimate(NamedTuple):
@@ -476,7 +454,8 @@ class Result(NamedTuple):
 
 
 class _Run:
-    """The output folder: a file for each half, and a record of the settings and the seeds."""
+    """The output folder: a file for each half, a record of the settings and the seeds, and the
+    rejected drafts."""
 
     def __init__(self, out: Path, settings: dict, strata: list[Stratum]):
         self.out, self.settings, self.strata = Path(out), settings, strata
@@ -509,12 +488,33 @@ class _Run:
             r["seed"] for r in self.rejected if r["id"] == stratum.id and not r.get("try_again")
         }
 
-    def reject(self, stratum: Stratum, seed: Section, reason: str, detail: str = "") -> None:
+    def reject(
+        self,
+        stratum: Stratum,
+        seed: Section,
+        reason: str,
+        detail: str = "",
+        draft: dict | None = None,
+    ) -> None:
+        self._save_draft(stratum, {"reason": reason, "seed": seed.id}, draft)
         self.rejected.append(
             {"id": stratum.id, "seed": seed.id, "reason": reason, "detail": detail}
         )
         self.save_record()
         log.info("%s: rejected (%s), seed %s", stratum.id, detail or reason, seed.id)
+
+    def _save_draft(self, stratum: Stratum, why: dict, draft: dict | None) -> None:
+        """Add a line on the draft, without its words where they could show a held-out question."""
+        path = self.out / REJECTED
+        if draft and (stratum.half == "held_out" or self._is_held_out(draft["question"])):
+            draft = None
+        earlier = path.read_text(encoding="utf-8") if path.exists() else ""
+        # Other than ASCII is escaped: a quote can fail by a character that looks like another.
+        save_text(path, f"{earlier}{json.dumps(why | (draft or {}))}\n")
+
+    def _is_held_out(self, question: str) -> bool:
+        asked = {_same(q.question) for q in self.questions.values() if q.half == "held_out"}
+        return _same(without_field_name(question)) in asked
 
     def try_last_again(self, count: int) -> None:
         """Keep the last rejections in the count, but let a later run use their seeds."""
@@ -656,7 +656,7 @@ def generate(
                 run.accept(question)
                 log.info("%s: accepted", stratum.id)
                 break
-            run.reject(stratum, start, reason)
+            run.reject(stratum, start, reason, draft=_as_written(draft, question))
     return Result(
         questions=sorted(run.questions.values(), key=lambda q: q.id),
         rejected=Counter(r["reason"] for r in run.rejected),
