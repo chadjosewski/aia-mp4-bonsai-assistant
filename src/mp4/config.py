@@ -116,6 +116,7 @@ class JudgeSettings(LLMSettings):
 
     base_url: str | None  # has to be written, even as null for OpenAI
     timeout_s: float = Field(300, gt=0)  # a large model on a small computer takes minutes
+    prompt: str = Field("answer_judge_v1.md", pattern=r"^\w[\w.-]*\.md$")  # a file of prompts/
 
 
 class Settings(_Strict):

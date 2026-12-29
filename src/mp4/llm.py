@@ -38,14 +38,33 @@ _OPENAI_URL = "https://api.openai.com/v1"
 # The request never left, so nothing can be billed. Named, not imported: these belong to
 # whichever HTTP library the SDK is built on.
 _NEVER_SENT = {"ConnectError", "ConnectTimeout", "PoolTimeout"}
+_ONE_REQUEST = (400, 422)  # refusals that say nothing about the next request
 
 
 class LLMError(Exception):
-    """A model call failed. The message is fit to show to the person who asked."""
+    """A model call failed. The message is fit to show to the person who asked.
+
+    It may repeat what the server said, and so what was sent. `kind` never does, and is what a
+    file that others will read should hold.
+    """
+
+    _KIND = "the model call failed"
+
+    def __init__(self, message: str = "", kind: str | None = None):
+        super().__init__(message)
+        self.kind = kind or self._KIND
 
 
 class BadReply(LLMError):
     """The model answered, but not with something usable. Another request may well succeed."""
+
+    _KIND = "the model's reply could not be used"
+
+
+class Refused(LLMError):
+    """The server would not take this one request, as when a filter objects to its content."""
+
+    _KIND = "the model server refused the request"
 
 
 class MissingKey(LLMError):
@@ -283,9 +302,13 @@ class OpenAILLM(BaseLLM):
             if isinstance(cause, CapReached | MeterError):
                 raise cause from None
             # Everything else means that a reply came back and could not be read.
-            no_reply = isinstance(cause, APIConnectionError | APIStatusError)
-            kind = LLMError if no_reply else BadReply
-            raise kind(self._describe(cause).replace(self._key, "***")) from error
+            failure, kind, said = BadReply, self._describe(cause), ""
+            if isinstance(cause, APIStatusError):
+                failure = Refused if cause.status_code in _ONE_REQUEST else LLMError
+                said = f": {cause.message}".replace(self._key, "***")
+            elif isinstance(cause, APIConnectionError):
+                failure = LLMError
+            raise failure(kind + said, kind) from error
 
     def _describe(self, error: BaseException) -> str:
         if isinstance(error, APITimeoutError):
@@ -294,7 +317,7 @@ class OpenAILLM(BaseLLM):
             where = self.settings.base_url or "OpenAI"
             return f"could not reach the model server at {where}"
         if isinstance(error, APIStatusError):
-            return f"the model server refused the request ({error.status_code}): {error.message}"
+            return f"the model server refused the request ({error.status_code})"
         if isinstance(error, IncompleteOutputException):
             return "the model's reply was cut off before it was complete"
         return "the model's reply did not have the expected form"

@@ -17,7 +17,7 @@ from mp4.answers import (
 )
 from mp4.config import load_settings
 from mp4.embedding import HashEmbedder
-from mp4.llm import BadReply, CapReached, FakeLLM, LLMError
+from mp4.llm import BadReply, CapReached, FakeLLM, LLMError, Refused
 from mp4.schemas import Chunk, RetrievalResult, stable_id
 
 SETTINGS = load_settings(GRID.parents[1] / "baseline.yaml")
@@ -84,6 +84,39 @@ def test_an_unreadable_reply_fails_one_answer_and_a_failing_service_stops_the_ru
         run(path, GOOD, LLMError("down"))
     made, llm = run(path, GOOD, GOOD)
     assert len(llm.calls) == 2 and len(made) == 3
+
+
+def test_a_saved_failure_names_its_kind_and_no_text_of_the_server_or_the_model(tmp_path):
+    path = tmp_path / "a.json"
+    refusal = Refused("Invented passage 1 about gutters.", "refused (400)")
+    bad = {"answer": "So [3 Invented passage 1 about gutters].", "covered": True}
+    made, _ = run(path, refusal, BadReply("Invented passage 2"), bad, bad)
+    assert made[0].error == "refused (400)" and all(a.error for a in made)
+    assert "Invented passage" not in path.read_text(encoding="utf-8")
+
+
+def test_a_refused_question_is_a_failed_answer_and_the_run_goes_on(tmp_path):
+    path = tmp_path / "a.json"
+    made, _ = run(path, Refused("no"), GOOD, Refused("no"))
+    assert [bool(a.error) for a in made] == [True, False, True]
+    again, llm = run(path)
+    assert again == made and llm.calls == []
+
+
+def test_three_refused_questions_next_to_each_other_stop_the_run_and_are_asked_again(tmp_path):
+    path = tmp_path / "a.json"
+    asked = [Asked(f"q{n}", f"What about {n}?") for n in range(5)]
+    with pytest.raises(LLMError, match="3 questions in a row.*q1.*q2.*q3"):
+        run(path, GOOD, *[Refused("no")] * 3, asked=asked)
+    assert [a.id for a in load_answers(path).answers] == ["q0"]
+    made, llm = run(path, *[GOOD] * 4, asked=asked)
+    assert len(llm.calls) == 4 and not any(a.error for a in made)
+
+
+def test_one_question_refused_three_times_is_not_three_questions(tmp_path):
+    asked = [Asked(ident, f"What of {ident}?", n) for ident in "ab" for n in (1, 2, 3)]
+    made, _ = run(tmp_path / "a.json", *[Refused("no")] * 6, asked=asked)
+    assert len(made) == 6 and all(a.error for a in made)
 
 
 def test_a_run_is_not_continued_with_anything_else(tmp_path):

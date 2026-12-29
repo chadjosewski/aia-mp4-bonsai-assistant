@@ -2,18 +2,20 @@
 
 uv run python scripts/judge_answers.py ANSWERS.json -p data/papers/ -q data/questions/
     -o results/scores/ (--judge FILE [--paid] | --fake | --score SHEET)
-    [--half held_out] [--sheet FILE]
+    [--half held_out] [--sheet FILE] [--not-on SHEET ...]
 
 --judge names a YAML file that says which model scores and where it runs, for example:
 
     model: the-name-the-server-uses
     base_url: http://127.0.0.1:8080/v1    # an SSH tunnel's end is on this computer too
     timeout_s: 600                        # how long to wait for one reply
+    prompt: answer_judge_v1.md            # a file in prompts/; another needs a folder of its own
 
 The key comes from LOCAL_LLM_API_KEY. A server outside this computer's network, OpenAI included,
 is refused unless --paid is given. The model that wrote the answers cannot score them.
 
 --sheet also writes 20 answers for the author to score blind, and --score reads the filled sheet.
+To check on 20 others, name the earlier sheets with --not-on, both for --sheet and for --score.
 A sheet holds text of the book, so keep it in data/spotcheck/, which git ignores. Answers to questions that the book does not cover need no judge:
 for those it only counts how many were declined.
 """
@@ -27,16 +29,21 @@ from pathlib import Path
 import yaml
 
 from mp4.answers import AnswerFile, by_id, load_answers
-from mp4.answersheet import read_answer_sheet, write_answer_sheet
+from mp4.answersheet import read_answer_sheet, sheet_ids, write_answer_sheet
 from mp4.base import BaseLLM
 from mp4.config import is_hosted, load_judge_settings
+from mp4.heldout import refuse_unscored
 from mp4.inputs import Inputs
 from mp4.judge import (
     CRITERIA,
+    LEFT_OUT,
     MIN_AGREEMENT,
+    PROMPT,
+    PROMPTS,
     STAND_IN_JUDGE,
     TARGET,
     ScoreFile,
+    Scores,
     agreement,
     declines,
     judge_all,
@@ -51,6 +58,8 @@ from mp4.spotcheck import refuse_existing
 
 ROOT = Path(__file__).resolve().parents[1]
 USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
+
+GUARD = ROOT / "data" / "held-out-runs.json"
 
 # The model gave out, but what was scored is saved and the run can go on.
 _STOPPED = (CapReached, LLMError, MeterError)
@@ -84,11 +93,22 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--score", type=Path, metavar="SHEET", help="compare this filled sheet")
     parser.add_argument("--paid", action="store_true", help="allow a judge on a hosted server")
     parser.add_argument("--sheet", type=Path, help="also write 20 blind answers to this .xlsx file")
+    parser.add_argument(
+        "--not-on",
+        type=Path,
+        nargs="+",
+        action="extend",
+        default=[],
+        metavar="SHEET",
+        help="earlier sheets, whose questions are left out",
+    )
     args = parser.parse_args(argv)
     if args.paid and not args.judge:
         parser.error("--paid is for --judge")
     if args.sheet and not (args.judge or args.fake):
         parser.error("--sheet needs scores: use it with --judge or --fake")
+    if args.not_on and not (args.sheet or args.score):
+        parser.error("--not-on is for --sheet or --score")
     if (args.sheet or args.score) and args.half != "tune":
         parser.error("a sheet is only made from the tuning half")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
@@ -126,19 +146,25 @@ def _run(args: argparse.Namespace) -> int:
         raise ValueError(
             f"{args.answers} answers the {answers.asked} half: name it with --half to score it"
         )
+    if answers.asked == "held_out":
+        refuse_unscored(GUARD, answers.setup)
+    earlier = sheet_ids(args.not_on)
     path = args.out / f"{answers.setup}.{answers.asked}.scores.json"
     if args.score:
-        return _compare(args.score, load_scores(path))
+        scores = load_scores(path)
+        return _compare(scores, *read_answer_sheet(args.score, scores, answers, leave_out=earlier))
     if not (args.judge or args.fake):
         raise ValueError("name the judge's settings with --judge, or add --fake to try the run")
     if args.sheet:
         refuse_existing(args.sheet)
     if args.fake:
         llm, model, server = _StandIn(), STAND_IN_JUDGE, None
+        prompt = PROMPT
         refuse_judge(answers, model)
     else:
         judge = load_judge_settings(args.judge)
         model, server = judge.model, judge.base_url
+        prompt = PROMPTS / judge.prompt
         refuse_judge(answers, model)
         if is_hosted(server) and not args.paid:
             raise ValueError(
@@ -154,7 +180,9 @@ def _run(args: argparse.Namespace) -> int:
     inputs = Inputs(args.papers, args.questions, ROOT / "data" / "labels", stand_in=stand_in)
     questions = inputs.questions(args.half)
     chunks = by_id(inputs.chunks(answers.config))
-    scores = judge_all(answers, questions, chunks, llm, path=path, model=model, base_url=server)
+    scores = judge_all(
+        answers, questions, chunks, llm, path=path, model=model, base_url=server, prompt=prompt
+    )
     _show(scores)
     print(f"Saved in {path}")
     if args.fake:
@@ -164,8 +192,11 @@ def _run(args: argparse.Namespace) -> int:
         print(f"The same command asks for the missing scores again.{no_sheet}", file=sys.stderr)
         return 1
     if args.sheet:
-        write_answer_sheet(args.sheet, scores, answers, questions, chunks)
-        print(f"Answers to score are in {args.sheet}. Compare them with --score {args.sheet}")
+        write_answer_sheet(args.sheet, scores, answers, questions, chunks, leave_out=earlier)
+        again = f" --not-on {' '.join(map(str, args.not_on))}" if args.not_on else ""
+        print(
+            f"Answers to score are in {args.sheet}. Compare them with --score {args.sheet}{again}"
+        )
     return 0
 
 
@@ -173,6 +204,8 @@ def _show(scores: ScoreFile) -> None:
     for source, meaning in (("failed", "failed"), ("declined", "declined, though in the book")):
         if named := [s.id for s in scores.scores if s.source == source]:
             print(f"{len(named)} {meaning}, so 1 on everything: {', '.join(named)}")
+    if count := sum(s.score.reasons == LEFT_OUT for s in scores.scores):
+        print(f"{count} reasons quoted the book and were left out. Their scores stay.")
     if made := scores.averages:
         print(f"Averages over {made.scored} of {made.answers} answers (target: above {TARGET}):")
         for name, mean in made.means.items():
@@ -183,8 +216,8 @@ def _show(scores: ScoreFile) -> None:
     print("These are not a result until the judge agrees with the author's blind scores.")
 
 
-def _compare(sheet: Path, scores: ScoreFile) -> int:
-    found = agreement(*read_answer_sheet(sheet, scores))
+def _compare(scores: ScoreFile, judged: dict[str, Scores], author: dict[str, Scores]) -> int:
+    found = agreement(judged, author)
     print(
         f"The author and {scores.judge} on {found['answers']} answers (each share at least "
         f"{MIN_AGREEMENT:.2f}):\n  {'':16} within 1 point  same side of {TARGET}"

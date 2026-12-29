@@ -26,6 +26,7 @@ from mp4.llm import (
     MeterError,
     MissingKey,
     OpenAILLM,
+    Refused,
     UsageMeter,
 )
 from mp4.pipeline import Pipeline
@@ -845,6 +846,30 @@ def test_a_refused_request_is_readable_unbilled_and_hides_the_key(
     assert "sk-test-key" not in str(error.value)
     assert not isinstance(error.value, BadReply)  # the service failed, not one reply
     assert meter.input_tokens == 0
+
+
+@pytest.mark.parametrize("method", ["generate", "structured"])
+@pytest.mark.parametrize(
+    ("status", "refused"),
+    [(400, True), (422, True), *[(s, False) for s in (401, 403, 404, 429, 500, 503)]],
+)
+def test_a_refusal_of_one_request_is_told_from_a_failing_service(
+    monkeypatch, meter, method, status, refused
+):
+    Server(monkeypatch, httpx.Response(status, json={"error": {"message": "echoed passage"}}))
+    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+    with pytest.raises(LLMError, match="echoed passage") as error:
+        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+    assert isinstance(error.value, Refused) is refused
+    assert error.value.kind == f"the model server refused the request ({status})"
+
+
+def test_the_kind_of_an_error_never_repeats_an_unknown_text(monkeypatch, meter):
+    assert "a passage" not in LLMError("a passage").kind + BadReply("a passage").kind
+    Server(monkeypatch, httpx.ReadTimeout("slow"))
+    with pytest.raises(LLMError) as error:
+        OpenAILLM(HOSTED, meter).generate("p", "s")
+    assert "in time" in error.value.kind
 
 
 HTML = httpx.Response(200, text="<html>proxy login</html>", headers={"content-type": "text/html"})

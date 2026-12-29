@@ -7,15 +7,16 @@ from __future__ import annotations
 
 import random
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from uuid import UUID
 
 from .answers import AnswerFile, restore
-from .judge import CRITERIA, ScoreFile, Scores, _cited
+from .judge import CRITERIA, ScoreFile, Scores, _cited, answer_hash
 from .questions import BroadQuestion
 from .schemas import Chunk
-from .spotcheck import numbered, read_workbook, refuse_existing, save_workbook
+from .spotcheck import numbered, printable, read_workbook, refuse_existing, save_workbook
 
 ANSWERS = 20
 SEED = 41
@@ -32,7 +33,12 @@ _WIDTHS = {_NUMBER: 6, _QUESTION: 35, _REFERENCE: 45, _POINTS: 45, _ANSWER: 60, 
            **dict.fromkeys(COLUMNS.values(), 14), _ID: 12}  # fmt: skip
 
 
-def _draw(scores: ScoreFile, n: int, seed: int) -> dict[str, Scores]:
+def sheet_ids(paths: Iterable[Path]) -> set[str]:
+    """The ids of the questions that are on these sheets, filled or not."""
+    return {str(row[_ID]) for path in paths for row in read_workbook(path, [_ID])}
+
+
+def _draw(scores: ScoreFile, n: int, seed: int, leave_out: AbstractSet[str]) -> dict[str, Scores]:
     """The answers of the sheet in its order, each with the model's scores.
 
     Taken in turn from each level of the model's mean score, lowest first, so that rare levels are
@@ -43,8 +49,12 @@ def _draw(scores: ScoreFile, n: int, seed: int) -> dict[str, Scores]:
     if scores.averages is None or scores.averages.scored < scores.averages.answers:
         raise ValueError("some answers have no scores yet: finish that first, or the draw changes")
     judged = {s.id: s.score for s in scores.scores if s.source == "model"}
+    judged = {ident: given for ident, given in judged.items() if ident not in leave_out}
     if n < 1 or len(judged) < n:
-        raise ValueError(f"the model scored {len(judged)} answers, and {n} are to be drawn")
+        raise ValueError(
+            f"{len(judged)} answers remain that the model scored and no earlier sheet has, and "
+            f"{n} are needed"
+        )
     levels = defaultdict(list)
     for ident in sorted(judged):
         levels[sum(judged[ident].values()) // len(CRITERIA)].append(ident)
@@ -68,13 +78,17 @@ def write_answer_sheet(
     chunks: Mapping[UUID, Chunk],
     n: int = ANSWERS,
     seed: int = SEED,
+    leave_out: AbstractSet[str] = frozenset(),
 ) -> None:
-    """Write `n` answers to score, with what the model was shown and no sign of what it gave."""
+    """Write `n` answers to score, with what the model was shown and no sign of what it gave.
+
+    `leave_out` holds the ids of questions that are on earlier sheets.
+    """
     refuse_existing(path)
     asked = {q.id: q for q in questions}
     given = {a.id: a for a in answers.answers}
     rows = []
-    for number, ident in enumerate(_draw(scores, n, seed), 1):
+    for number, ident in enumerate(_draw(scores, n, seed, leave_out), 1):
         question = asked[ident]
         response = restore(given[ident], question.question, chunks)
         passages = (f"[{at}] {c.content}" for at, c in _cited(response).items())
@@ -95,17 +109,33 @@ def write_answer_sheet(
 
 
 def read_answer_sheet(
-    path: Path, scores: ScoreFile, n: int = ANSWERS, seed: int = SEED
+    path: Path,
+    scores: ScoreFile,
+    answers: AnswerFile,
+    n: int = ANSWERS,
+    seed: int = SEED,
+    leave_out: AbstractSet[str] = frozenset(),
 ) -> tuple[dict[str, Scores], dict[str, Scores]]:
     """The model's scores and the author's for the answers of a filled sheet, by question id.
 
-    Give the scores, `n` and `seed` that the sheet was written with. A cell that is not a whole
-    number from 1 to 5 is an error, as is a row that is missing or was not drawn.
+    Give what the sheet was written with. A cell that is not a whole number from 1 to 5 is an
+    error, as is a row that is missing or was not drawn, or an answer that is not the one scored.
     """
+    _refuse_other_answers(scores, answers)
     rows = read_workbook(path, _WIDTHS)
-    drawn = _draw(scores, n, seed)
+    if again := sorted({str(r[_ID]) for r in rows} & leave_out):
+        raise ValueError(
+            f"{path} has {len(again)} answers that are on an earlier sheet: {', '.join(again)}"
+        )
+    drawn = _draw(scores, n, seed, leave_out)
     if sorted(str(r[_ID]) for r in rows) != sorted(drawn):
-        raise ValueError(f"{path} does not hold exactly the {n} answers drawn from these scores")
+        raise ValueError(
+            f"{path} does not hold exactly the {n} answers drawn from these scores. If it was made "
+            "with an earlier sheet left out, name that earlier sheet again"
+        )
+    texts = {a.id: _collapsed(a.answer) for a in answers.answers}
+    if other := [str(r[_ID]) for r in rows if _collapsed(str(r[_ANSWER])) != texts[r[_ID]]]:
+        raise ValueError(f"{path} shows another answer than the one saved for {', '.join(other)}")
     given = {r[_ID]: {name: _whole(r[COLUMNS[name]]) for name in CRITERIA} for r in rows}
     if unclear := [
         f"No. {r[_NUMBER]} ({', '.join(COLUMNS[c] for c in CRITERIA if given[r[_ID]][c] is None)})"
@@ -114,6 +144,20 @@ def read_answer_sheet(
     ]:
         raise ValueError(f"{path} needs a whole number from 1 to 5 in {'; '.join(unclear)}")
     return drawn, {ident: Scores(**given[ident]) for ident in drawn}
+
+
+def _refuse_other_answers(scores: ScoreFile, answers: AnswerFile) -> None:
+    if (scores.setup, scores.asked) != (answers.setup, answers.asked):
+        raise ValueError("the scores and the answers are of another setup or set of questions")
+    scored = {s.id: s.made_from.get("answer") for s in scores.scores}
+    saved = {a.id: answer_hash(a) for a in answers.answers}
+    if other := sorted(i for i in scored.keys() | saved.keys() if scored.get(i) != saved.get(i)):
+        raise ValueError(f"the scores were given to other answers than these: {', '.join(other)}")
+
+
+def _collapsed(answer: str) -> str:
+    """The answer as a sheet holds it, whatever a spreadsheet program did to its line breaks."""
+    return " ".join(printable(answer).split())
 
 
 def _whole(cell: object) -> int | None:

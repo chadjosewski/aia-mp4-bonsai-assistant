@@ -37,6 +37,13 @@ def numbered(texts: Iterable[str]) -> str:
     return "\n".join(f"{n}. {text}" for n, text in enumerate(texts, 1))
 
 
+def printable(text: str) -> str:
+    """The text without the characters that a workbook cannot hold."""
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    return ILLEGAL_CHARACTERS_RE.sub("", text)
+
+
 def save_workbook(
     path: Path,
     title: str,
@@ -50,7 +57,6 @@ def save_workbook(
     `to_fill` names the columns to answer in and the rule for each, and `choices` what they take.
     """
     from openpyxl import Workbook
-    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Alignment, Font
     from openpyxl.worksheet.datavalidation import DataValidation
 
@@ -64,7 +70,7 @@ def save_workbook(
         for column, name in enumerate(widths, 1):
             cell, value = sheet.cell(at, column), row[name]
             if isinstance(value, str):
-                cell.value = ILLEGAL_CHARACTERS_RE.sub("", value)
+                cell.value = printable(value)
                 cell.data_type = "s"  # text that starts with "=" is not a formula
             else:
                 cell.value = value

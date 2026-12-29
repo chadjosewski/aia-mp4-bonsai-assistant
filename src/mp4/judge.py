@@ -21,14 +21,15 @@ from pydantic import BaseModel, Field
 from .answers import AnswerFile, AnswersMismatch, SavedAnswer, restore
 from .base import BaseLLM
 from .files import save_json
-from .llm import BadReply, LLMError
-from .questions import BroadQuestion
-from .relevance import BAD_QUESTIONS, STAND_IN, _hash, question_fingerprint
+from .llm import BadReply, LLMError, Refused
+from .questions import BroadQuestion, copies
+from .relevance import BAD_QUESTIONS, STAND_IN, _hash, _plain, question_fingerprint
 from .schemas import Chunk, QAResponse
 
 log = logging.getLogger(__name__)
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "answer_judge_v1.md"
+PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
+PROMPT = PROMPTS / "answer_judge_v1.md"  # unless the settings name another
 CRITERIA = ("relevance", "accuracy", "completeness", "citation_quality")
 OVERALL = "overall"
 TARGET = 4  # an average, or a score, has to be above it; exactly 4 is not
@@ -37,6 +38,8 @@ MIN_DECLINED = 0.90  # of the questions the book does not answer, every time the
 ATTEMPTS = 3  # at one answer, before it is left without scores
 ASK_AGAIN = "Your previous reply was rejected: {problem}. Give all four scores and the reasons."
 STAND_IN_JUDGE = "stand-in judge"
+QUOTED_WORDS = 8  # reasons that share this many in a row with a cited passage are not kept
+LEFT_OUT = "[left out: quotes the book]"
 
 Score = Annotated[int, Field(strict=True, ge=1, le=5)]
 
@@ -115,23 +118,35 @@ def build_prompt(response: QAResponse, question: BroadQuestion) -> str:
     return "\n".join([*blocks, "Score the answer."])
 
 
-def score(response: QAResponse, question: BroadQuestion, llm: BaseLLM) -> AnswerScore:
+def score(
+    response: QAResponse, question: BroadQuestion, llm: BaseLLM, prompt: Path = PROMPT
+) -> AnswerScore:
     """The model's scores for an answer; LLMError if no attempt gives any."""
     if not response.covered:
         raise ValueError("an answer that declines the question is not scored by a model")
-    system = PROMPT.read_text(encoding="utf-8")
-    prompt = first = build_prompt(response, question)
+    system = prompt.read_text(encoding="utf-8")
+    message = first = build_prompt(response, question)
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            return llm.structured(prompt, system, AnswerScore, temperature=0)
+            given = llm.structured(message, system, AnswerScore, temperature=0)
         except LLMError as error:
             if attempt == ATTEMPTS:
                 raise
             log.info("%s: asked again, %s", question.id, error)
             # At temperature 0 the same message would get the same unreadable reply.
             if isinstance(error, BadReply):
-                prompt = f"{first}\n\n{ASK_AGAIN.format(problem=error)}"
+                message = f"{first}\n\n{ASK_AGAIN.format(problem=error)}"
+        else:
+            return _without_quotes(given, response)
     raise AssertionError("unreachable")
+
+
+def _without_quotes(given: AnswerScore, response: QAResponse) -> AnswerScore:
+    """The scores, without reasons that quote: they are published, and the book's text is not."""
+    passages = [_plain(c.content) for c in _cited(response).values()]
+    if copies(_plain(given.reasons), passages, QUOTED_WORDS):
+        return given.model_copy(update={"reasons": LEFT_OUT})
+    return given
 
 
 # --- A run and its files
@@ -167,14 +182,23 @@ def _by_rule(saved: SavedAnswer) -> tuple[Literal["failed", "declined"], AnswerS
     return source, AnswerScore(**dict.fromkeys(CRITERIA, 1), reasons=reasons)
 
 
+def answer_hash(saved: SavedAnswer) -> str:
+    return _hash(saved.model_dump(mode="json"))
+
+
 def _made_from(
-    saved: SavedAnswer, question: BroadQuestion, prompt: str, model: str, base_url: str | None
+    saved: SavedAnswer,
+    question: BroadQuestion,
+    message: str,
+    prompt: Path,
+    model: str,
+    base_url: str | None,
 ) -> dict[str, str]:
     return {
         "question": question_fingerprint(question),
-        "answer": _hash(saved.model_dump(mode="json")),
-        "prompt": f"{PROMPT.name} {_hash(PROMPT.read_text(encoding='utf-8'))}",
-        "message": _hash([prompt, ASK_AGAIN]),
+        "answer": answer_hash(saved),
+        "prompt": f"{prompt.name} {_hash(prompt.read_text(encoding='utf-8'))}",
+        "message": _hash([message, ASK_AGAIN]),
         "reply": _hash(AnswerScore.model_json_schema()),
         "server": base_url or "OpenAI",
         "judge": model,
@@ -190,11 +214,13 @@ def judge_all(
     path: Path,
     model: str,
     base_url: str | None,
+    prompt: Path = PROMPT,
 ) -> ScoreFile:
     """Score every answer, saving to `path` after each one.
 
     The same call again continues a run that stopped and asks for the missing scores again. An
-    answer that the model gives no scores for is listed with the reason, in the file too.
+    answer that the model gives no scores for is listed with the kind of failure, in the file too.
+    A service that fails stops the run, and so do several such answers next to each other.
     """
     refuse_judge(answers, model)
     if answers.asked == "not_covered":
@@ -204,7 +230,7 @@ def judge_all(
     responses = {q.id: None if _by_rule(a) else restore(a, q.question, chunks) for a, q in pairs}
     inputs = {
         q.id: _made_from(
-            a, q, build_prompt(r, q) if (r := responses[q.id]) else "", model, base_url
+            a, q, build_prompt(r, q) if (r := responses[q.id]) else "", prompt, model, base_url
         )
         for a, q in pairs
     }
@@ -231,9 +257,9 @@ def judge_all(
             source, given = ruled
         else:
             try:
-                source, given = "model", score(responses[question.id], question, llm)
-            except LLMError as error:
-                unscored[question.id] = str(error)
+                source, given = "model", score(responses[question.id], question, llm, prompt)
+            except (BadReply, Refused) as error:
+                unscored[question.id] = error.kind
                 save_json(path, file().model_dump(mode="json"))
                 log.info("%s: no scores, %s", question.id, error)
                 in_a_row += 1

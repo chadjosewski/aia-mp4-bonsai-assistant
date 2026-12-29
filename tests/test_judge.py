@@ -18,7 +18,7 @@ from mp4.answers import (
     load_answers,
     question_hash,
 )
-from mp4.answersheet import COLUMNS, read_answer_sheet, write_answer_sheet
+from mp4.answersheet import COLUMNS, read_answer_sheet, sheet_ids, write_answer_sheet
 from mp4.config import load_settings
 from mp4.judge import (
     CRITERIA,
@@ -33,7 +33,7 @@ from mp4.judge import (
     load_scores,
     score,
 )
-from mp4.llm import BadReply, FakeLLM, LLMError, OpenAILLM
+from mp4.llm import BadReply, CapReached, FakeLLM, LLMError, OpenAILLM, Refused
 from mp4.questions import BroadQuestion, KeyPoint
 from mp4.relevance import STAND_IN, text_hash
 from mp4.schemas import Chunk, Citation, QAResponse, stable_id
@@ -168,11 +168,18 @@ def answers(*made: SavedAnswer, asked="tune", model="gpt-test", expected=None) -
                       answers=list(made))  # fmt: skip
 
 
-def run(path, file: AnswerFile, *replies, model="qwen-test"):
+def run(path, file: AnswerFile, *replies, model="qwen-test", **options):
     llm = FakeLLM(list(replies))
     questions = [question(int(a.id[1:])) for a in file.answers]
     made = judge_all(
-        file, questions, by_id(CHUNKS), llm, path=path, model=model, base_url="http://127.0.0.1:1"
+        file,
+        questions,
+        by_id(CHUNKS),
+        llm,
+        path=path,
+        model=model,
+        base_url="http://127.0.0.1:1",
+        **options,
     )
     return made, llm
 
@@ -197,7 +204,10 @@ def test_failed_and_wrongly_declined_answers_get_ones_and_stay_in_the_averages(t
 def test_an_answer_without_scores_is_listed_and_asked_for_again_later(tmp_path):
     path, file = tmp_path / "s.json", answers(saved(0), saved(1), saved(2))
     made, _ = run(path, file, given(5), *[BadReply("odd")] * 3, given(3))
-    assert made.unscored == {"q01": "odd"} and [s.id for s in made.scores] == ["q00", "q02"]
+    assert made.unscored == {"q01": BadReply("odd").kind} and [s.id for s in made.scores] == [
+        "q00",
+        "q02",
+    ]
     assert (made.averages.scored, made.averages.answers) == (2, 3)
     assert made.averages.means["overall"] == 4  # and not lowered by a made-up score
     assert load_scores(path) == made
@@ -209,11 +219,52 @@ def test_an_answer_without_scores_is_listed_and_asked_for_again_later(tmp_path):
 def test_three_answers_in_a_row_without_scores_stop_the_run(tmp_path):
     path, file = tmp_path / "s.json", answers(*(saved(n) for n in range(5)))
     with pytest.raises(LLMError, match="3 answers in a row.*q01.*q03"):
-        run(path, file, given(5), *[LLMError("could not reach")] * 9)
+        run(path, file, given(5), *[Refused("Passage body 2")] * 9)
     assert set(load_scores(path).unscored) == {"q01", "q02", "q03"}
+    assert "Passage body" not in path.read_text(encoding="utf-8")
 
 
-def test_scores_are_not_continued_with_other_inputs(tmp_path, monkeypatch):
+def test_a_refused_answer_is_listed_by_kind_and_status_and_gets_no_score(tmp_path):
+    path, file = tmp_path / "s.json", answers(saved(0), saved(1))
+    refusal = Refused("422: " + CHUNKS[1].content, "refused (422)")
+    made, _ = run(path, file, *[refusal] * 3, given(5))
+    assert made.unscored == {"q00": "refused (422)"} and [s.id for s in made.scores] == ["q01"]
+    assert "Passage body" not in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("stop", [LLMError("could not reach"), CapReached("cap")])
+def test_a_failing_service_stops_the_judge_at_once(tmp_path, stop):
+    path, file = tmp_path / "s.json", answers(*(saved(n) for n in range(3)))
+    with pytest.raises(type(stop)):
+        run(path, file, given(5), *[stop] * 3)
+    left = load_scores(path)
+    assert [s.id for s in left.scores] == ["q00"] and left.unscored == {}
+    assert run(path, file, given(5), given(5))[0].averages.scored == 3
+
+
+def quoting(text: str) -> dict:
+    return {**given(4), "reasons": text}
+
+
+def test_reasons_that_quote_a_cited_passage_are_not_saved(tmp_path):
+    path = tmp_path / "s.json"
+    chunk = CHUNKS[1].model_copy(update={"content": "One, two three four five six seven eight."})
+    passages = [SavedPassage(chunk_id=chunk.id, page_number=1, text=text_hash(chunk.content))]
+    file = answers(*(saved(n, passages=passages) for n in range(3)))
+    llm = FakeLLM([
+        quoting("It says ONE two \u201cthree\u201d four\nfive six seven-eight, wrongly."),
+        quoting("It says two three four five six seven eight."),
+        quoting("In my own words."),
+    ])  # fmt: skip
+    made = judge_all(file, [question(n) for n in range(3)], {chunk.id: chunk}, llm, path=path,
+                     model="q", base_url=None)  # fmt: skip
+    kept = [s.score.reasons for s in made.scores]
+    assert kept[0] == judge_module.LEFT_OUT == "[left out: quotes the book]"
+    assert kept[1].startswith("It says two") and kept[2] == "In my own words."
+    assert made.scores[0].score.values() == [4] * 4 and load_scores(path) == made
+
+
+def test_scores_are_not_continued_with_other_inputs(tmp_path):
     path, file = tmp_path / "s.json", answers(saved(0))
     run(path, file, given(5))
     with pytest.raises(ScoresMismatch, match="another judge"):
@@ -222,9 +273,10 @@ def test_scores_are_not_continued_with_other_inputs(tmp_path, monkeypatch):
         run(path, answers(saved(0, latency_s=9.0)))
     prompt = tmp_path / "answer_judge_v2.md"
     prompt.write_text("Other words.", encoding="utf-8")
-    monkeypatch.setattr(judge_module, "PROMPT", prompt)
     with pytest.raises(ScoresMismatch, match="another prompt"):
-        run(path, file)
+        run(path, file, prompt=prompt)
+    _, llm = run(tmp_path / "v2.json", file, given(5), prompt=prompt)
+    assert llm.calls[0][1] == "Other words."
 
 
 def test_nothing_is_asked_when_an_answer_is_missing_or_does_not_fit(tmp_path):
@@ -388,10 +440,10 @@ def test_the_sheet_does_not_hint_at_a_score(judged, tmp_path):
 
 
 def test_a_filled_sheet_gives_both_sets_of_scores(judged):
-    path, scores, *_ = judged
+    path, scores, file, _ = judged
     of = {s.id: s.score for s in scores.scores}
     fill(path, lambda n, ident, name: str(getattr(of[ident], name)) if n % 2 else 5.0)
-    judge, chad = read_answer_sheet(path, scores)
+    judge, chad = read_answer_sheet(path, scores, file)
     assert len(judge) == 20 and agreement(judge, chad)["answers"] == 20
     odd = [r["Question ID"] for r in rows_of(path)][::2]
     assert all(chad[i].values() == of[i].values() for i in odd)
@@ -399,20 +451,20 @@ def test_a_filled_sheet_gives_both_sets_of_scores(judged):
 
 @pytest.mark.parametrize("wrong", [None, " ", "good", 0, 6, 4.5, True, "nan"])
 def test_an_empty_or_unknown_cell_is_an_error_that_names_it(judged, wrong):
-    path, scores, *_ = judged
+    path, scores, file, _ = judged
     fill(path, lambda n, ident, name: wrong if (n, name) == (7, "accuracy") else 4)
     with pytest.raises(ValueError, match=r"No\. 7 \(Accuracy \(1 to 5\)\)"):
-        read_answer_sheet(path, scores)
+        read_answer_sheet(path, scores, file)
 
 
 def test_a_sheet_that_lost_a_row_is_refused(judged):
-    path, scores, *_ = judged
+    path, scores, file, _ = judged
     fill(path, lambda *_: 4)
     book = openpyxl.load_workbook(path)
     book.active.delete_rows(5)
     book.save(path)
     with pytest.raises(ValueError, match="exactly the 20"):
-        read_answer_sheet(path, scores)
+        read_answer_sheet(path, scores, file)
 
 
 def test_no_sheet_from_unfinished_scores_the_held_out_half_or_over_another(judged, tmp_path):
@@ -427,6 +479,55 @@ def test_no_sheet_from_unfinished_scores_the_held_out_half_or_over_another(judge
     with pytest.raises(ValueError, match="no scores yet"):
         write_answer_sheet(tmp_path / "n.xlsx", unfinished, *rest)
     assert not (tmp_path / "n.xlsx").exists()
+
+
+def test_a_second_sheet_holds_none_of_the_answers_of_the_first(judged, tmp_path):
+    path, scores, file, questions = judged
+    second = tmp_path / "second.xlsx"
+    earlier = sheet_ids([path])
+    write_answer_sheet(second, scores, file, questions, by_id(CHUNKS), leave_out=earlier)
+    assert len(earlier) == 20 and len(sheet_ids([second])) == 20
+    assert not sheet_ids([second]) & earlier
+    fill(second, lambda *_: 4)
+    judge, _ = read_answer_sheet(second, scores, file, leave_out=earlier)
+    assert judge.keys() == sheet_ids([second])
+    with pytest.raises(ValueError, match="earlier sheet"):  # made with one, and read without it
+        read_answer_sheet(second, scores, file)
+    fill(path, lambda *_: 4)
+    with pytest.raises(ValueError, match="20 answers.*on an earlier sheet"):
+        read_answer_sheet(path, scores, file, leave_out=earlier)
+    # 60 were scored by the model, so 20 are left after two sheets and none after three.
+    third = tmp_path / "third.xlsx"
+    both = sheet_ids([path, second]) | {"q61"}
+    write_answer_sheet(third, scores, file, questions, by_id(CHUNKS), leave_out=both)
+    left_out = both | set(sorted(sheet_ids([third]))[:3])
+    with pytest.raises(ValueError, match="17 answers remain.*20 are needed"):
+        write_answer_sheet(
+            tmp_path / "x.xlsx", scores, file, questions, by_id(CHUNKS), leave_out=left_out
+        )
+    assert not (tmp_path / "x.xlsx").exists()
+
+
+def test_a_sheet_and_scores_of_other_answers_are_refused_by_name(judged):
+    path, scores, file, _ = judged
+    fill(path, lambda *_: 4)
+    ident = rows_of(path)[0]["Question ID"]
+    other = file.model_copy(deep=True)
+    next(a for a in other.answers if a.id == ident).answer = "Another answer [2]."
+    with pytest.raises(ValueError, match=f"scores.*other answers.*{ident}"):
+        read_answer_sheet(path, scores, other)
+    # Scores of those other answers, with the levels of the first ones, draw the same sheet.
+    moved = scores.model_copy(deep=True)
+    saved_there = next(a for a in other.answers if a.id == ident)
+    scored_there = next(s for s in moved.scores if s.id == ident)
+    scored_there.made_from["answer"] = judge_module.answer_hash(saved_there)
+    with pytest.raises(ValueError, match=f"another answer.*{ident}"):
+        read_answer_sheet(path, moved, other)
+    fewer = file.model_copy(update={"answers": file.answers[1:]})
+    with pytest.raises(ValueError, match="q00"):
+        read_answer_sheet(path, scores, fewer)
+    with pytest.raises(ValueError, match="setup"):
+        read_answer_sheet(path, scores, file.model_copy(update={"setup": "t"}))
 
 
 # --- The script
@@ -451,6 +552,7 @@ def ready(tmp_path, monkeypatch):
 def judging(tmp_path, monkeypatch):
     module = script("judge_answers")
     monkeypatch.setattr(module, "USAGE_FILE", tmp_path / "usage.json")
+    monkeypatch.setattr(module, "GUARD", tmp_path / "runs.json")
     monkeypatch.setenv("LOCAL_LLM_API_KEY", "local-test-key")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     return module
@@ -525,3 +627,59 @@ def test_held_out_answers_are_scored_only_when_named(ready, judging, capsys):
     for more in (("--fake", "--sheet", "x.xlsx"), ("--score", "x.xlsx")):
         with pytest.raises(SystemExit):
             judging.main(argv(ready, "--half", "held_out", *more))
+
+
+def test_held_out_questions_are_not_opened_without_a_recorded_run(
+    ready, judging, capsys, monkeypatch
+):
+    file = load_answers(ready.answers).model_copy(update={"asked": "held_out"})
+    ready.answers.write_text(file.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(judging, "Inputs", lambda *a, **k: pytest.fail("inputs were opened"))
+    for recorded in ("[]", '[{"setup": "semantic-bm25"}]'):
+        judging.GUARD.write_text(recorded, encoding="utf-8")
+        assert judging.main(argv(ready, "--fake", "--half", "held_out")) == 1
+        assert "no held-out run of fixed-bm25" in capsys.readouterr().err
+
+
+def test_the_prompt_is_a_setting(ready, judging, capsys, monkeypatch, tmp_path):
+    ready.answers.write_text(
+        ready.answers.read_text().replace(f'"model": "{STAND_IN}"', '"model": "gpt-test"')
+    )
+    (tmp_path / "answer_judge_v2.md").write_text("Other words.", encoding="utf-8")
+    monkeypatch.setattr(judging, "PROMPTS", tmp_path)
+    monkeypatch.setattr(judging, "OpenAILLM", lambda *a, **k: judging._StandIn())
+    text = "model: qwen\nbase_url: http://127.0.0.1:9/v1\nprompt: answer_judge_v2.md\n"
+    assert judging.main(argv(ready, "--judge", settings_file(ready, text))) == 0
+    scores = load_scores(ready.root / "scores" / "fixed-bm25.tune.scores.json")
+    assert scores.scores[0].made_from["prompt"].startswith("answer_judge_v2.md ")
+    path = settings_file(ready, text.replace("v2", "v3"))
+    assert judging.main(argv(ready, "--judge", path)) == 1
+    assert "answer_judge_v3.md" in capsys.readouterr().err
+    path = settings_file(ready, text.replace("answer_judge_v2.md", "../secret.md"))
+    assert judging.main(argv(ready, "--judge", path)) == 1
+
+
+def test_the_script_counts_reasons_left_out_and_makes_no_second_sheet_of_too_few(
+    ready, judging, capsys, monkeypatch
+):
+    class Quoting(judging._StandIn):
+        def structured(self, prompt, *args, **options):
+            made = super().structured(prompt, *args, **options)
+            made.reasons = re.search(r"<passage-\w+ number=.*?>\n(.*?)\n</", prompt, re.DOTALL)[1]
+            return made
+
+    monkeypatch.setattr(judging, "_StandIn", Quoting)
+    first = ready.root / "first.xlsx"
+    assert judging.main(argv(ready, "--fake", "--sheet", first)) == 0
+    scores = load_scores(ready.root / "scores" / "fixed-bm25.tune.scores.json")
+    count = sum(s.score.reasons == judge_module.LEFT_OUT for s in scores.scores)
+    assert count == sum(s.source == "model" for s in scores.scores) > 0
+    assert f"{count} reasons quoted the book" in capsys.readouterr().out
+    second = ready.root / "second.xlsx"
+    assert judging.main(argv(ready, "--fake", "--sheet", second, "--not-on", first)) == 1
+    assert "answers remain" in capsys.readouterr().err and not second.exists()
+    fill(first, lambda *_: 3)
+    assert judging.main(argv(ready, "--score", first, "--not-on", first)) == 1
+    assert "on an earlier sheet" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        judging.main(argv(ready, "--fake", "--not-on", first))

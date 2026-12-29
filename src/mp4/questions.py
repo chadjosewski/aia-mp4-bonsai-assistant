@@ -128,15 +128,14 @@ def is_quoted(quote: str, text: str) -> bool:
     return next(quote_positions(quote, text), None) is not None
 
 
-def _copies(question: str, texts: Iterable[str]) -> bool:
-    words = _words(question)
-    runs = [
-        f" {' '.join(words[i : i + COPIED_WORDS])} " for i in range(len(words) - COPIED_WORDS + 1)
-    ]
+def copies(text: str, texts: Iterable[str], run: int) -> bool:
+    """Whether `text` shares `run` words in a row with any of `texts`."""
+    words = _words(text)
+    runs = [f" {' '.join(words[i : i + run])} " for i in range(len(words) - run + 1)]
     if not runs:
         return False
     spaced = [f" {' '.join(_words(text))} " for text in texts]
-    return any(run in text for run in runs for text in spaced)
+    return any(shared in text for shared in runs for text in spaced)
 
 
 def section_texts(sections: Iterable[Section]) -> dict[str, str]:
@@ -172,7 +171,7 @@ def check(
             return "quote_in_many_sections"
     if _POINTS_AT_SOURCE.search(q.question):
         return "refers_to_its_source"
-    if _copies(q.question, [texts[s.id] for s in sections]):
+    if copies(q.question, [texts[s.id] for s in sections], COPIED_WORDS):
         return "copies_the_book"
     return None
 

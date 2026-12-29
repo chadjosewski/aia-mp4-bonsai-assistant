@@ -18,15 +18,16 @@ from .answer import PROMPT, AnswerError, DraftAnswer, _snippet, answer, build_pr
 from .base import BaseLLM
 from .config import LLMSettings, Settings
 from .files import save_json
-from .llm import BadReply, LLMError, _estimate_tokens
+from .llm import BadReply, LLMError, Refused, _estimate_tokens
 from .pipeline import Pipeline
 from .questions import CHARS_PER_TOKEN, Estimate
-from .relevance import _hash, text_hash
+from .relevance import BAD_QUESTIONS, _hash, text_hash
 from .schemas import Chunk, Citation, QAResponse, stable_id
 
 log = logging.getLogger(__name__)
 
 AnswerSet = Literal["tune", "held_out", "not_covered"]
+_BAD_CITATIONS = "the citations could not be trusted, twice"
 REPEATS = 3  # how often a question that the book does not answer is asked
 
 
@@ -140,16 +141,35 @@ def answer_all(
 
     `head` is the file without its answers. The same call again continues a run that stopped. An
     answer that failed is saved as failed and not asked for again: trying until one succeeds would
-    hide how often the system fails. A service that fails stops the run instead.
+    hide how often the system fails. A service that fails stops the run instead, and so do
+    refusals of several questions next to each other. Those are not saved, so they are asked again.
     """
     done = _saved(path, head, asked)
+
+    def save() -> None:
+        made = [done[a.id, a.repeat] for a in asked if (a.id, a.repeat) in done]
+        save_json(path, head.model_copy(update={"answers": made}).model_dump(mode="json"))
+
+    refused: list[tuple[str, int]] = []  # in a row
     for each in asked:
         key = each.id, each.repeat
         if key in done:
+            refused = []  # a resume asks only for what is missing, which may lie far apart
             continue
-        done[key] = _answer(each, pipeline, llm)
-        made = [done[a.id, a.repeat] for a in asked if (a.id, a.repeat) in done]
-        save_json(path, head.model_copy(update={"answers": made}).model_dump(mode="json"))
+        done[key], was_refused = _answer(each, pipeline, llm)
+        refused = [*refused, key] if was_refused else []
+        # By question: one that is asked three times is refused three times.
+        questions = list(dict.fromkeys(ident for ident, _ in refused))
+        if len(questions) == BAD_QUESTIONS:
+            why = done[key].error
+            for each_refused in refused:
+                del done[each_refused]
+            save()
+            raise LLMError(
+                f"{BAD_QUESTIONS} questions in a row were refused ({', '.join(questions)}), the "
+                f"last because {why}"
+            )
+        save()
         log.info("%s: %s", each.id, "failed" if done[key].error else "answered")
     return [done[a.id, a.repeat] for a in asked]
 
@@ -175,16 +195,20 @@ def _saved(
     return done
 
 
-def _answer(asked: Asked, pipeline: Pipeline, llm: BaseLLM) -> SavedAnswer:
+def _answer(asked: Asked, pipeline: Pipeline, llm: BaseLLM) -> tuple[SavedAnswer, bool]:
+    """The answer, and whether there is none because the server refused the question."""
     about = {"id": asked.id, "repeat": asked.repeat, "question": question_hash(asked.question)}
     try:
         made = answer(asked.question, pipeline, llm)
     except AnswerError as error:
         cause = error.__cause__
-        if isinstance(cause, LLMError) and not isinstance(cause, BadReply):
+        if isinstance(cause, LLMError) and not isinstance(cause, BadReply | Refused):
             raise cause from None  # no fault of this question's answer
-        return SavedAnswer(**about, error=str(error))
-    return SavedAnswer(
+        log.info("%s: %s", asked.id, error)
+        # The message may hold text of the server's or the model's, which may be a passage's.
+        why = cause.kind if isinstance(cause, LLMError) else _BAD_CITATIONS
+        return SavedAnswer(**about, error=why), isinstance(cause, Refused)
+    saved = SavedAnswer(
         **about,
         answer=made.answer,
         covered=made.covered,
@@ -197,6 +221,7 @@ def _answer(asked: Asked, pipeline: Pipeline, llm: BaseLLM) -> SavedAnswer:
         ],
         latency_s=made.latency_s,
     )
+    return saved, False
 
 
 # --- Reading them again
