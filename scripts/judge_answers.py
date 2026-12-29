@@ -1,7 +1,7 @@
 """Score saved answers from 1 to 5 with a model, and check the model against the author.
 
 uv run python scripts/judge_answers.py ANSWERS.json -p data/papers/ -q data/questions/
-    -o results/scores/ (--judge FILE [--paid] | --fake | --score SHEET)
+    -o results/run-001/scores/ (--judge FILE [--paid] | --fake | --score SHEET)
     [--half held_out] [--sheet FILE] [--not-on SHEET ...]
 
 --judge names a YAML file that says which model scores and where it runs, for example:

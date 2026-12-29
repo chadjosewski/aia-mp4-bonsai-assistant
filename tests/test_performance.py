@@ -148,6 +148,9 @@ def test_the_script_measures_the_setup_and_compares_its_two_runs(folders, measur
     assert data["machine"]["processor"] and data["machine"]["cpus"]
     assert data["ingest"]["files"] == 3 and data["ingest"]["seconds"] > 0
     assert data["index_bytes"] > 0 and data["questions"] == 3
+    # What ties the times to the results that they are shown beside.
+    assert data["question_ids"] == ["tune-0", "tune-1", "tune-2"]
+    assert data["made_from"] == load_result(folders.runs[0]).made_from
     for part in ("retrieval", "answer", "total"):
         found = data["seconds_per_question"][part]
         assert 0 <= found["mean"] <= found["worst"] and 0 <= found["median"] <= found["worst"]
@@ -186,7 +189,7 @@ def edited(path, **changes):
     path.write_text(made.model_copy(update=changes).model_dump_json(), encoding="utf-8")
 
 
-@pytest.mark.parametrize("what", ["copy", "setup", "half", "index"])
+@pytest.mark.parametrize("what", ["copy", "setup", "half", "index", "questions"])
 def test_runs_that_are_not_two_of_this_setup_are_refused_before_a_question_is_asked(
     folders, measuring, monkeypatch, capsys, what
 ):
@@ -201,6 +204,9 @@ def test_runs_that_are_not_two_of_this_setup_are_refused_before_a_question_is_as
         for path in folders.runs:
             edited(path, half="held_out")
         message = "held-out"
+    elif what == "questions":
+        folders.write_questions("tune", 4)
+        message = "other questions"
     else:
         folders.write_pdf("more.pdf", ["A chapter that is new."])
         message = "other PDFs or passages"

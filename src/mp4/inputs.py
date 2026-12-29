@@ -49,6 +49,10 @@ def index_fingerprint(settings: Settings, documents: str, chunks: str) -> str:
     return _hash([_FORMAT, settings.index_key(), documents, chunks])
 
 
+def questions_fingerprint(questions: Sequence[BroadQuestion]) -> str:
+    return _hash([q.model_dump() for q in questions])
+
+
 class Inputs:
     """The PDFs, questions and labels, and the parts that several setups share.
 
@@ -182,7 +186,7 @@ class Inputs:
         chunks = judged[0].made_from["chunks"]
         return {
             "settings": _hash(settings.model_dump()),
-            "questions": _hash([q.model_dump() for q in questions]),
+            "questions": questions_fingerprint(questions),
             "labels": _hash([j.model_dump(mode="json") for j in judged]),
             "index": index_fingerprint(settings, self.documents, chunks),
             "single facts": _hash([f.model_dump() for f in self.single_facts]),

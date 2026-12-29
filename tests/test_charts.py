@@ -1,18 +1,28 @@
 """The charts, over invented results that are saved as the real runs save theirs."""
 
 import itertools
+import math
 
 import pytest
 from matplotlib.text import Text
 from test_experiment import GRID, Folders, script
 
 from mp4 import charts
-from mp4.answers import load_answers
+from mp4.answers import AnswerFile, SavedAnswer, load_answers
 from mp4.charts import ChartsRefused, make_all
-from mp4.experiment import ExperimentResult, best, experiment_id, load_grid
+from mp4.experiment import ExperimentResult, best, experiment_id, load_grid, load_result
 from mp4.files import save_json
-from mp4.improve import improve, load_trials, with_change
-from mp4.judge import AnswerScore, ScoredAnswer, ScoreFile, averages
+from mp4.improve import improve, kept_setup, load_trials, with_change, write_log
+from mp4.judge import (
+    STAND_IN_JUDGE,
+    AnswerScore,
+    ScoredAnswer,
+    ScoreFile,
+    answer_hash,
+    averages,
+)
+from mp4.registry import with_stand_ins
+from mp4.relevance import STAND_IN
 
 TRIALS = GRID.parent / "trials.yaml"
 NAMES = [
@@ -24,8 +34,8 @@ NAMES = [
     "06_alpha_sweep",
 ]
 QUESTIONS = 50
-BEST = "recursive-hybrid-a0.5-all-mpnet-base-v2"
-LONGEST = "recursive-hybrid-a0.3-all-mpnet-base-v2-top20-ms-marco-MiniLM-L-6-v2"
+# What the invented trials end with, a setup that the grid does not hold.
+KEPT = "recursive-hybrid-a0.3-all-mpnet-base-v2-top20-ms-marco-MiniLM-L-6-v2"
 
 
 # --- Invented results
@@ -48,6 +58,16 @@ def figures(settings) -> dict[str, float]:
     }
 
 
+def made_from(settings) -> dict[str, str]:
+    return {
+        "settings": f"settings of {experiment_id(settings)}",
+        "questions": "q",
+        "labels": f"labels of {settings.chunker.kind}",
+        "index": f"index of {settings.index_key()}",
+        "models": "real",
+    }
+
+
 def result(settings, number=QUESTIONS, **changes) -> ExperimentResult:
     median = {"bm25": 4.0, "dense": 14.0, "hybrid": 19.0}[settings.retriever.kind]
     median += 900.0 if settings.reranker.model else 0.0
@@ -67,11 +87,7 @@ def result(settings, number=QUESTIONS, **changes) -> ExperimentResult:
         "machine": {"processor": "invented", "device": "cpu"},
         "query_results": [{"id": f"q{n}", **query} for n in range(number)],
         "outside_pool": 0,
-        "made_from": {
-            "questions": "q",
-            "labels": f"labels of {settings.chunker.kind}",
-            "models": "real",
-        },
+        "made_from": made_from(settings),
         **changes,
     }
     return ExperimentResult(**fields)
@@ -81,10 +97,32 @@ def save(folder, made: ExperimentResult, name=None) -> None:
     save_json(folder / f"{name or made.experiment_id}.json", made.model_dump(mode="json"))
 
 
-def scores_file(folder, setup=BEST, asked="tune", judge="invented-judge", missing=0):
+def saved_answers(settings, number=QUESTIONS) -> list[SavedAnswer]:
+    return [
+        SavedAnswer(id=f"q{n}", question="w", answer=f"{n} by {experiment_id(settings)}")
+        for n in range(number)
+    ]
+
+
+def answers_file(folder, settings, **changes) -> None:
+    file = AnswerFile(
+        **{
+            "setup": experiment_id(settings),
+            "config": settings,
+            "asked": "tune",
+            "made_from": {**made_from(settings), "model": "invented-model"},
+            "expected": QUESTIONS,
+            "answers": saved_answers(settings),
+            **changes,
+        }
+    )
+    save_json(folder / "answers" / f"{file.setup}.tune.json", file.model_dump(mode="json"))
+
+
+def scores_file(folder, settings, asked="tune", judge="invented-judge", missing=0, prefix="q"):
     made = [
         ScoredAnswer(
-            id=f"q{n}",
+            id=f"{prefix}{n}",
             source="model",
             score=AnswerScore(
                 relevance=5,
@@ -93,10 +131,11 @@ def scores_file(folder, setup=BEST, asked="tune", judge="invented-judge", missin
                 citation_quality=4,
                 reasons="Invented.",
             ),
-            made_from={},
+            made_from={"answer": answer_hash(saved)},
         )
-        for n in range(QUESTIONS - missing)
+        for n, saved in enumerate(saved_answers(settings)[: QUESTIONS - missing])
     ]
+    setup = experiment_id(settings)
     file = ScoreFile(
         setup=setup,
         asked=asked,
@@ -119,7 +158,10 @@ def performance_file(folder, settings, **changes) -> None:
         "config": settings.model_dump(),
         "stand_in": False,
         "machine": {"processor": "invented", "device": "cpu"},
+        "models": {},
         "questions": QUESTIONS,
+        "question_ids": [f"q{n}" for n in range(QUESTIONS)],
+        "made_from": made_from(settings),
         "failed": 0,
         "seconds_per_question": spread,
         **changes,
@@ -127,30 +169,51 @@ def performance_file(folder, settings, **changes) -> None:
     save_json(folder / "performance.json", data)
 
 
-def write_results(folder, **changes):
-    """A results folder as a whole run leaves it. Returns the setup that the trials end with."""
-    grid = load_grid(GRID)
-    made = [result(s, **changes) for s in grid]
-    for each in made:
-        save(folder, each)
+def write_results(folder, *, stand_in=False, log=True, **changes):
+    """A run's folder as the scripts leave it, with one origin for all that is in it.
 
-    def score(settings):
-        save(folder, result(settings, **changes))
-        return result(settings, **changes)
+    Returns the decisions, and the setup that the trials end with.
+    """
 
-    base = best(made)
-    decisions = improve(base, load_trials(TRIALS), score)
-    kept = next(d.setup_after for d in reversed(decisions) if d.kept)
-    scores_file(folder, setup=kept)
-    performance_file(folder, base.config)
-    return decisions
+    def scored(settings):
+        origin = made_from(settings) | ({"models": STAND_IN} if stand_in else {})
+        made = result(settings, **{"made_from": origin, **changes})
+        save(folder, made)
+        return made
+
+    base = best([scored(s) for s in load_grid(GRID)])
+    decisions = improve(base, load_trials(TRIALS), scored)
+    final = load_result(folder / f"{kept_setup(base, decisions)}.json")
+    answers_file(folder, final.config, made_from={**final.made_from, "model": "invented-model"})
+    scores_file(folder, final.config, judge=STAND_IN_JUDGE if stand_in else "invented-judge")
+    performance_file(folder, final.config, stand_in=stand_in, made_from=final.made_from)
+    if log:
+        where = folder / "ITERATION_LOG.md" if stand_in else charts.LOG
+        write_log(where, folder.name, decisions, "2026-01-02")
+    return decisions, final.config
+
+
+@pytest.fixture(autouse=True)
+def kept_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(charts, "LOG", tmp_path / "ITERATION_LOG.md")
+    return charts.LOG
 
 
 @pytest.fixture
 def results(tmp_path):
     folder = tmp_path / "results"
-    write_results(folder)
+    _, final = write_results(folder)
+    assert experiment_id(final) == KEPT
     return folder
+
+
+@pytest.fixture
+def final():
+    [base] = [s for s in load_grid(GRID) if experiment_id(s) == KEPT.split("-top")[0].replace(
+        "a0.3", "a0.5")]  # fmt: skip
+    return base.changed(
+        retriever={"alpha": 0.3}, reranker={"model": "cross-encoder/ms-marco-MiniLM-L-6-v2"}
+    )
 
 
 @pytest.fixture
@@ -256,7 +319,7 @@ def test_a_dimension_is_the_mean_over_its_setups_and_bm25_has_no_embedder(
 def test_before_and_after_prints_each_delta_and_tells_kept_from_dropped(
     results, notice, tmp_path, drawn
 ):
-    decisions = write_results(results)
+    decisions, _ = write_results(results)
     make_all(results, tmp_path / "out", notice=notice)
     said = words(drawn, NAMES[2])
     assert {d.kept for d in decisions} == {True, False}
@@ -305,9 +368,9 @@ def test_the_targets_are_those_of_the_rest_of_the_code():
 # --- What is missing or does not fit
 
 
-def refused(results, out, notice) -> ChartsRefused:
+def refused(results, out, notice, **options) -> ChartsRefused:
     with pytest.raises(ChartsRefused) as error:
-        make_all(results, out, notice=notice)
+        make_all(results, out, notice=notice, **options)
     return error.value
 
 
@@ -318,9 +381,10 @@ def test_a_missing_trial_refuses_its_charts_and_names_the_file(results, notice, 
                           load_trials(TRIALS)[0])  # fmt: skip
     (results / f"{experiment_id(missing)}.json").unlink()
     error = refused(results, out, notice)
-    assert set(error.refused) == {NAMES[2], NAMES[5]}
+    # Without a trial the setup that they end with is not known, so 04 and 05 go too.
+    assert set(error.refused) == set(NAMES[2:])
     assert all(f"{experiment_id(missing)}.json" in why for why in error.refused.values())
-    assert [p.stem for p in error.made] == [NAMES[n] for n in (0, 1, 3, 4)]
+    assert [p.stem for p in error.made] == NAMES[:2]
     # The chart of an earlier run does not stay behind as if it were of this one.
     assert not (out / f"{NAMES[2]}.png").exists()
     assert f"{experiment_id(missing)}.json" in (out / "charts.md").read_text(encoding="utf-8")
@@ -345,27 +409,17 @@ def test_missing_scores_or_times_are_refused(results, notice, tmp_path, remove, 
     assert list(error.refused) == [chart] and named in error.refused[chart]
 
 
-def test_answers_without_scores_are_not_averaged_over(results, notice, tmp_path):
-    kept = next(results.glob("scores/*.json")).name.removesuffix(".tune.scores.json")
-    scores_file(results, setup=kept, missing=2)
+def test_answers_without_scores_are_not_averaged_over(results, notice, tmp_path, final):
+    scores_file(results, final, missing=2)
     error = refused(results, tmp_path / "out", notice)
     assert "48 of 50" in error.refused[NAMES[3]]
 
 
-def test_scores_of_several_setups_need_one_to_be_named(results, notice, tmp_path, drawn):
-    scores_file(results, setup=LONGEST)
-    scores_file(results, setup="fixed-bm25")
-    error = refused(results, tmp_path / "out", notice)
-    assert "--setup" in error.refused[NAMES[3]] and "fixed-bm25" in error.refused[NAMES[3]]
-    make_all(results, tmp_path / "out", notice=notice, setup=LONGEST)
-    assert LONGEST in words(drawn, NAMES[3]).replace("- ", "-")
-
-
-def test_held_out_numbers_are_never_drawn(results, notice, tmp_path):
+def test_held_out_numbers_are_never_drawn(results, notice, tmp_path, final):
     before = [p.read_bytes() for p in make_all(results, tmp_path / "one", notice=notice)]
     setup = load_grid(GRID)[0]
     save(results, result(setup, half="held_out"), name=f"{experiment_id(setup)}.held_out-1")
-    scores_file(results, setup=BEST, asked="held_out")
+    scores_file(results, final, asked="held_out")
     after = [p.read_bytes() for p in make_all(results, tmp_path / "two", notice=notice)]
     assert before == after
     save(results, result(setup, half="held_out"))  # under the name that a tuning result has
@@ -400,15 +454,269 @@ def test_the_book_edition_is_not_made_up(results, tmp_path):
 def test_one_run_folder_is_found_and_several_need_one_to_be_named(tmp_path, notice):
     root = tmp_path / "results"
     write_results(root / "run-001")
-    (root / "run-001" / "performance.json").rename(root / "performance.json")
     assert len(make_all(root, tmp_path / "out", notice=notice)) == 6
     write_results(root / "run-002")
-    (root / "run-002" / "performance.json").unlink()
-    for path in (root / "run-002" / "scores").iterdir():
-        path.unlink()
-    with pytest.raises(ValueError, match="run-001.*run-002"):
+    with pytest.raises(ValueError, match="run-001.*run-002") as error:
         make_all(root, tmp_path / "out", notice=notice)
+    # Which run is meant is a mistake of the command, so the charts that are there stay.
+    assert not isinstance(error.value, ChartsRefused)
+    assert (tmp_path / "out" / f"{NAMES[0]}.png").exists()
     assert len(make_all(root, tmp_path / "out", notice=notice, run="run-002")) == 6
+    with pytest.raises(ValueError, match="run-003"):
+        make_all(root, tmp_path / "out", notice=notice, run="run-003")
+
+
+# --- Everything comes from one run, and shows the setup that the trials end with
+
+
+def test_scores_and_times_of_another_run_are_not_borrowed(tmp_path, notice):
+    root = tmp_path / "results"
+    write_results(root / "run-001")
+    write_results(root / "run-002")
+    for path in [*(root / "run-002").glob("*/*"), root / "run-002" / "performance.json"]:
+        path.unlink()
+    for path in (root / "run-001").glob("*/*"):  # nor what lies beside the runs
+        copy = root / path.parent.name / path.name
+        copy.parent.mkdir(exist_ok=True)
+        copy.write_bytes(path.read_bytes())
+    error = refused(root, tmp_path / "out", notice, run="run-002")
+    assert list(error.refused) == [NAMES[3], NAMES[4]]
+    assert all("run-002" in why and "missing" in why for why in error.refused.values())
+
+
+@pytest.mark.parametrize(
+    ("chart", "write", "changes", "named"),
+    [
+        (3, scores_file, {"prefix": "x"}, ["x0"]),
+        (3, answers_file, {"answers": []}, ["0 questions", "50"]),
+        (3, answers_file, {"made_from": {"index": "other"}}, ["settings", "index", "models"]),
+        (4, performance_file, {"questions": 3}, ["3 questions", "50"]),
+        (4, performance_file, {"question_ids": [f"x{n}" for n in range(50)]}, ["x0"]),
+        (4, performance_file, {"made_from": {}}, ["questions", "labels", "index"]),
+    ],
+)
+def test_what_does_not_fit_the_results_is_refused_and_named(
+    results, notice, tmp_path, final, chart, write, changes, named
+):
+    write(results, final, **changes)
+    error = refused(results, tmp_path / "out", notice)
+    assert list(error.refused) == [NAMES[chart]]
+    assert all(word in error.refused[NAMES[chart]] for word in named)
+
+
+@pytest.mark.parametrize(
+    ("chart", "write", "part"),
+    [
+        *((3, answers_file, part) for part in ("settings", "index", "models")),
+        # An answer does not depend on the labels, and its file does not say which there were.
+        *((4, performance_file, part) for part in ("settings", "index", "models", "labels")),
+    ],
+)
+def test_one_changed_origin_is_the_one_that_is_named(
+    results, notice, tmp_path, final, chart, write, part
+):
+    write(results, final, made_from={**made_from(final), part: "other"})
+    why = refused(results, tmp_path / "out", notice).refused[NAMES[chart]]
+    assert f"other {part} than" in why and KEPT in why
+
+
+@pytest.mark.parametrize(("chart", "write"), [(3, answers_file), (4, performance_file)])
+def test_other_settings_under_the_same_name_are_refused(
+    results, notice, tmp_path, final, chart, write
+):
+    config = final.changed(llm={"model": "another-model"}).model_dump()
+    write(results, final, config=config)
+    assert "llm.model" in refused(results, tmp_path / "out", notice).refused[NAMES[chart]]
+
+
+def test_times_with_another_revision_of_a_model_are_refused(results, notice, tmp_path, final):
+    use = {"name": "m", "revision": "b2", "device": "cpu"}
+    performance_file(results, final, models={"embedder": use})
+    assert "revision" in refused(results, tmp_path / "out", notice).refused[NAMES[4]]
+
+
+def test_scores_of_other_answers_than_the_saved_ones_are_refused(results, notice, tmp_path, final):
+    answers = saved_answers(final)
+    answers[7] = answers[7].model_copy(update={"answer": "Changed since."})
+    answers_file(results, final, answers=answers)
+    assert "q7" in refused(results, tmp_path / "out", notice).refused[NAMES[3]]
+
+
+def test_scores_and_times_of_a_setup_that_was_not_kept_are_refused(
+    results, notice, tmp_path, drawn
+):
+    other = load_grid(GRID)[0]
+    # Beside those of the kept setup they are only passed over.
+    answers_file(results, other)
+    scores_file(results, other)
+    make_all(results, tmp_path / "out", notice=notice)
+    for name in (NAMES[3], NAMES[4]):
+        assert KEPT in words(drawn, name).replace("- ", "-")
+    (results / "scores" / f"{KEPT}.tune.scores.json").unlink()
+    performance_file(results, other)
+    error = refused(results, tmp_path / "out", notice)
+    assert list(error.refused) == [NAMES[3], NAMES[4]]
+    for why, file in zip(error.refused.values(), ("tune.scores.json", "performance.json"),
+                         strict=True):  # fmt: skip
+        assert KEPT in why and experiment_id(other) in why and file in why
+
+
+def test_naming_a_setup_does_not_override_the_one_that_was_kept(results, notice, tmp_path):
+    assert len(make_all(results, tmp_path / "out", notice=notice, setup=KEPT)) == 6
+    error = refused(results, tmp_path / "out", notice, setup="fixed-bm25")
+    assert list(error.refused) == [NAMES[3], NAMES[4]]
+    assert all("fixed-bm25" in why and KEPT in why for why in error.refused.values())
+
+
+# --- The trials as the log has them
+
+
+def test_trials_that_the_log_tells_otherwise_are_refused(results, notice, tmp_path, kept_log):
+    log = kept_log.read_text(encoding="utf-8")
+    lines = log.splitlines(keepends=True)
+    changes = {
+        "Kept": log.replace("| yes |", "| no |", 1),
+        "After": log.replace("NDCG@5 0.7950", "NDCG@5 0.7951", 1),
+        "no row": "".join(lines[:-1]),
+        "Change": "".join([*lines[:4], lines[5], lines[4], *lines[6:]]),
+    }
+    for named, text in changes.items():
+        assert text != log, named
+        kept_log.write_text(text, encoding="utf-8")
+        error = refused(results, tmp_path / "out", notice)
+        assert list(error.refused) == [NAMES[2]]
+        assert named in error.refused[NAMES[2]] and "ITERATION_LOG.md" in error.refused[NAMES[2]]
+
+
+def test_a_trial_that_is_gone_from_the_file_is_missed(results, notice, tmp_path):
+    fewer = tmp_path / "trials.yaml"
+    trials = [t.model_dump() for t in load_trials(TRIALS)]
+    save_json(fewer, {"trials": trials[:-1]})  # JSON is YAML too
+    error = refused(results, tmp_path / "out", notice, trials=fewer)
+    assert list(error.refused) == [NAMES[2]] and "bge-reranker-base" in error.refused[NAMES[2]]
+
+
+def test_only_stand_in_trials_may_be_without_a_row(tmp_path, notice, kept_log):
+    write_results(tmp_path / "run-001", log=False)
+    assert "ITERATION_LOG.md" in refused(tmp_path / "run-001", tmp_path / "o", notice).refused[
+        NAMES[2]]  # fmt: skip
+    write_log(kept_log, "run-9", [], "2026-01-02")
+    assert "run-001" in refused(tmp_path / "run-001", tmp_path / "o", notice).refused[NAMES[2]]
+    decisions, _ = write_results(tmp_path / "run-002", stand_in=True, log=False)
+    assert len(make_all(tmp_path / "run-002", tmp_path / "o", notice=notice)) == 6
+    # A row that is there has to be right for stand-in data too.
+    wrong = [decisions[0].model_copy(update={"kept": False})]
+    write_log(tmp_path / "run-002" / "ITERATION_LOG.md", "run-002", wrong, "2026-01-02")
+    assert "Kept" in refused(tmp_path / "run-002", tmp_path / "o", notice).refused[NAMES[2]]
+
+
+# --- What charts.md says
+
+
+def alt_texts(out) -> list[str]:
+    parts = (out / "charts.md").read_text(encoding="utf-8").split("## ")[1:]
+    return [part.split("\n\n", 1)[1].strip() for part in parts]
+
+
+def test_every_alt_text_says_when_the_data_is_stand_in(tmp_path, notice, results):
+    write_results(tmp_path / "run-001", stand_in=True)
+    make_all(tmp_path / "run-001", tmp_path / "made-up", notice=notice)
+    texts = alt_texts(tmp_path / "made-up")
+    assert len(texts) == 6 and all(t.startswith("STAND-IN DATA") for t in texts)
+    make_all(results, tmp_path / "real", notice=notice)
+    assert not any("STAND-IN" in t for t in alt_texts(tmp_path / "real"))
+
+
+def test_no_local_path_reaches_the_file(results, notice, tmp_path):
+    missing = refused(results, tmp_path / "out", notice, trials=tmp_path / "gone.yaml")
+    assert set(missing.refused) == set(NAMES[2:])
+    gone_base = tmp_path / "grid.yaml"
+    gone_base.write_text("base: gone/baseline.yaml\nvary: {}\n", encoding="utf-8")
+    texts = [(tmp_path / "out" / "charts.md").read_text(encoding="utf-8")]
+    refused(results, tmp_path / "out", notice, grid=gone_base)
+    texts.append((tmp_path / "out" / "charts.md").read_text(encoding="utf-8"))
+    for path in [*results.rglob("*.json"), charts.LOG]:
+        kept = path.read_bytes()
+        for broken in (None, b"{"):
+            path.unlink() if broken is None else path.write_bytes(broken)
+            refused(results, tmp_path / "out", notice)
+            texts.append((tmp_path / "out" / "charts.md").read_text(encoding="utf-8"))
+            assert path.name in texts[-1]
+        path.write_bytes(kept)
+    for text in texts:
+        assert str(tmp_path) not in text and str(charts.ROOT) not in text
+    assert "gone.yaml" in texts[0] and "grid.yaml" in texts[1] and "baseline.yaml" in texts[1]
+
+
+@pytest.mark.parametrize(("file", "hit"), [("trials", NAMES[2:]), ("grid", NAMES)])
+def test_malformed_yaml_refuses_the_charts_that_need_it_and_names_the_file(
+    results, notice, tmp_path, file, hit
+):
+    out = tmp_path / "out"
+    make_all(results, out, notice=notice)
+    broken = tmp_path / f"broken-{file}.yaml"
+    broken.write_text("trials:\n  - {change: [\n", encoding="utf-8")
+    error = refused(results, out, notice, **{file: broken})
+    assert list(error.refused) == hit
+    assert all(f"broken-{file}.yaml" in why and "line 3" in why for why in error.refused.values())
+    assert [p.stem for p in error.made] == [n for n in NAMES if n not in hit]
+    assert not any((out / f"{name}.png").exists() for name in hit)
+
+
+# --- How they look
+
+
+def test_no_label_of_the_radar_crosses_its_ring(results, notice, tmp_path, drawn):
+    make_all(results, tmp_path / "out", notice=notice)
+    figure, _ = drawn[NAMES[3]]
+    [radar] = [a for a in figure.axes if a.name == "polar"]
+    (cx, cy), (edge, _) = radar.transData.transform([(0, 0), (0, radar.get_ylim()[1])])
+    renderer = figure.canvas.get_renderer()
+    labels = [t for t in radar.get_xticklabels() if t.get_text()]
+    assert len(labels) == 4
+    for label in labels:
+        box = label.get_window_extent(renderer)
+        near = (min(max(cx, box.x0), box.x1), min(max(cy, box.y0), box.y1))
+        assert math.dist(near, (cx, cy)) > edge - cx + 4, label.get_text()
+
+
+def test_no_marker_at_the_end_of_a_scale_is_cut(results, notice, tmp_path, drawn):
+    make_all(results, tmp_path / "out", notice=notice)
+    for name in (NAMES[3], NAMES[4]):
+        lines = [line for axes in drawn[name][0].axes for line in axes.lines]
+        circles = [line for line in lines if line.get_marker() == "o"]
+        assert circles and not any(line.get_clip_on() for line in circles), name
+
+
+def test_the_numbers_of_the_radar_scale_lie_over_its_lines(results, notice, tmp_path, drawn):
+    make_all(results, tmp_path / "out", notice=notice)
+    [radar] = [a for a in drawn[NAMES[3]][0].axes if a.name == "polar"]
+    numbers = [t for t in radar.texts if t.get_text() in "12345"]
+    assert len(numbers) == 5
+    assert min(t.get_zorder() for t in numbers) > max(line.get_zorder() for line in radar.lines)
+    assert all(t.get_bbox_patch() is not None for t in numbers)
+
+
+def test_the_titles_of_the_timing_panels_are_on_the_left(results, notice, tmp_path, drawn):
+    make_all(results, tmp_path / "out", notice=notice)
+    for axes in drawn[NAMES[4]][0].axes:
+        assert axes.get_title(loc="left") and not axes.get_title(loc="right")
+
+
+def test_the_title_is_bold_and_the_lines_under_it_are_not_and_nothing_is_on_them(
+    results, notice, tmp_path, drawn
+):
+    make_all(results, tmp_path / "out", notice=notice)
+    for name, (figure, texts) in drawn.items():
+        renderer = figure.canvas.get_renderer()
+        title, under = figure.texts[:2]
+        assert title.get_fontweight() == "bold" and under.get_fontweight() == "normal"
+        assert "book edition" in under.get_text() and "book edition" not in title.get_text()
+        boxes = [t.get_window_extent(renderer) for t in (title, under)]
+        assert boxes[0].y0 >= boxes[1].y1, name
+        for text in texts:
+            if text not in (title, under):
+                assert text.get_window_extent(renderer).y1 <= boxes[1].y0, (name, text.get_text())
 
 
 # --- What the real scripts save
@@ -438,9 +746,11 @@ def test_the_files_of_runs_without_models_are_read_and_marked(tmp_path, monkeypa
         )
         assert code == 0
     results = tmp_path / "first"
-    setup = "fixed-bm25"
+    # The kept setup, from the grid of one that the trials end with.
+    grid = results / "final.yaml"
+    [setup] = [experiment_id(s) for s in with_stand_ins(load_grid(grid))]
     answer = script("answer_questions")
-    assert answer.main([str(GRID), setup, *where, "-l", str(folders.labels),
+    assert answer.main([str(grid), setup, *where, "-l", str(folders.labels),
                         "-o", str(results / "answers"), "--fake"]) == 0  # fmt: skip
     [saved] = (results / "answers").glob("*.json")
     assert load_answers(saved).setup == setup
@@ -448,12 +758,15 @@ def test_the_files_of_runs_without_models_are_read_and_marked(tmp_path, monkeypa
         [str(saved), *where, "-o", str(results / "scores"), "--fake"]
     ) == 0  # fmt: skip
     measure = script("measure_performance")
-    measure.main([str(GRID), setup, *where, "--runs", str(results / f"{setup}.json"),
+    measure.main([str(grid), setup, *where, "--runs", str(results / f"{setup}.json"),
                   str(tmp_path / "second" / f"{setup}.json"),
                   "-o", str(results / "performance.json"), "--fake"])  # fmt: skip
     assert len(make_all(results, tmp_path / "out", notice=notice, trials=weights)) == 6
     for name in NAMES:
         assert "STAND-IN" in words(drawn, name), name
+    log = results / "ITERATION_LOG.md"
+    log.write_text(log.read_text(encoding="utf-8").replace("retriever.alpha 0", "alpha 0", 1))
+    assert "Change" in refused(results, tmp_path / "out", notice, trials=weights).refused[NAMES[2]]
 
 
 def test_the_script_says_what_was_refused(results, notice, tmp_path, capsys):
@@ -478,7 +791,7 @@ def test_a_figure_that_a_file_lacks_is_named_and_not_guessed(
     assert message in why and ".json" in why
 
 
-def test_times_without_every_part_are_refused(results, notice, tmp_path):
-    performance_file(results, load_grid(GRID)[0], seconds_per_question={})
+def test_times_without_every_part_are_refused(results, notice, tmp_path, final):
+    performance_file(results, final, seconds_per_question={})
     error = refused(results, tmp_path / "out", notice)
     assert list(error.refused) == [NAMES[4]] and "total" in error.refused[NAMES[4]]

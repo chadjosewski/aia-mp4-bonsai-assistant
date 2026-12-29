@@ -1,7 +1,7 @@
 """Answer the questions with one setup of a grid, and save the answers to be scored.
 
 uv run python scripts/answer_questions.py config/experiments/grid.yaml SETUP -p data/papers/
-    -q data/questions/ -l data/labels/ -o results/answers/ [--fake | --paid]
+    -q data/questions/ -l data/labels/ -o results/run-001/answers/ [--fake | --paid]
     [--half held_out | --not-covered FILE]
 
 Without --fake or --paid nothing is sent: it prints what a paid run would send. The tuning half is

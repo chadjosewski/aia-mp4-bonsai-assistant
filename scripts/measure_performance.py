@@ -1,15 +1,15 @@
 """Measure the final setup's speed, memory and index size, and check that its two runs agree.
 
 uv run python scripts/measure_performance.py config/experiments/grid.yaml SETUP -p data/papers/
-    -q data/questions/ --runs results/A/SETUP.json results/B/SETUP.json
-    -o results/performance.json [--fake | --paid]
+    -q data/questions/ --runs results/run-001/SETUP.json results/run-002/SETUP.json
+    -o results/run-001/performance.json [--fake | --paid]
 
 It builds the index from the PDFs without any cache, then answers the tuning questions one by one,
 timing the search and the rest apart. Without --fake or --paid nothing is sent: it prints what a
 paid run would send. A measurement that stops is not saved and starts again from the beginning,
 since times taken on two occasions do not make one measurement. --runs are two saved results of the
 setup, from evaluate.py. The exit code is 1 if they differ by more than 5% in a metric, or if any
-question takes longer than the target.
+question takes longer than the target. The charts read the file from the folder of the first run.
 """
 
 import argparse
@@ -25,7 +25,7 @@ from mp4.base import BaseLLM
 from mp4.config import Settings
 from mp4.experiment import _machine, _models, experiment_id, load_grid, load_result
 from mp4.files import save_json
-from mp4.inputs import index_fingerprint
+from mp4.inputs import index_fingerprint, questions_fingerprint
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.load import PdfError, document_id
 from mp4.performance import Spread, ask_all, gpu_peaks, index_bytes, process_peak
@@ -102,13 +102,17 @@ def _run(args: argparse.Namespace) -> int:
     llm = _StandIn() if args.fake else None
     if args.paid:  # before the slow work: a missing key should show at once
         llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE))
-    repeat, index = _compared(args.runs, settings)
+    repeat, made_from = _compared(args.runs, settings)
+    questions = load_questions(args.questions, "tune")
+    if questions_fingerprint(questions) != made_from["questions"]:
+        raise ValueError("the runs were scored on other questions than these")
 
     paths = sorted(p for p in args.papers.iterdir() if p.suffix.lower() == ".pdf")
     chunker = build_stand_in_chunker(settings) if args.fake else None
     pipeline, report = Pipeline.ingest(paths, settings, chunker)
     documents = documents_fingerprint(document_id(p.read_bytes()) for p in paths)
-    if index_fingerprint(settings, documents, chunks_fingerprint(pipeline.chunks)) != index:
+    index = index_fingerprint(settings, documents, chunks_fingerprint(pipeline.chunks))
+    if index != made_from["index"]:
         raise ValueError(
             "the runs were made from other PDFs or passages than these, so their scores are not "
             "those of the index that is measured"
@@ -119,8 +123,7 @@ def _run(args: argparse.Namespace) -> int:
         f"loading the models included. The index is {size / 1e6:.1f} MB."
     )
 
-    questions = [q.question for q in load_questions(args.questions, "tune")]
-    need = estimate([Asked(str(n), q) for n, q in enumerate(questions)], pipeline)
+    need = estimate([Asked(q.id, q.question) for q in questions], pipeline)
     print(
         f"{len(questions)} questions: {need.calls} calls, about {need.tokens:,} input tokens to "
         f"{settings.llm.model}, at 4 characters a token.\nAn answer whose citations do not hold up "
@@ -130,7 +133,7 @@ def _run(args: argparse.Namespace) -> int:
         print("Nothing was sent. Add --paid to measure the answers, or --fake to try the run.")
         return 0
 
-    times = ask_all(questions, pipeline, llm)
+    times = ask_all([q.question for q in questions], pipeline, llm)
     spreads = {part: Spread.of(getattr(times, part)) for part in ("retrieval", "answer", "total")}
     memory = {"process": process_peak(), "gpu": gpu_peaks()}
     save_json(
@@ -150,6 +153,8 @@ def _run(args: argparse.Namespace) -> int:
             },
             "index_bytes": size,
             "questions": len(questions),
+            "question_ids": [q.id for q in questions],
+            "made_from": made_from,  # what the first run was, to tell which results these fit
             "failed": times.failed,
             "seconds_per_question": {part: s.model_dump() for part, s in spreads.items()},
             "peak_memory_bytes": memory,
@@ -167,8 +172,8 @@ def _run(args: argparse.Namespace) -> int:
     return 0 if repeat.passed and in_time else 1
 
 
-def _compared(runs: list[Path], settings: Settings) -> tuple[Repeat, str]:
-    """How the two runs compare, and the fingerprint of the index that both searched."""
+def _compared(runs: list[Path], settings: Settings) -> tuple[Repeat, dict[str, str]]:
+    """How the two runs compare, and the fingerprints of what both were made from."""
     first, second = map(load_result, runs)
     for path, result in zip(runs, (first, second), strict=True):
         if result.config != settings:
@@ -180,7 +185,7 @@ def _compared(runs: list[Path], settings: Settings) -> tuple[Repeat, str]:
             raise ValueError(f"{path} is of the held-out half, which is scored once and not twice")
     if runs[0].read_bytes() == runs[1].read_bytes():  # two runs never take the same time
         raise ValueError(f"{runs[0]} and {runs[1]} are the same run, so they show no repeat")
-    return compare_repeats(*runs), first.made_from["index"]
+    return compare_repeats(*runs), first.made_from
 
 
 def _show(spreads: dict[str, Spread], memory: dict, failed: int, repeat: Repeat) -> bool:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Sequence
+from itertools import zip_longest
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -194,9 +195,57 @@ def figures(metrics: dict[str, float], form: str = ".4f") -> str:
     return ", ".join(f"{_NAMES[name]} {value:{form}}" for name, value in metrics.items())
 
 
+def _clean(cell: str) -> str:
+    return " ".join(cell.replace("|", "/").split())
+
+
 def _row(cells: Sequence[str]) -> str:
-    clean = (" ".join(c.replace("|", "/").split()) for c in cells)
-    return f"| {' | '.join(clean)} |"
+    return f"| {' | '.join(map(_clean, cells))} |"
+
+
+def _cells(run: str, d: Decision) -> list[str]:
+    """A row of the log without its date."""
+    return [
+        run,
+        f"{d.change}, on {d.setup_before}",
+        d.reason,
+        figures(d.before),
+        figures(d.after),
+        figures(d.delta, "+.4f"),
+        "yes" if d.kept else "no",
+    ]
+
+
+_HEADER = [_TITLE, "", _row(_COLUMNS), _row(["---"] * len(_COLUMNS))]
+
+
+def logged(path: Path, run: str) -> list[list[str]]:
+    """The rows of one run, each without its date."""
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    if lines[: len(_HEADER)] != _HEADER:
+        raise ValueError("it is not an iteration log")
+    rows = [
+        [cell.strip() for cell in line.strip().strip("|").split("|")][1:]
+        for line in lines[len(_HEADER) :]
+    ]
+    return [row for row in rows if row and row[0] == _clean(run)]
+
+
+def log_difference(
+    rows: Sequence[Sequence[str]], run: str, decisions: Sequence[Decision]
+) -> str | None:
+    """The first thing that a run's rows say otherwise than these decisions, or None."""
+    # As `write_log` leaves them: a decision that says the same as an earlier one has no row.
+    expected = dict.fromkeys(tuple(map(_clean, _cells(run, d))) for d in decisions)
+    for n, (row, wanted) in enumerate(zip_longest(rows, expected), 1):
+        if row is None:
+            return f"it has no row for {wanted[1]!r}"
+        if wanted is None:
+            return f"its row {n} of the run is a trial that was not found again: {row[1]!r}"
+        for column, said, found in zip_longest(_COLUMNS[1:], row, wanted, fillvalue=""):
+            if said != found:
+                return f"{column} in its row {n} of the run is {said!r}, and now {found!r}"
+    return None
 
 
 def write_log(path: Path, run: str, decisions: Sequence[Decision], date: str) -> int:
@@ -204,33 +253,20 @@ def write_log(path: Path, run: str, decisions: Sequence[Decision], date: str) ->
 
     A row is known by all it says but its date, so a run that is read again adds nothing.
     """
-    header = [_TITLE, "", _row(_COLUMNS), _row(["---"] * len(_COLUMNS))]
     path = Path(path)
-    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else header
-    if lines[: len(header)] != header:
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else _HEADER
+    if lines[: len(_HEADER)] != _HEADER:
         raise ValueError(f"{path} is not an iteration log, so nothing was written to it")
-    there = {line.split(" | ", 1)[-1] for line in lines[len(header) :]}
+    there = {line.split(" | ", 1)[-1] for line in lines[len(_HEADER) :]}
     new = []
     for d in decisions:
-        row = _row(
-            [
-                date,
-                run,
-                f"{d.change}, on {d.setup_before}",
-                d.reason,
-                figures(d.before),
-                figures(d.after),
-                figures(d.delta, "+.4f"),
-                "yes" if d.kept else "no",
-            ]
-        )
+        row = _row([date, *_cells(run, d)])
         if (rest := row.split(" | ", 1)[-1]) not in there:
             there.add(rest)
             new.append(row)
     if new or not path.exists():
-        while lines[-1] == "":
-            lines.pop()
-        save_text(path, "\n".join([*lines, *new]) + "\n")
+        text = "\n".join(lines).rstrip("\n")
+        save_text(path, "\n".join([text, *new]) + "\n")
     return len(new)
 
 

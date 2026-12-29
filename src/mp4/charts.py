@@ -1,6 +1,6 @@
 """Six charts from saved results, each with a line of alt text.
 
-Every number comes from a file that a run saved. A chart whose files are missing or do not fit
+Every number comes from a file that one run saved. A chart whose files are missing or do not fit
 together is refused by name rather than drawn in part, and no held-out figure is ever read into one.
 """
 
@@ -9,20 +9,50 @@ from __future__ import annotations
 import math
 import re
 import textwrap
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from functools import cached_property
 from pathlib import Path
 
+import yaml
 from matplotlib import style
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
+from .answers import AnswerFile, load_answers
 from .config import Settings
-from .experiment import METRICS, ExperimentResult, best, experiment_id, load_grid, load_result, rank
+from .experiment import (
+    METRICS,
+    ExperimentResult,
+    ModelUse,
+    best,
+    experiment_id,
+    load_grid,
+    load_result,
+    rank,
+)
 from .files import save_text
-from .improve import Decision, improve, load_trials, trials_with_stand_ins, with_change
-from .judge import CRITERIA, OVERALL, STAND_IN_JUDGE, TARGET, ScoreFile, load_scores
+from .improve import (
+    Decision,
+    Trial,
+    improve,
+    kept_setup,
+    load_trials,
+    log_difference,
+    logged,
+    trials_with_stand_ins,
+    with_change,
+)
+from .judge import (
+    CRITERIA,
+    OVERALL,
+    STAND_IN_JUDGE,
+    TARGET,
+    ScoreFile,
+    answer_hash,
+    load_scores,
+)
 from .performance import Spread
 from .registry import with_stand_ins
 from .relevance import STAND_IN
@@ -30,6 +60,7 @@ from .relevance import STAND_IN
 ROOT = Path(__file__).resolve().parents[2]
 GRID = ROOT / "config" / "experiments" / "grid.yaml"
 TRIALS = ROOT / "config" / "experiments" / "trials.yaml"
+LOG = ROOT / "ITERATION_LOG.md"
 # The notice beside the PDFs names the book's edition, which no saved result does.
 NOTICES = (ROOT / "data" / "papers" / "NOTICE.md", ROOT / "data" / "sample" / "NOTICE.md")
 
@@ -40,6 +71,7 @@ _NAMES = {"ndcg@5": "NDCG@5", "mrr": "MRR", "recall@5": "Recall@5", "precision@5
 
 # Narrow enough to go on a page as it is, so that 9 points stay 9 points.
 _WIDTH, _DPI = 7.5, 160
+_WARNING = "STAND-IN DATA, made without models: these figures mean nothing"
 _BLUE, _ORANGE, _GREY, _INK = "#2a78d6", "#c2540a", "#8a8984", "#222220"
 
 
@@ -58,23 +90,51 @@ class _Measurement(BaseModel):
     config: Settings
     stand_in: bool
     machine: dict[str, str | int]
+    models: dict[str, ModelUse]
     questions: int
+    question_ids: list[str]
+    made_from: dict[str, str]
     failed: int
     seconds_per_question: dict[str, Spread]
 
 
-def _require(path: Path, held: dict, *names: str) -> None:
-    if missing := [name for name in names if name not in held]:
-        raise ValueError(f"{path} has no {', '.join(missing)}")
+class _Unreadable(ValueError):
+    """A file that is not there or does not load."""
 
 
-def _read[T](path: Path, loader: Callable[[Path], T]) -> T:
+def _shown(path: Path, results: Path) -> str:
+    """A name for the file that says nothing about where on this computer it is."""
+    for base in (results, ROOT):
+        if path.resolve().is_relative_to(base.resolve()):
+            return path.resolve().relative_to(base.resolve()).as_posix()
+    return path.name
+
+
+def _require(name: str, held: Mapping, *keys: str) -> None:
+    if missing := [key for key in keys if key not in held]:
+        raise ValueError(f"{name} has no {', '.join(missing)}")
+
+
+def _why(error: Exception) -> str:
+    """The reason in one line. An error's own text can hold a full path, or no file name at all."""
+    if isinstance(error, OSError):
+        about = f": {Path(error.filename).name}" if error.filename else ""
+        return f"{error.strerror or type(error).__name__}{about}"
+    if isinstance(error, yaml.MarkedYAMLError) and error.problem_mark:
+        return f"{error.problem}, in line {error.problem_mark.line + 1}"
+    if isinstance(error, ValidationError):
+        first = error.errors()[0]
+        return f"{'.'.join(map(str, first['loc']))}: {first['msg']}".removeprefix(": ")
+    return str(error).splitlines()[0]
+
+
+def _read[T](path: Path, name: str, loader: Callable[[Path], T]) -> T:
     if not path.is_file():
-        raise ValueError(f"missing file: {path}")
+        raise _Unreadable(f"missing file: {name}")
     try:
         return loader(path)
-    except (OSError, ValueError) as error:
-        raise ValueError(f"{path} does not load: {str(error).splitlines()[0]}") from error
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise _Unreadable(f"{name} does not load: {_why(error)}") from error
 
 
 # --- The saved files
@@ -84,24 +144,40 @@ class _Source:
     """The files behind the charts, each read when a chart first needs it."""
 
     def __init__(
-        self, root: Path, run: str | None, setup: str | None, grid: Path, trials: Path, edition: str
+        self,
+        root: Path,
+        run: str | None,
+        setup: str | None,
+        grid: Path,
+        trials: Path,
+        log: Path | None,
+        edition: str,
     ):
-        self.root, self.setup, self.edition = Path(root), setup, edition
-        self.trials_file = Path(trials)
-        real = load_grid(grid)
-        stand = with_stand_ins(real)
-        self.folder = self._run_folder(run, [*real, *stand])
-        # A run without models names other embedders, so its files tell it from a real one.
-        only_stand_ins = {experiment_id(s) for s in stand} - {experiment_id(s) for s in real}
-        self.stand_in = any((self.folder / f"{i}.json").is_file() for i in only_stand_ins)
-        self.setups = stand if self.stand_in else real
-        self.marked = self.stand_in  # also set by any result that says it is made up
+        self.root, self.run, self.setup, self.edition = Path(root), run, setup, edition
+        self.grid_file, self.trials_file, self.log_file = Path(grid), Path(trials), log
+        self._marked = False  # set by any result that says it is made up
+        self._results: dict[str, ExperimentResult] = {}
 
-    def _run_folder(self, run: str | None, setups: Sequence[Settings]) -> Path:
-        if run is not None:
-            if not (self.root / run).is_dir():
-                raise ValueError(f"no folder {self.root / run}")
-            return self.root / run
+    def shown(self, path: Path) -> str:
+        return _shown(path, self.root)
+
+    def _load[T](self, path: Path, loader: Callable[[Path], T]) -> T:
+        return _read(path, self.shown(path), loader)
+
+    @cached_property
+    def _both_grids(self) -> tuple[list[Settings], list[Settings]]:
+        """The grid's setups, and the stand-ins for them."""
+        real = self._load(self.grid_file, load_grid)
+        return real, with_stand_ins(real)
+
+    @cached_property
+    def folder(self) -> Path:
+        """The run's own folder. All that is drawn comes from it."""
+        if self.run is not None:
+            if not (self.root / self.run).is_dir():
+                raise ValueError(f"the results have no folder {self.run}")
+            return self.root / self.run
+        setups = [s for grid in self._both_grids for s in grid]
 
         def holds_results(folder: Path) -> bool:
             return any((folder / f"{experiment_id(s)}.json").is_file() for s in setups)
@@ -111,91 +187,232 @@ class _Source:
         found = sorted(p for p in self.root.glob("run-*") if holds_results(p))
         if len(found) > 1:
             names = ", ".join(p.name for p in found)
-            raise ValueError(f"{self.root} has several runs ({names}): name one with --run")
+            raise ValueError(f"the results have several runs ({names}): name one with --run")
         return found[0] if found else self.root
+
+    @cached_property
+    def _names_stand_ins(self) -> bool:
+        # A run without models names other embedders, so its files tell it from a real one.
+        real, stand = ({experiment_id(s) for s in grid} for grid in self._both_grids)
+        return any((self.folder / f"{i}.json").is_file() for i in stand - real)
+
+    @property
+    def marked(self) -> bool:
+        """Whether what was read so far is stand-in data."""
+        return self._marked or self._names_stand_ins
 
     def _result(self, setup: Settings) -> ExperimentResult:
         path = self.folder / f"{experiment_id(setup)}.json"
-        result = _read(path, load_result)
+        name, result = self.shown(path), self._load(path, load_result)
         if result.half != "tune":
-            raise ValueError(f"{path} holds a held-out result, which is not charted")
+            raise ValueError(f"{name} holds a held-out result, which is not charted")
         if result.config != setup:
-            raise ValueError(f"{path} was made with other settings than the grid and trials give")
+            raise ValueError(f"{name} was made with other settings than the grid and trials give")
         if not result.query_results:
-            raise ValueError(f"{path} holds no questions")
-        _require(path, result.metrics, *METRICS)
-        _require(path, result.latency_ms, "median", "p95")
-        self.marked |= result.made_from.get("models") == STAND_IN
+            raise ValueError(f"{name} holds no questions")
+        _require(name, result.metrics, *METRICS)
+        _require(name, result.latency_ms, "median", "p95")
+        self._marked |= result.made_from.get("models") == STAND_IN
+        self._results[experiment_id(setup)] = result
         return result
 
     @cached_property
     def grid(self) -> list[ExperimentResult]:
         """The grid's results, best first."""
-        results = [self._result(s) for s in self.setups]
+        real, stand = self._both_grids
+        results = [self._result(s) for s in (stand if self._names_stand_ins else real)]
         _comparable(results)
         return rank(results)
 
     @cached_property
+    def _trials(self) -> list[Trial]:
+        trials = self._load(self.trials_file, load_trials)
+        return trials_with_stand_ins(trials) if self._names_stand_ins else trials
+
+    @cached_property
     def decisions(self) -> list[Decision]:
         """What the trials decided, worked out again from their saved results as the run did."""
-        trials = _read(self.trials_file, load_trials)
-        if self.stand_in:
-            trials = trials_with_stand_ins(trials)
 
         def score(setup: Settings) -> ExperimentResult:
             result = self._result(setup)
             _comparable([best(self.grid), result])
             return result
 
-        return improve(best(self.grid), trials, score)
+        return improve(best(self.grid), self._trials, score)
+
+    @cached_property
+    def logged_decisions(self) -> list[Decision]:
+        """The decisions, once they are found to be those that the run wrote down."""
+        decisions, run = self.decisions, self.folder.resolve().name
+        path = self.log_file or (self.folder / LOG.name if self.marked else LOG)
+        if self.marked and not path.is_file():
+            return decisions
+        name = self.shown(path)
+        rows = self._load(path, lambda p: logged(p, run))
+        if not rows:
+            if self.marked:
+                return decisions
+            raise ValueError(f"{name} has no row for {run}, so what the trials decided is not sure")
+        if differs := log_difference(rows, run, decisions):
+            raise ValueError(f"{name} tells the trials of {run} otherwise: {differs}")
+        return decisions
 
     @cached_property
     def sweep(self) -> list[ExperimentResult]:
         """The hybrid search of the best setup at each weight that the trials try, lowest first."""
         base = best(self.grid)
-        trials = _read(self.trials_file, load_trials)
-        setups = [with_change(base.config, t) for t in trials if "retriever.alpha" in t.change]
+        setups = [
+            with_change(base.config, t) for t in self._trials if "retriever.alpha" in t.change
+        ]
         unique = {experiment_id(s): s for s in setups}
         if len(unique) < 2:
-            raise ValueError(f"{self.trials_file} tries fewer than two weights")
+            raise ValueError(f"{self.shown(self.trials_file)} tries fewer than two weights")
         results = [self._result(s) for s in unique.values()]
         _comparable([base, *results])
         return sorted(results, key=lambda r: r.config.retriever.alpha)
 
     @cached_property
-    def scores(self) -> ScoreFile:
-        found = sorted(self.root.rglob("*.tune.scores.json"))
-        if self.setup is not None:
-            found = [p for p in found if p.name == f"{self.setup}.tune.scores.json"]
-        if not found:
-            wanted = f"{self.setup or '<setup>'}.tune.scores.json"
-            raise ValueError(f"missing file: no {wanted} under {self.root}")
-        if len(found) > 1:
-            listed = ", ".join(str(p.relative_to(self.root)) for p in found)
+    def final(self) -> ExperimentResult:
+        """The search results of the setup that the trials end with."""
+        try:
+            name = kept_setup(best(self.grid), self.decisions)
+        except ValueError as error:
+            raise ValueError(f"which setup the trials end with is not known: {error}") from error
+        if self.setup not in (None, name):
             raise ValueError(
-                f"several score files ({listed}): name the setup with --setup, and keep one file "
-                "for it"
+                f"--setup names {self.setup}, and the trials end with {name}: only that one is shown"
             )
-        file = _read(found[0], load_scores)
+        return self._results[name]
+
+    def _of_final(self, ending: str) -> Path:
+        """The run's file about the final setup: in its folder, or in one within that."""
+        name = self.final.experiment_id
+
+        def found(pattern: str) -> list[Path]:
+            within = (p for p in self.folder.glob(f"*/{pattern}") if p.parent.name[:4] != "run-")
+            return sorted([*self.folder.glob(pattern), *within])
+
+        paths = found(f"{name}{ending}")
+        if len(paths) > 1:
+            raise ValueError(f"several files for one setup: {', '.join(map(self.shown, paths))}")
+        if paths:
+            return paths[0]
+        where = "the results" if self.folder == self.root else self.shown(self.folder)
+        others = ", ".join(map(self.shown, found(f"*{ending}")))
+        raise ValueError(
+            f"missing file: no {name}{ending} in {where}, and {name} is what the trials end with"
+            + (f". There is only {others}" if others else "")
+        )
+
+    def _refuse_other_setup(self, name: str, setup: str) -> None:
+        if setup != self.final.experiment_id:
+            raise ValueError(
+                f"{name} is of {setup}, and the trials end with {self.final.experiment_id}"
+            )
+
+    def _refuse_other_questions(self, name: str, ids: Sequence[str]) -> None:
+        searched = [q.id for q in self.final.query_results]
+        if len(ids) != len(searched):
+            raise ValueError(
+                f"{name} is of {len(ids)} questions, and the search results of {len(searched)}"
+            )
+        if set(ids) != set(searched):
+            other = min(set(ids) - set(searched) or set(searched) - set(ids))
+            raise ValueError(
+                f"{name} is of other questions than the search results: only one of them has {other}"
+            )
+
+    def _refuse_other_origin(
+        self, name: str, config: Settings, made_from: Mapping[str, str], parts: Sequence[str]
+    ) -> None:
+        final = self.final
+        now, then = _flat(config), _flat(final.config)
+        if other := [
+            f"{key} {now[key]} and not {then[key]}" for key in now if now[key] != then[key]
+        ]:
+            raise ValueError(
+                f"{name} was made with other settings than the search results of "
+                f"{final.experiment_id}: {', '.join(other)}"
+            )
+        # What a file does not say is refused like what it says otherwise.
+        if other := [p for p in parts if made_from.get(p, "") != final.made_from.get(p)]:
+            raise ValueError(
+                f"{name} was made from other {', '.join(other)} than the search results of "
+                f"{final.experiment_id}"
+            )
+
+    @cached_property
+    def scores(self) -> ScoreFile:
+        """The scores of the final setup's answers, held to those answers and its search."""
+        path = self._of_final(".tune.scores.json")
+        name, file = self.shown(path), self._load(path, load_scores)
+        self._refuse_other_setup(name, file.setup)
         if file.asked != "tune":
-            raise ValueError(f"{found[0]} is of the held-out half, which is not charted")
+            raise ValueError(f"{name} is of the held-out half, which is not charted")
         made = file.averages
         if made is None or made.scored < made.answers:
             scored = 0 if made is None else made.scored
             expected = len(file.scores) + len(file.unscored) if made is None else made.answers
             raise ValueError(
-                f"{found[0]} has scores for {scored} of {expected} answers: finish judging first"
+                f"{name} has scores for {scored} of {expected} answers: finish judging first"
             )
-        _require(found[0], made.means, *CRITERIA, OVERALL)
-        _require(found[0], made.above_target, *CRITERIA, OVERALL)
+        _require(name, made.means, *CRITERIA, OVERALL)
+        _require(name, made.above_target, *CRITERIA, OVERALL)
+        self._refuse_other_questions(name, [s.id for s in file.scores])
+        answers = self._answers()
+        given = {a.id: answer_hash(a) for a in answers.answers}
+        if other := [s.id for s in file.scores if s.made_from.get("answer") != given[s.id]]:
+            raise ValueError(
+                f"{name} scores other answers than the run's saved ones, that to {other[0]} first"
+            )
+        return file
+
+    def _answers(self) -> AnswerFile:
+        path = self._of_final(".tune.json")
+        name, file = self.shown(path), self._load(path, load_answers)
+        self._refuse_other_setup(name, file.setup)
+        if file.asked != "tune":
+            raise ValueError(f"{name} is of the held-out half, which is not charted")
+        self._refuse_other_questions(name, [a.id for a in file.answers])
+        # An answer depends on the passages and not on their labels, so its file names no labels.
+        self._refuse_other_origin(
+            name, file.config, file.made_from, ("settings", "index", "models")
+        )
         return file
 
     @cached_property
     def measurement(self) -> _Measurement:
-        path = self.root / "performance.json"
-        measured = _read(path, lambda p: _Measurement.model_validate_json(p.read_bytes()))
-        _require(path, measured.seconds_per_question, "retrieval", "answer", "total")
+        """The times of whole questions with the final setup."""
+        final = self.final
+        path = self.folder / "performance.json"
+        name = self.shown(path)
+        measured = self._load(path, lambda p: _Measurement.model_validate_json(p.read_bytes()))
+        _require(name, measured.seconds_per_question, "retrieval", "answer", "total")
+        self._refuse_other_setup(name, measured.setup)
+        if measured.questions != len(final.query_results):
+            raise ValueError(
+                f"{name} is of {measured.questions} questions, and the search results of "
+                f"{len(final.query_results)}"
+            )
+        self._refuse_other_questions(name, measured.question_ids)
+        parts = ("settings", "questions", "labels", "index", "models")
+        self._refuse_other_origin(name, measured.config, measured.made_from, parts)
+        for role, use in measured.models.items():
+            before = final.models.get(role)
+            if before is None or before.revision != use.revision:
+                raise ValueError(f"{name} was measured with another revision of the {role}")
         return measured
+
+
+def _flat(settings: Settings) -> dict[str, object]:
+    """Each value of the settings under its name, as in "retriever.alpha"."""
+    flat = {}
+    for section, values in settings.model_dump().items():
+        if isinstance(values, dict):
+            flat |= {f"{section}.{name}": value for name, value in values.items()}
+        else:
+            flat[section] = values
+    return flat
 
 
 def _comparable(results: Sequence[ExperimentResult]) -> None:
@@ -235,18 +452,29 @@ def _figure(
 ) -> Figure:
     figure = Figure(figsize=(_WIDTH, height), dpi=_DPI, layout="constrained")
     FigureCanvasAgg(figure)
-    head = [title, about, f"book edition {source.edition}"]
+    lines = [about, f"book edition {source.edition}"]
     if stand_in:
-        head.insert(0, "STAND-IN DATA, made without models: these figures mean nothing")
-    figure.suptitle(
-        "\n".join(textwrap.fill(line, 80) for line in head),
-        x=0.01, ha="left", fontsize=11, color=_INK,
-    )  # fmt: skip
+        lines.insert(0, _WARNING)
+    top, gap = 1.0, 0.05  # where the next text starts, and the inches between two
+    for text, width, weight in ((title, 68, "bold"), ("\n".join(lines), 82, "normal")):
+        filled = "\n".join(textwrap.fill(line, width) for line in text.split("\n"))
+        drawn = figure.text(
+            0.01, top - gap / height, filled, va="top", fontsize=11 if weight == "bold" else 10,
+            fontweight=weight, color=_INK, linespacing=1.3,
+        )  # fmt: skip
+        drawn.set_in_layout(False)
+        top = figure.transFigure.inverted().transform(drawn.get_window_extent())[0][1]
+    # The layout makes room for one title of one weight only, so the panels are kept off these.
+    figure.get_layout_engine().set(rect=(0, 0, 1, top - gap / height))
     figure.supxlabel(
         "\n".join(textwrap.fill(note, 92) for note in notes),
         x=0.01, ha="left", fontsize=9, color=_INK,
     )  # fmt: skip
     return figure
+
+
+def _alt(text: str, stand_in: bool) -> str:
+    return f"{_WARNING}. {text}" if stand_in else text
 
 
 def _save(figure: Figure, path: Path) -> None:
@@ -322,7 +550,7 @@ def _heatmap(source: _Source) -> tuple[Figure, str]:
         f"Table coloured by value: four retrieval metrics for {len(results)} setups over "
         f"{_n(results)} tuning-half questions. NDCG@5, best first: {_listed(results, 'ndcg@5')}."
     )
-    return figure, alt
+    return figure, _alt(alt, source.marked)
 
 
 def _dimension_groups(results: Sequence[ExperimentResult]) -> list[tuple[str, list]]:
@@ -354,7 +582,7 @@ def _dimensions(source: _Source) -> tuple[Figure, str]:
         y += 1
     figure = _figure(
         9.6,
-        "What each choice is worth: mean of each metric over the setups that share it",
+        "What each choice is worth: means over the setups that share it",
         f"Grid of {len(results)} setups, each a mean over {_n(results)} tuning-half questions",
         [
             (
@@ -391,7 +619,7 @@ def _dimensions(source: _Source) -> tuple[Figure, str]:
         f"Bar charts of mean metrics by chunker, kind of search and embedder, over {_n(results)} "
         f"tuning-half questions. {' '.join(said)}"
     )
-    return figure, alt
+    return figure, _alt(alt, source.marked)
 
 
 def _limits(values: Sequence[float]) -> tuple[float, float]:
@@ -415,7 +643,7 @@ def _short(change: str) -> str:
 
 
 def _before_after(source: _Source) -> tuple[Figure, str]:
-    decisions = source.decisions
+    decisions = source.logged_decisions
     count, number = len(decisions), _n(source.grid)
     figure = _figure(
         max(5.0, 3.0 + 0.95 * count),
@@ -495,17 +723,17 @@ def _before_after(source: _Source) -> tuple[Figure, str]:
         for n, d in enumerate(decisions, 1)
     )
     alt = f"Before and after for {count} trials over {number} tuning-half questions. {steps}"
-    return figure, alt
+    return figure, _alt(alt, source.marked)
 
 
 def _radar(source: _Source) -> tuple[Figure, str]:
     file = source.scores
     made = file.averages
-    stand_in = file.judge == STAND_IN_JUDGE
+    stand_in = source.marked or file.judge == STAND_IN_JUDGE
     figure = _figure(
         4.8,
-        f"Answer scores from 1 to 5 for {file.setup}",
-        f"Means over the answers to {made.answers} tuning-half questions",
+        "Answer scores from 1 to 5 for the setup that the trials end with",
+        f"{file.setup}\nMeans over the answers to {made.answers} tuning-half questions",
         [
             (
                 f"Scored by {file.judge}. The score file does not say whether that judge agrees with "
@@ -522,7 +750,7 @@ def _radar(source: _Source) -> tuple[Figure, str]:
     means = [made.means[c] for c in CRITERIA]
     angles = [2 * math.pi * n / len(CRITERIA) for n in range(len(CRITERIA))]
     closed = [*angles, angles[0]]
-    radar.plot(closed, [*means, means[0]], color=_BLUE, linewidth=2, marker="o")
+    radar.plot(closed, [*means, means[0]], color=_BLUE, linewidth=2, marker="o", clip_on=False)
     radar.fill(closed, [*means, means[0]], color=_BLUE, alpha=0.15)
     ring = [2 * math.pi * n / 200 for n in range(201)]
     radar.plot(ring, [TARGET] * len(ring), color=_INK, linestyle="--", linewidth=1)
@@ -539,10 +767,19 @@ def _radar(source: _Source) -> tuple[Figure, str]:
     names = [c.replace("_", "\n").capitalize() for c in CRITERIA]
     radar.set_xticks(angles, names)
     radar.set_ylim(0, 5)
-    radar.set_yticks([1, 2, 3, 4, 5])
-    radar.set_rlabel_position(225)
+    radar.set_yticks([1, 2, 3, 4, 5], [])
+    ground = {"facecolor": "white", "edgecolor": "none", "pad": 1}
+    for level in range(1, 6):  # over the lines, which could run through a number
+        radar.text(
+            5 * math.pi / 4, level, str(level), ha="center", va="center", fontsize=9,
+            color=_INK, bbox=ground, zorder=5,
+        )  # fmt: skip
     radar.tick_params(labelsize=9)
-    radar.tick_params(axis="x", pad=12)
+    # Each name starts at the ring and runs away from it.
+    radar.tick_params(axis="x", pad=2)
+    sides = (("left", "center"), ("center", "bottom"), ("right", "center"), ("center", "top"))
+    for label, (across, up) in zip(radar.get_xticklabels(), sides, strict=True):
+        label.set(ha=across, va=up)
     table.axis("off")
     rows = [(c.replace("_", " ").capitalize(), c) for c in CRITERIA] + [("All four", OVERALL)]
     for n, (label, key) in enumerate(rows):
@@ -557,11 +794,12 @@ def _radar(source: _Source) -> tuple[Figure, str]:
         f"Radar chart of the judge's mean scores for {file.setup} over {made.answers} "
         f"tuning-half questions, against a target above {TARGET}: {said}."
     )
-    return figure, alt
+    return figure, _alt(alt, stand_in)
 
 
 def _latency(source: _Source) -> tuple[Figure, str]:
     results, measured = source.grid, source.measurement
+    stand_in = source.marked or measured.stand_in
     number = _n(results)
     machines = {
         tuple(sorted((k, v) for k, v in m.items() if k != "device"))
@@ -570,7 +808,7 @@ def _latency(source: _Source) -> tuple[Figure, str]:
     notes = [
         (
             "Top: the time of one search, for every setup of the grid. Bottom: the time of one "
-            "question from start to answer, for one setup. The target is for the bottom only."
+            "question from start to answer, for the setup that the trials end with. The target is for the bottom only."
         ),
         (
             f"{measured.failed} of the {measured.questions} measured questions got no answer; their "
@@ -581,12 +819,12 @@ def _latency(source: _Source) -> tuple[Figure, str]:
         notes.append("The times were taken on different machines, so they do not compare.")
     figure = _figure(
         4.8 + 0.3 * len(results),
-        "Time taken: search by setup, and a whole question for one setup",
+        "Time taken: search by setup, and a whole question for the final one",
         f"{number} tuning-half questions for search, {measured.questions} tuning-half questions "
         "for whole answers",
         notes,
         source,
-        source.marked or measured.stand_in,
+        stand_in,
     )
     top, bottom = figure.subplots(2, 1, height_ratios=[len(results), 5])
     ordered = sorted(results, key=lambda r: (r.latency_ms["median"], r.experiment_id))
@@ -594,7 +832,7 @@ def _latency(source: _Source) -> tuple[Figure, str]:
     for y, r in enumerate(ordered):
         median, p95 = r.latency_ms["median"], r.latency_ms["p95"]
         top.plot([median, p95], [y, y], color=_GREY, linewidth=1.5)
-        top.plot(median, y, marker="o", color=_BLUE, markersize=7)
+        top.plot(median, y, marker="o", color=_BLUE, markersize=7, clip_on=False, zorder=3)
         top.plot(p95, y, marker="|", color=_INK, markersize=11, markeredgewidth=2)
         top.text(
             1.03, y, f"{median:.1f} / {p95:.1f}", transform=top.get_yaxis_transform(),
@@ -605,7 +843,7 @@ def _latency(source: _Source) -> tuple[Figure, str]:
     top.set_xlim(0, limit * 1.05)
     top.set_title(
         "Search, ms: median (circle) and 95th percentile (bar),\nprinted as median / p95",
-        fontsize=10, loc="right",
+        fontsize=10, loc="left",
     )  # fmt: skip
     _plain_axes(top)
 
@@ -613,7 +851,10 @@ def _latency(source: _Source) -> tuple[Figure, str]:
     spreads = [measured.seconds_per_question[p] for p in parts]
     for y, s in enumerate(spreads):
         bottom.barh(y, s.mean, height=0.6, color=_BLUE)
-        bottom.plot(s.median, y, marker="o", color="white", markeredgecolor=_INK, markersize=6)
+        bottom.plot(
+            s.median, y, marker="o", color="white", markeredgecolor=_INK, markersize=6,
+            clip_on=False, zorder=3,
+        )  # fmt: skip
         bottom.plot(s.worst, y, marker="|", color=_INK, markersize=16, markeredgewidth=2)
         bottom.text(
             1.03, y, f"{s.mean:.2f} / {s.median:.2f} / {s.worst:.2f}",
@@ -628,7 +869,7 @@ def _latency(source: _Source) -> tuple[Figure, str]:
     bottom.set_title(
         f"{_wrap(measured.setup, 48)}\nSeconds: mean (bar), median (circle), worst (line),\n"
         "printed as mean / median / worst",
-        fontsize=10, loc="right",
+        fontsize=10, loc="left",
     )  # fmt: skip
     _plain_axes(bottom)
 
@@ -644,7 +885,7 @@ def _latency(source: _Source) -> tuple[Figure, str]:
         f"for {measured.setup} as mean/median/worst, over {measured.questions} questions: {whole}; "
         f"target at most {TARGET_S:g} s."
     )
-    return figure, alt
+    return figure, _alt(alt, stand_in)
 
 
 def _sweep(source: _Source) -> tuple[Figure, str]:
@@ -695,7 +936,7 @@ def _sweep(source: _Source) -> tuple[Figure, str]:
         f"Line charts of each metric against the hybrid weight alpha, over {_n(results)} "
         f"tuning-half questions. {' '.join(said)}"
     )
-    return figure, alt
+    return figure, _alt(alt, source.marked)
 
 
 _CHARTS = {
@@ -710,7 +951,7 @@ _CHARTS = {
 
 def _edition(notice: Path | None) -> str:
     path = Path(notice) if notice else next((p for p in NOTICES if p.is_file()), NOTICES[0])
-    text = _read(path, lambda p: p.read_text(encoding="utf-8"))
+    text = _read(path, str(path), lambda p: p.read_text(encoding="utf-8"))
     if found := re.search(r"version (v\d+(?:\.\d+)*)", text):
         return found[1]
     raise ValueError(f"{path} does not name the book's version")
@@ -724,16 +965,21 @@ def make_all(
     setup: str | None = None,
     grid: Path = GRID,
     trials: Path = TRIALS,
+    log: Path | None = None,
     notice: Path | None = None,
 ) -> list[Path]:
     """Draw the six charts into `out_dir`, with their alt text in charts.md, and list them.
 
-    `run` names the folder under `results_dir` with the grid's and trials' results, and `setup` the
-    one whose answer scores are shown; each is needed only if there is more than one. A chart that
-    cannot be drawn raises ChartsRefused, after the others are drawn.
+    `run` names the folder under `results_dir` that everything is read from, and is needed only if
+    there is more than one. The answer scores and the times of whole questions are those of the
+    setup that the trials end with; `setup` only makes sure which one that is. `log` is the
+    iteration log, if not the kept one. A chart that cannot be drawn raises ChartsRefused, after
+    the others are drawn.
     """
     edition = _edition(notice)
-    source = _Source(results_dir, run, setup, grid, trials, edition)
+    source = _Source(results_dir, run, setup, grid, trials, log, edition)
+    with suppress(_Unreadable):  # a grid file that does not load is refused chart by chart
+        _ = source.folder  # an unclear run stops here, before an earlier chart is removed
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     made, refused, alts = [], {}, ["# Charts", "", f"Book edition {edition}.", ""]
