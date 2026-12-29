@@ -75,7 +75,10 @@ def test_each_trial_changes_the_setup_kept_so_far():
 
 def test_a_change_to_what_is_there_already_is_a_tie():
     [decision] = improve(scored(), [alpha(0.5)], lambda s: scored(s))
-    assert not decision.kept and decision.change == "retriever.alpha 0.5 as it was"
+    assert not decision.kept and decision.change == "retriever.alpha 0.5, as it was"
+    dense, equal = scored(BASE), {"retriever.kind": "hybrid", "retriever.alpha": 0.5}
+    [decision] = improve(dense, [Trial(change=equal, reason="r")], lambda s: scored(s))
+    assert decision.change == "retriever.kind dense to hybrid, retriever.alpha 0.5"
 
 
 @pytest.mark.parametrize("side", ["before", "after"])

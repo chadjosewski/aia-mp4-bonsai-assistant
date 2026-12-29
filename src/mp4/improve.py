@@ -130,8 +130,12 @@ def _described(trial: Trial, before: Settings, after: Settings) -> str:
         return "none" if found is None else found
 
     values = {key: (value(before, key), value(after, key)) for key in trial.change}
-    changed = [f"{key} {old} to {new}" for key, (old, new) in values.items() if old != new]
-    return ", ".join(changed or [f"{key} {new} as it was" for key, (_, new) in values.items()])
+    words = [
+        f"{key} {new}" if old == new else f"{key} {old} to {new}"
+        for key, (old, new) in values.items()
+    ]
+    nothing = all(old == new for old, new in values.values())
+    return ", ".join(words) + (", as it was" if nothing else "")
 
 
 def improve(
