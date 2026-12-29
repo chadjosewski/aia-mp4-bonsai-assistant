@@ -877,6 +877,59 @@ def test_a_held_out_run_that_stops_says_that_it_was_used(
     assert "continues" not in error
 
 
+def held_open(monkeypatch, path: Path, *, after: int = 0, times: int = 10**9) -> None:
+    """As on Windows while another process has the file: reads fail once `after` have gone well."""
+    monkeypatch.setattr("mp4.files.REPLACE_WAIT_S", 0.05)
+    calls = []
+
+    def guarded(real):
+        def read(self, *args, **kwargs):
+            if self == path:
+                calls.append(self)
+                if after < len(calls) <= after + times:
+                    raise PermissionError(13, "Access is denied", str(self))
+            return real(self, *args, **kwargs)
+
+        return read
+
+    for name in ("read_bytes", "read_text"):
+        monkeypatch.setattr(Path, name, guarded(getattr(Path, name)))
+
+
+def test_the_list_of_runs_is_read_again_while_another_process_holds_it(
+    ready, evaluate, monkeypatch
+):
+    held_open(monkeypatch, ready.guard, times=2)
+    assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 0
+    assert len(runs(ready)) == 1
+
+
+def test_a_list_of_runs_that_cannot_be_read_stops_the_run_in_plain_words(
+    ready, evaluate, monkeypatch, capsys
+):
+    with monkeypatch.context() as patch:
+        held_open(patch, ready.guard)
+        assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 1
+    error = capsys.readouterr().err
+    assert "runs.json cannot be read" in error and "Access is denied" in error
+    assert "held-out half is as it was" in error and runs(ready) == []
+
+
+def test_a_stopped_run_does_not_guess_when_the_list_cannot_be_read(
+    ready, evaluate, monkeypatch, capsys
+):
+    def stops(*args, **kwargs):
+        raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(held_out_module, "run", stops)
+    with monkeypatch.context() as patch:
+        held_open(patch, ready.guard, after=3)  # the script's read and the run's own two
+        assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 1
+    error = capsys.readouterr().err
+    assert "out of memory" in error and "Look in it" in error and "not recorded" not in error
+    assert len(runs(ready)) == 1
+
+
 def test_a_stopped_grid_still_says_that_it_can_go_on(
     folders, evaluate, tmp_path, monkeypatch, capsys
 ):

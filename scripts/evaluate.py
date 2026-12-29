@@ -29,6 +29,7 @@ from mp4.experiment import (
     rank,
     run_grid,
 )
+from mp4.files import retried
 from mp4.heldout import heldout
 from mp4.inputs import Inputs
 from mp4.load import PdfError
@@ -70,8 +71,18 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):  # a redirected Windows stream is not UTF-8
             stream.reconfigure(errors="replace")
+    before = None
+    if args.held_out:
+        try:
+            before = _recorded()
+        except OSError as error:
+            print(
+                f"Error: {GUARD} cannot be read: {error}\nNo question was asked, so the held-out "
+                "half is as it was. Close what has the file open and try again.",
+                file=sys.stderr,
+            )
+            return 1
     code = 1
-    before = _recorded() if args.held_out else None
     try:
         return _run(args)
     except ModuleNotFoundError as error:
@@ -89,11 +100,23 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _recorded() -> bytes | None:
-    return GUARD.read_bytes() if GUARD.exists() else None
+    try:
+        return retried(GUARD.read_bytes)
+    except FileNotFoundError:
+        return None
 
 
 def _say_whether_it_counts(before: bytes | None) -> None:
-    if _recorded() == before:
+    try:
+        now = _recorded()
+    except OSError as error:
+        print(
+            f"Whether this run was recorded is not known, because {GUARD} cannot be read: {error}\n"
+            "Look in it before anything else is run on the held-out half.",
+            file=sys.stderr,
+        )
+        return
+    if now == before:
         print("This run was not recorded, so the held-out half is as it was.", file=sys.stderr)
     else:
         print(
