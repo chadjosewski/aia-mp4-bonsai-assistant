@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Literal, NamedTuple
@@ -18,7 +19,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from .answers import AnswerFile, AnswersMismatch, SavedAnswer, restore
+from .answers import REPEATS, AnswerFile, AnswersMismatch, SavedAnswer, restore
 from .base import BaseLLM
 from .files import save_json
 from .llm import BadReply, LLMError, Refused
@@ -34,6 +35,7 @@ CRITERIA = ("relevance", "accuracy", "completeness", "citation_quality")
 OVERALL = "overall"
 TARGET = 4  # an average, or a score, has to be above it; exactly 4 is not
 MIN_AGREEMENT = 0.80
+MIN_UNCOVERED = 10  # questions the book does not answer, for their share to say anything
 MIN_DECLINED = 0.90  # of the questions the book does not answer, every time they are asked
 ATTEMPTS = 3  # at one answer, before it is left without scores
 ASK_AGAIN = "Your previous reply was rejected: {problem}. Give all four scores and the reasons."
@@ -367,7 +369,8 @@ class Declines(NamedTuple):
 
     @property
     def passed(self) -> bool:
-        return self.declined >= MIN_DECLINED * self.questions
+        enough = self.questions >= MIN_UNCOVERED
+        return enough and self.declined >= MIN_DECLINED * self.questions
 
 
 def declines(answers: AnswerFile) -> Declines:
@@ -379,6 +382,9 @@ def declines(answers: AnswerFile) -> Declines:
             f"only {len(answers.answers)} of {answers.expected} answers are there: finish that run "
             "first"
         )
+    times = Counter(ident for ident, _ in {(a.id, a.repeat) for a in answers.answers})
+    if short := [ident for ident, n in times.items() if n < REPEATS]:
+        raise AnswersMismatch(f"{', '.join(short)} was not asked {REPEATS} times")
     wrong: dict[str, list[str]] = {}
     for a in answers.answers:
         if not a.declined:

@@ -38,6 +38,7 @@ from mp4.judge import (
     CRITERIA,
     LEFT_OUT,
     MIN_AGREEMENT,
+    MIN_UNCOVERED,
     PROMPT,
     PROMPTS,
     STAND_IN_JUDGE,
@@ -235,6 +236,8 @@ def _count_declines(answers: AnswerFile) -> int:
         f"{found.declined} of {found.questions} questions that the book does not answer were "
         f"declined every time: {'pass' if found.passed else 'MISS'}"
     )
+    if found.questions < MIN_UNCOVERED:
+        print(f"  The check needs at least {MIN_UNCOVERED} questions.")
     for ident, what in found.wrong.items():
         print(f"  {ident}: {what}")
     return 0 if found.passed else 1

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .base import BaseEmbedder, BaseReranker
+from .base import BaseChunker, BaseEmbedder, BaseReranker
 from .config import Settings
 from .load import PdfError, load_pdf
 from .registry import build, build_chunker, build_embedder, build_reranker
@@ -54,13 +54,18 @@ class Pipeline:
         self.reranker = reranker
 
     @classmethod
-    def ingest(cls, paths: list[Path], settings: Settings) -> tuple["Pipeline", IngestReport]:
-        """Index the PDFs. A file that cannot be used is reported and the rest carry on."""
+    def ingest(
+        cls, paths: list[Path], settings: Settings, chunker: BaseChunker | None = None
+    ) -> tuple["Pipeline", IngestReport]:
+        """Index the PDFs. A file that cannot be used is reported and the rest carry on.
+
+        `chunker` is a stand-in for the one that the settings name, for a run without models.
+        """
         started = time.perf_counter()
         # Built first, so that a missing package or key stops the run before the slow work.
         reranker = build_reranker(settings)
         embedder = None if settings.retriever.kind == "bm25" else build_embedder(settings)
-        chunker = build_chunker(settings, embedder)
+        chunker = chunker or build_chunker(settings, embedder)
 
         chunks: list[Chunk] = []
         ingested: list[str] = []

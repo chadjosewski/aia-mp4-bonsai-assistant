@@ -368,6 +368,14 @@ def test_questions_the_book_does_not_answer_are_right_only_when_always_declined(
         declines(answers(*made, asked="not_covered", expected=33))
 
 
+def test_too_few_uncovered_questions_or_repeats_are_no_check():
+    nine = [saved(n, repeat=r, **DECLINED) for n in range(9) for r in (1, 2, 3)]
+    assert not declines(answers(*nine, asked="not_covered")).passed
+    once = [saved(n, repeat=1, **DECLINED) for n in range(10)]
+    with pytest.raises(AnswersMismatch, match="q00.*3 times"):
+        declines(answers(*once, asked="not_covered"))
+
+
 # --- The author's sheet
 
 openpyxl = pytest.importorskip("openpyxl")
