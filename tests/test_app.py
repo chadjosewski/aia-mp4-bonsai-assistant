@@ -1,0 +1,627 @@
+"""The web page, run without a browser on invented PDFs, a stand-in embedder and a fake model."""
+
+import importlib.util
+import json
+import logging
+import shutil
+import sys
+import threading
+from pathlib import Path
+
+import pymupdf
+import pytest
+import yaml
+from streamlit.testing.v1 import AppTest
+
+from mp4 import chunking, llm, pipeline
+from mp4.answer import DraftAnswer
+from mp4.llm import CapReached, FakeLLM, LLMError, MeterError
+
+ROOT = Path(__file__).parents[1]
+WALLS = "018-walls.pdf"
+DOORS = "019-doors.pdf"
+BOOK = {WALLS: "A wall type holds a material layer set.", DOORS: "A door fills an opening."}
+QUESTION = "what does a wall type hold"
+KEY = "sk-invented-key"
+
+
+def pdf(text: str | None, title: str = "") -> bytes:
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        if text:
+            page.insert_text((72, 72), text)
+        doc.set_metadata({"title": title})
+        return doc.tobytes()
+
+
+def covered(text: str = "It holds a material layer set [1].") -> DraftAnswer:
+    return DraftAnswer(answer=text, covered=True)
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    monkeypatch.setattr(chunking, "count_tokens", lambda text: len(text.split()))
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+
+
+@pytest.fixture
+def root(tmp_path) -> Path:
+    """A copy of the project that holds only what the page reads, with an invented book."""
+    root = tmp_path / "project"
+    (root / "config").mkdir(parents=True)
+    shutil.copy(ROOT / "app.py", root)
+    baseline = yaml.safe_load((ROOT / "config" / "baseline.yaml").read_text(encoding="utf-8"))
+    baseline["embedder"]["model"] = "hash-bow-64"
+    (root / "config" / "baseline.yaml").write_text(yaml.safe_dump(baseline), encoding="utf-8")
+    book = yaml.safe_load((ROOT / "config" / "book.yaml").read_text(encoding="utf-8"))
+    book |= {
+        "url": "https://book.example/",
+        "edition": "v9.8.7",
+        "chapters": {WALLS: "part-3/018/", DOORS: "part-3/019/"},
+    }
+    (root / "config" / "book.yaml").write_text(yaml.safe_dump(book), encoding="utf-8")
+    papers = root / "data" / "papers"
+    papers.mkdir(parents=True)
+    for (name, text), title in zip(BOOK.items(), ["18. Walls", "19. Doors"], strict=True):
+        (papers / name).write_bytes(pdf(text, title))
+    (papers / "NOTICE.md").write_text("Made from a book, version v9.8.7.", encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def model(monkeypatch) -> FakeLLM:
+    """The answer model; a test puts its replies in `_replies`."""
+    fake = FakeLLM([])
+    monkeypatch.setattr(llm, "OpenAILLM", lambda settings, meter: fake)
+    return fake
+
+
+@pytest.fixture
+def ingested(monkeypatch) -> list[list[str]]:
+    """The file names of each index that was built."""
+    built = []
+    real = pipeline.Pipeline.ingest.__func__
+
+    def ingest(cls, paths, *args, **kwargs):
+        paths = list(paths)
+        built.append([p.name for p in paths])
+        return real(cls, paths, *args, **kwargs)
+
+    monkeypatch.setattr(pipeline.Pipeline, "ingest", classmethod(ingest))
+    return built
+
+
+def open_page(root: Path) -> AppTest:
+    page = AppTest.from_file(str(root / "app.py"), default_timeout=60).run()
+    assert not page.exception
+    return page
+
+
+def ask(page: AppTest, question: str = QUESTION) -> AppTest:
+    page.text_input[0].set_value(question)
+    page.button[0].click().run()
+    assert not page.exception
+    return page
+
+
+def words(page: AppTest) -> str:
+    """Everything the page says, wherever it stands."""
+    kinds = ("title", "header", "subheader", "markdown", "caption", "text")
+    alerts = ("info", "warning", "error", "success")
+    said = [str(e.value) for kind in kinds + alerts for e in getattr(page, kind)]
+    return "\n".join(said + [e.label for e in page.expander])
+
+
+def plain(page: AppTest) -> str:
+    return "\n".join(t.value for t in page.text)
+
+
+def choice(page: AppTest, label: str):
+    boxes = [*page.sidebar.selectbox, *page.sidebar.slider]
+    return next(b for b in boxes if b.label == label)
+
+
+def upload(page: AppTest, *files: tuple[str, bytes]) -> AppTest:
+    page.radio[0].set_value("uploads").run()
+    page.file_uploader[0].set_value([(name, data, "application/pdf") for name, data in files])
+    page.run()
+    assert not page.exception
+    return page
+
+
+# --- Settings
+
+
+def test_the_sidebar_offers_each_setting_and_starts_from_the_baseline(root, model):
+    page = open_page(root)
+    assert choice(page, "How the text is cut into passages").value == "fixed"
+    assert choice(page, "How to search").value == "dense"
+    assert choice(page, "Model that compares meaning").value == "hash-bow-64"
+    assert choice(page, "Passages to read").value == 5
+
+
+def final(root: Path, **vary) -> None:
+    grid = {"base": "baseline.yaml", "vary": vary}
+    (root / "config" / "final.yaml").write_text(yaml.safe_dump(grid), encoding="utf-8")
+
+
+def test_the_final_setup_gives_the_defaults_when_it_is_there(root, model):
+    final(root, **{"chunker.kind": ["recursive"], "retriever.kind": ["hybrid"]})
+    page = open_page(root)
+    assert choice(page, "How the text is cut into passages").value == "recursive"
+    assert choice(page, "How to search").value == "hybrid"
+    assert choice(page, "Passages to read").value == 5  # as in its base file
+
+
+def test_a_final_file_with_several_setups_is_refused_and_not_ignored(root, model):
+    final(root, **{"retriever.kind": ["bm25", "hybrid"]})
+    page = open_page(root)
+    assert "config/final.yaml" in page.error[0].value and "one setup" in page.error[0].value
+    assert not page.button
+
+
+def test_a_broken_settings_file_is_named_without_a_traceback(root, model):
+    (root / "config" / "baseline.yaml").write_text("chunker: {kind: other}", encoding="utf-8")
+    page = open_page(root)
+    assert "config/baseline.yaml" in page.error[0].value
+    assert str(root) not in words(page)
+
+
+def test_a_paid_reranker_is_refused(root, model):
+    final(root, **{"reranker.model": ["rerank-v9"]})
+    assert "paid" in open_page(root).error[0].value
+
+
+def test_passages_to_read_stays_within_the_rerankers_pool(root, model):
+    final(root, **{"reranker.model": ["hash-rerank-x"], "reranker.pool": [7]})
+    assert choice(open_page(root), "Passages to read").max == 7
+
+
+def test_the_number_of_passages_is_what_the_model_reads(root, model, ingested):
+    page = open_page(root)
+    choice(page, "Passages to read").set_value(1).run()
+    model._replies.append(covered())
+    ask(page)
+    assert model.calls[0][0].count("<passage ") == 1
+    assert len(ingested) == 1
+
+
+def test_a_change_of_chunker_or_model_builds_another_index(root, model, ingested):
+    page = open_page(root)
+    choice(page, "How the text is cut into passages").set_value("recursive").run()
+    assert len(ingested) == 2
+    page.run()
+    choice(page, "How the text is cut into passages").set_value("fixed").run()
+    assert len(ingested) == 2  # the first one is still there
+
+
+def test_a_saved_index_is_opened_again_and_a_changed_book_is_not_served_from_it(
+    root, model, ingested
+):
+    import streamlit as st
+
+    open_page(root)
+    st.cache_resource.clear()  # as when the page is started again
+    open_page(root)
+    assert len(ingested) == 1
+    (root / "data" / "papers" / DOORS).write_bytes(pdf("Doors have changed.", "19. Doors"))
+    open_page(root)
+    assert len(ingested) == 2
+
+
+def test_a_damaged_index_is_built_again(root, model, ingested):
+    import streamlit as st
+
+    open_page(root)
+    for chunks in (root / "cache" / "indices").glob("*/chunks.jsonl"):
+        chunks.write_text("", encoding="utf-8")
+    st.cache_resource.clear()
+    open_page(root)
+    assert len(ingested) == 2
+
+
+def test_a_chapter_left_out_of_the_index_is_named_without_a_path_and_again_later(
+    root, model, monkeypatch
+):
+    import streamlit as st
+
+    locked = root / "data" / "papers" / "020-roofs.pdf"
+    locked.write_bytes(pdf("A roof covers a building."))
+    real = Path.read_bytes
+
+    def read_bytes(path):
+        if path == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    page = open_page(root)
+    assert "020-roofs.pdf: it cannot be opened" in plain(page)
+    assert str(root) not in words(page)
+    st.cache_resource.clear()  # as when the page is started again
+    page = open_page(root)
+    assert "020-roofs.pdf: it was left out" in plain(page)
+    assert WALLS not in plain(page)
+
+
+def test_the_page_says_when_it_builds_an_index_and_when_it_only_opens_one(root, model, monkeypatch):
+    import streamlit as st
+
+    said = []
+    real = st.spinner
+
+    def spinner(text, **kwargs):
+        said.append(text.split()[0])
+        return real(text, **kwargs)
+
+    monkeypatch.setattr(st, "spinner", spinner)
+    page = open_page(root)
+    page.run()
+    choice(page, "How to search").set_value("hybrid").run()
+    assert said == ["Building", "Opening", "Opening"]
+    # An index made for word search alone has no vectors, so searching by meaning builds it again.
+    choice(page, "How the text is cut into passages").set_value("recursive")
+    choice(page, "How to search").set_value("bm25").run()
+    choice(page, "How to search").set_value("hybrid").run()
+    assert said[3:] == ["Building", "Building"]
+
+
+def test_a_sentence_runs_on_over_the_pdfs_line_breaks_and_a_list_or_code_does_not(root, model):
+    prose = "Set the thickness on the wall type, because every wall that has the type"
+    shown = f"{prose} follows it.\n1. Open the panel.\nwall = model.by_type('IfcWall')\nprint(wall)"
+    (root / "data" / "papers" / WALLS).write_bytes(
+        pdf(shown.replace("type follows", "type\nfollows"))
+    )
+    model._replies.append(covered())
+    page = ask(open_page(root), "thickness wall type")
+    assert shown in [t.value for t in page.expander[0].text]
+
+
+def test_word_search_can_be_followed_by_search_by_meaning(root, model):
+    page = open_page(root)
+    choice(page, "How to search").set_value("bm25").run()
+    assert choice(page, "Model that compares meaning").disabled
+    choice(page, "How to search").set_value("hybrid").run()
+    assert not page.exception and not page.error
+
+
+# --- Answers
+
+
+def test_an_answer_comes_with_its_sources_and_their_passages(root, model):
+    model._replies.append(covered())
+    page = ask(open_page(root))
+    said = plain(page)
+    assert f"You asked: {QUESTION}" in said
+    assert "It holds a material layer set [1]." in said
+    assert "[1] 18. Walls, page 1" in said
+    assert [e.label for e in page.expander] == ["Read passage 1"]
+    inside = page.expander[0]
+    assert BOOK[WALLS] in "\n".join(t.value for t in inside.text)
+    assert WALLS in "\n".join(t.value for t in inside.text)
+    assert "https://book.example/part-3/018/" in "\n".join(m.value for m in page.markdown)
+
+
+def test_only_cited_passages_are_sources(root, model):
+    model._replies.append(covered("A door fills an opening [2]."))
+    page = ask(open_page(root))
+    assert [e.label for e in page.expander] == ["Read passage 2"]
+    assert "[2] 19. Doors, page 1" in plain(page)
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_question_asks_for_one(root, model, blank):
+    page = ask(open_page(root), blank)
+    assert [w.value for w in page.warning] == ["Type a question first."]
+    assert not model.calls
+
+
+def test_a_question_that_the_book_does_not_answer_shows_no_sources(root, model):
+    model._replies.append(DraftAnswer(answer="Nothing on lifts.", covered=False))
+    page = ask(open_page(root), "how do lifts work")
+    assert "The book does not cover this" in page.info[0].value
+    assert "Nothing on lifts." in plain(page)
+    assert not page.expander
+    assert "Sources" not in [s.value for s in page.subheader]
+
+
+def test_an_answer_is_not_asked_for_again_when_something_else_changes(root, model):
+    model._replies.append(covered())
+    page = ask(open_page(root))
+    choice(page, "Passages to read").set_value(3).run()
+    page.run()
+    assert len(model.calls) == 1
+    assert "It holds a material layer set [1]." in plain(page)
+
+
+def test_a_second_question_replaces_the_first_whole(root, model):
+    model._replies += [covered(), covered("A door fills an opening [1].")]
+    page = ask(ask(open_page(root)), "what fills an opening")
+    said = plain(page)
+    assert "You asked: what fills an opening" in said and "19. Doors" in said
+    assert QUESTION not in said and "layer set [1]" not in said
+
+
+def test_a_blank_question_does_not_leave_the_last_answer_under_it(root, model):
+    model._replies.append(covered())
+    page = ask(ask(open_page(root)), " ")
+    assert "You asked" not in plain(page)
+
+
+def test_two_visitors_do_not_see_each_others_answers(root, model):
+    model._replies.append(covered())
+    one, two = open_page(root), open_page(root)
+    ask(one)
+    two.run()
+    assert "You asked" in plain(one) and "You asked" not in plain(two)
+
+
+def unfinished(root: Path):
+    """A question that another run of the page has claimed and is still working on."""
+    spec = importlib.util.spec_from_file_location("the_page", root / "app.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # where dataclasses look up their own module
+    spec.loader.exec_module(module)
+    asked = module.Asked("an earlier question")
+    asked.claim.acquire()
+    return asked
+
+
+def test_a_run_that_replaces_another_waits_for_its_answer_and_does_not_pay_again(root, model):
+    page = open_page(root)
+    asked = page.session_state["asked"] = unfinished(root)
+
+    def finish():
+        asked.problem = "What came of the earlier question."
+        asked.done.set()
+
+    timer = threading.Timer(0.5, finish)
+    timer.start()
+    page.run()
+    timer.join()
+    assert "You asked: an earlier question" in plain(page)
+    assert page.error[0].value == "What came of the earlier question."
+    assert not model.calls and not page.button[0].disabled
+
+
+def test_a_question_sent_while_one_is_running_is_not_charged(root, model):
+    page = open_page(root)
+    asked = page.session_state["asked"] = unfinished(root)
+    timer = threading.Timer(0.5, asked.done.set)
+    timer.start()
+    ask(page, "a second question")
+    timer.join()
+    assert "You asked: an earlier question" in plain(page)
+    assert not model.calls
+
+
+def test_markup_in_an_answer_or_a_passage_is_only_ever_plain_text(root, model):
+    bad = "<b>bold</b> [link](https://bad.example) ![x](https://bad.example/x.png)"
+    (root / "data" / "papers" / WALLS).write_bytes(pdf(f"A wall type. {bad}", f"18. {bad}"))
+    model._replies.append(covered(f"{bad} [1]"))
+    page = ask(open_page(root))
+    assert plain(page).count(bad) == 3  # the answer, the chapter's name and the passage
+    formatted = [m.value for m in page.markdown] + [c.value for c in page.caption]
+    assert not any("bad.example" in f for f in formatted + [e.label for e in page.expander])
+    assert not any(m.allow_html for m in page.markdown)
+
+
+# --- What can go wrong
+
+
+def broken_citation(count: int = 2) -> list[DraftAnswer]:
+    return [covered("It holds a set [9].")] * count
+
+
+def test_an_answer_with_citations_that_do_not_hold_is_an_error(root, model):
+    model._replies += broken_citation()
+    page = ask(open_page(root))
+    assert "citations" in page.error[0].value
+    assert "[9]" not in words(page) and not page.expander
+
+
+def test_a_failed_call_says_what_kind_and_not_what_the_server_said(root, model):
+    kind = "the model server refused the request (401)"
+    model._replies.append(LLMError(f"{kind}: wrong key sk-inv*****key", kind))
+    page = ask(open_page(root))
+    assert kind in page.error[0].value
+    assert "sk-" not in words(page)
+
+
+@pytest.mark.parametrize("error", [CapReached("cap in {}"), MeterError("file {} is broken")])
+def test_a_question_that_cannot_be_paid_for_still_finds_passages(root, model, error):
+    model._replies.append(type(error)(str(error).format(root)))
+    page = ask(open_page(root))
+    assert page.error and str(root) not in words(page)
+    assert "Passages found" in [s.value for s in page.subheader]
+    assert BOOK[WALLS] in plain(page)
+
+
+def test_an_unexpected_failure_is_logged_and_not_shown(root, model, caplog):
+    model._replies.append(RuntimeError(f"secret detail in {root}"))
+    with caplog.at_level(logging.ERROR):
+        page = ask(open_page(root))
+    assert "went wrong" in page.error[0].value
+    assert "secret detail" not in words(page) and "secret detail" in caplog.text
+
+
+def test_without_a_key_search_still_works(root, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY")
+    page = open_page(root)
+    assert "OPENAI_API_KEY" in page.warning[0].value
+    assert page.button[0].label == "Search"
+    ask(page)
+    assert "Passages found" in [s.value for s in page.subheader]
+    assert BOOK[WALLS] in plain(page)
+    assert not page.error
+
+
+def test_a_book_that_cannot_be_read_is_explained(root, model):
+    for path in (root / "data" / "papers").glob("*.pdf"):
+        path.write_bytes(pdf(None))
+    page = open_page(root)
+    assert "could not be prepared" in page.error[0].value
+    assert str(root) not in words(page)
+
+
+def test_no_book_at_all_is_explained(root, model):
+    shutil.rmtree(root / "data")
+    assert "no PDFs of the book" in open_page(root).error[0].value
+
+
+# --- What the page says about cost, and about the book
+
+
+def test_the_cost_and_the_tokens_used_are_shown(root, model):
+    (root / "results").mkdir()
+    usage = {"input_tokens": 12_345, "output_tokens": 6, "calls": []}
+    (root / "results" / "usage.json").write_text(json.dumps(usage), encoding="utf-8")
+    said = words(open_page(root))
+    assert "paid" in said and "12,345 of 5,000,000" in said
+
+
+def test_a_usage_file_that_cannot_be_read_is_explained_without_its_path(root, model):
+    (root / "results").mkdir()
+    (root / "results" / "usage.json").write_text("{", encoding="utf-8")
+    page = open_page(root)
+    assert "tokens used" in page.warning[0].value and str(root) not in words(page)
+
+
+def test_a_model_on_this_computer_is_not_called_paid_or_openai(root, model, monkeypatch):
+    path = root / "config" / "baseline.yaml"
+    settings = yaml.safe_load(path.read_text(encoding="utf-8"))
+    settings["llm"] = {"model": "local", "base_url": "http://127.0.0.1:8080/v1"}
+    path.write_text(yaml.safe_dump(settings), encoding="utf-8")
+    monkeypatch.setenv("LOCAL_LLM_API_KEY", "invented")
+    page = open_page(root)
+    page.radio[0].set_value("uploads").run()
+    assert "paid" not in words(page) and "OpenAI" not in words(page)
+
+
+def test_the_edition_and_licence_are_named(root, model):
+    said = words(open_page(root))
+    assert "edition v9.8.7" in said and "CC BY-NC-SA 4.0" in said
+
+
+def test_another_edition_links_to_the_front_page(root, model):
+    notice = root / "data" / "papers" / "NOTICE.md"
+    notice.write_text("Made from a book, version v10.0.", encoding="utf-8")
+    model._replies.append(covered())
+    said = words(ask(open_page(root)))
+    assert "edition v10.0" in said and "part-3/018" not in said
+    assert "https://book.example/" in said
+
+
+def test_sample_chapters_are_not_presented_as_the_whole_book(root, model):
+    (root / "data" / "papers").rename(root / "data" / "sample")
+    model._replies.append(DraftAnswer(answer="", covered=False))
+    page = open_page(root)
+    assert "2 sample chapters" in words(page)
+    assert "The sample chapters do not cover this" in ask(page).info[-1].value
+
+
+def test_the_committed_list_of_chapters_fits_the_committed_samples():
+    book = yaml.safe_load((ROOT / "config" / "book.yaml").read_text(encoding="utf-8"))
+    samples = [p.name for p in (ROOT / "data" / "sample").glob("*.pdf")]
+    assert samples and set(samples) <= set(book["chapters"])
+    assert f"version {book['edition']}" in (ROOT / "data" / "sample" / "NOTICE.md").read_text(
+        encoding="utf-8"
+    )
+
+
+# --- Uploads
+
+
+def test_an_upload_is_searched_alone(root, model):
+    page = upload(open_page(root), ("notes.pdf", pdf("A wall type in my notes.")))
+    model._replies.append(covered())
+    ask(page)
+    assert "my notes" in model.calls[0][0] and "layer set" not in model.calls[0][0]
+    assert "[1] notes.pdf, page 1" in plain(page)
+    assert "book.example/part" not in words(page)
+
+
+def test_the_book_is_not_mixed_with_an_upload(root, model):
+    page = upload(open_page(root), ("notes.pdf", pdf("A wall type in my notes.")))
+    page.radio[0].set_value("book").run()
+    model._replies.append(covered())
+    ask(page)
+    assert "my notes" not in model.calls[0][0] and BOOK[WALLS] in model.calls[0][0]
+
+
+def test_an_upload_without_text_is_named_with_the_reason(root, model):
+    page = upload(open_page(root), ("scan.pdf", pdf(None)), ("good.pdf", pdf("A wall type.")))
+    assert "scan.pdf" in plain(page) and "no text" in plain(page)
+    model._replies.append(covered())
+    assert "[1] good.pdf, page 1" in plain(ask(page))
+
+
+def test_with_only_unreadable_uploads_there_is_nothing_to_ask(root, model):
+    page = upload(open_page(root), ("scan.pdf", pdf(None)), ("fake.pdf", b"not a PDF"))
+    assert "scan.pdf" in plain(page) and "fake.pdf" in plain(page)
+    ask(page)
+    assert "Add a PDF" in page.warning[-1].value
+    assert not model.calls
+
+
+def test_a_file_over_the_size_limit_is_not_read(root, model, ingested):
+    before = len(ingested)
+    page = upload(open_page(root), ("big.pdf", b"%PDF" + bytes(20 * 1024 * 1024)))
+    assert "big.pdf" in plain(page) and "20 MB" in plain(page)
+    assert len(ingested) == before + 1  # the book only
+
+
+def test_too_many_files_are_refused(root, model):
+    files = [(f"{n}.pdf", pdf(f"Text {n}.")) for n in range(11)]
+    page = upload(open_page(root), *files)
+    assert "10.pdf" in plain(page) and "10 files" in plain(page)
+
+
+@pytest.mark.parametrize(
+    ("given", "kept"),
+    [
+        ("../../../evil.pdf", "evil.pdf"),
+        ("..\\..\\evil.pdf", "evil.pdf"),
+        ("C:\\Users\\someone\\a.pdf", "a.pdf"),
+        ("CON.pdf", "_CON.pdf"),
+        ("<b>x</b>.pdf", "b_.pdf"),
+        ("a:b|c?.PDF", "a_b_c_.pdf"),
+        ("...pdf", "file.pdf"),
+        ("Grundriß Büro.pdf", "Grundriß Büro.pdf"),
+        ("n" * 300 + ".pdf", "n" * 80 + ".pdf"),
+    ],
+)
+def test_file_names_are_made_safe(root, model, given, kept):
+    page = upload(open_page(root), (given, pdf("A wall type.")))
+    stored = [p.name for p in (root / "cache" / "uploads").rglob("*") if p.is_file()]
+    assert stored == [kept]
+    assert not page.error
+
+
+def test_two_uploads_with_one_name_are_both_kept(root, model):
+    upload(open_page(root), ("a.pdf", pdf("One.")), ("A.pdf", pdf("Two.")))
+    stored = {p.name for p in (root / "cache" / "uploads").rglob("*") if p.is_file()}
+    assert stored == {"a.pdf", "A (2).pdf"}
+
+
+def test_each_visit_has_its_own_folder_and_a_removed_file_is_gone(root, model):
+    one, two = open_page(root), open_page(root)
+    upload(one, ("one.pdf", pdf("One.")))
+    upload(two, ("two.pdf", pdf("Two.")))
+    folders = list((root / "cache" / "uploads").iterdir())
+    assert sorted([p.name for p in f.iterdir()] for f in folders) == [["one.pdf"], ["two.pdf"]]
+    one.file_uploader[0].set_value([]).run()
+    assert [p.name for p in (root / "cache" / "uploads").rglob("*.pdf")] == ["two.pdf"]
+
+
+def test_the_page_says_where_uploaded_text_goes(root, model):
+    page = open_page(root)
+    page.radio[0].set_value("uploads").run()
+    assert "sent to OpenAI" in words(page) and "20 MB" in page.file_uploader[0].label
+
+
+def test_changing_where_to_search_puts_the_old_answer_away(root, model):
+    model._replies.append(covered())
+    page = ask(open_page(root))
+    page.radio[0].set_value("uploads").run()
+    assert "You asked" not in plain(page)
