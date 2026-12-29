@@ -1,0 +1,212 @@
+"""What search setups are run on: the PDFs, the questions, and labels that are fit to use."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from functools import cached_property
+from pathlib import Path
+
+import numpy as np
+
+from .base import BaseEmbedder
+from .config import Settings
+from .experiment import experiment_id
+from .load import document_id, load_pdf
+from .pipeline import _FORMAT, Pipeline
+from .questions import FILES, BroadQuestion, Half, SingleFact, load_questions
+from .registry import (
+    _MINILM,
+    build_chunker,
+    build_embedder,
+    build_reranker,
+    build_stand_in_chunker,
+    has_hosted_reranker,
+)
+from .relevance import (
+    MIN_PRECISION,
+    MIN_RECALL,
+    STAND_IN,
+    QuestionLabels,
+    _hash,
+    _relevant,
+    ceiling,
+    chunks_fingerprint,
+    documents_fingerprint,
+    load_judged,
+    meets_ceiling,
+    question_fingerprint,
+)
+from .schemas import Chunk
+
+
+class LabelsUnusable(ValueError):
+    """Some labels cannot be used to compare setups; the message says which, and why."""
+
+
+class Inputs:
+    """The PDFs, questions and labels, and the parts that several setups share.
+
+    `embed` stands in for the embedders' own on the passages, to use a cache. `stand_in` is for a
+    run without models, on labels made without one.
+    """
+
+    def __init__(
+        self,
+        papers: Path,
+        questions: Path,
+        labels: Path,
+        *,
+        single_facts: Sequence[SingleFact] = (),
+        embed: Callable[[BaseEmbedder, list[str]], np.ndarray] | None = None,
+        stand_in: bool = False,
+        paid: bool = False,
+    ):
+        self._paths = sorted(p for p in Path(papers).iterdir() if p.suffix.lower() == ".pdf")
+        if not self._paths:
+            raise ValueError(f"no PDF in {papers}")
+        self._questions, self._labels = Path(questions), Path(labels)
+        self.single_facts = list(single_facts)
+        self._embed = embed or (lambda embedder, texts: embedder.embed(texts))
+        self.stand_in, self.paid = stand_in, paid
+        self._chunks: dict[str, list[Chunk]] = {}
+        self._embedders: dict[str, BaseEmbedder] = {}
+        self._vectors: dict[tuple[str, str], np.ndarray] = {}
+
+    def questions(self, half: Half) -> list[BroadQuestion]:
+        return load_questions(self._questions, half)
+
+    @cached_property
+    def documents(self) -> str:
+        """The fingerprint of the PDFs."""
+        return documents_fingerprint(document_id(p.read_bytes()) for p in self._paths)
+
+    @cached_property
+    def _loaded(self) -> list:
+        # By id, so that a file that is there twice is chunked once, as when it is labelled.
+        return list({d.id: d for d in map(load_pdf, self._paths)}.values())
+
+    def refuse_unrunnable(self, setups: Sequence[Settings]) -> None:
+        for setup in setups:
+            name, reranker = experiment_id(setup), setup.reranker.model
+            if has_hosted_reranker(setup) and not self.paid:
+                raise ValueError(
+                    f"{name} calls a paid service ({reranker}): add --paid to allow it"
+                )
+            if self.stand_in and reranker:
+                raise ValueError(f"{name} has a reranker, which has no stand-in")
+            if self.stand_in and not setup.embedder.model.startswith("hash-bow-"):
+                raise ValueError(f"{name} names a real model in a run without models")
+
+    def labels(
+        self, setups: Sequence[Settings], half: Half, questions: Sequence[BroadQuestion]
+    ) -> dict[str, list[QuestionLabels]]:
+        """The judgements for each chunker of the setups, or LabelsUnusable naming every problem.
+
+        The ceiling is that of the tuning half, whichever half is asked for: a miss in the
+        held-out half would already be a result of that half.
+        """
+        halves: dict[Half, Sequence[BroadQuestion]] = {half: questions}
+        halves.setdefault("tune", questions if half == "tune" else self.questions("tune"))
+        usable, problems = {}, []
+        for kind in dict.fromkeys(s.chunker.kind for s in setups):
+            for each, asked in halves.items():
+                path = self._labels / kind / FILES[each]
+                judged = load_judged(path.parent, each) if path.exists() else None
+                if problem := self._problem(judged, each, asked):
+                    problems.append(f"{kind}, {each} half: {problem} ({path})")
+                if each == half:
+                    usable[kind] = judged
+        if problems:
+            raise LabelsUnusable(
+                "these labels cannot be used to compare setups:\n  " + "\n  ".join(problems)
+            )
+        return usable
+
+    def _problem(
+        self,
+        judged: list[QuestionLabels] | None,
+        half: Half,
+        questions: Sequence[BroadQuestion],
+    ) -> str | None:
+        if judged is None:
+            return "there are none"
+        asked = {q.id: question_fingerprint(q) for q in questions}
+        found = {j.id: j.made_from for j in judged}
+        if missing := sorted(asked.keys() - found.keys()):
+            return f"incomplete, with none for {', '.join(missing)}"
+        if extra := sorted(found.keys() - asked.keys()):
+            return f"made for other questions, among them {', '.join(extra)}"
+        if other := sorted(i for i in asked if found[i].get("question") != asked[i]):
+            return f"made for another wording of {', '.join(other)}"
+        if any(m.get("documents") != self.documents for m in found.values()):
+            return "made from other PDFs"
+        if len({m.get("chunks") for m in found.values()}) != 1:
+            return "made from several sets of passages"
+        if any((m.get("model") == STAND_IN) != self.stand_in for m in found.values()):
+            made = "with a model" if self.stand_in else "without a model"
+            return f"made {made}, unlike this run"
+        labels = _relevant(judged)
+        if half == "tune" and not meets_ceiling(labels):
+            precision, recall = ceiling(labels)
+            return (
+                f"they miss the ceiling, since a perfect search would reach Precision@5 "
+                f"{precision:.3f} (at least {MIN_PRECISION:.2f}) and Recall@5 {recall:.3f} (at "
+                f"least {MIN_RECALL:.2f})"
+            )
+        return None
+
+    def made_from(
+        self,
+        settings: Settings,
+        questions: Sequence[BroadQuestion],
+        judged: Sequence[QuestionLabels],
+    ) -> dict[str, str]:
+        """Fingerprints of all that a result depends on, without building anything.
+
+        The passages are those the labels were made from, which `pipeline` holds the index to.
+        """
+        index = [_FORMAT, settings.index_key(), self.documents, judged[0].made_from["chunks"]]
+        return {
+            "settings": _hash(settings.model_dump()),
+            "questions": _hash([q.model_dump() for q in questions]),
+            "labels": _hash([j.model_dump(mode="json") for j in judged]),
+            "index": _hash(index),
+            "single facts": _hash([f.model_dump() for f in self.single_facts]),
+            "models": STAND_IN if self.stand_in else "real",
+        }
+
+    def pipeline(self, settings: Settings, judged: Sequence[QuestionLabels]) -> Pipeline:
+        """The setup's search, over exactly the passages that were labelled."""
+        reranker = build_reranker(settings)
+        chunks = self._chunked(settings)
+        if chunks_fingerprint(chunks) != judged[0].made_from["chunks"]:
+            raise LabelsUnusable(
+                f"{settings.chunker.kind}: the labels were made from other passages of these PDFs, "
+                "so with other chunker settings or another version of the chunker"
+            )
+        if settings.retriever.kind == "bm25":
+            return Pipeline(settings, chunks, None, None, reranker)
+        embedder = self._embedder(settings)
+        key = (settings.chunker.model_dump_json(), settings.embedder.model)
+        if key not in self._vectors:
+            self._vectors[key] = self._embed(embedder, [c.content for c in chunks])
+        return Pipeline(settings, chunks, self._vectors[key], embedder, reranker)
+
+    def _embedder(self, settings: Settings) -> BaseEmbedder:
+        model = settings.embedder.model
+        if model not in self._embedders:
+            self._embedders[model] = build_embedder(settings)
+        return self._embedders[model]
+
+    def _chunked(self, settings: Settings) -> list[Chunk]:
+        key = settings.chunker.model_dump_json()
+        if key not in self._chunks:
+            if self.stand_in:
+                chunker = build_stand_in_chunker(settings)
+            elif settings.chunker.kind == "semantic":
+                minilm = self._embedder(settings.changed(embedder={"model": _MINILM}))
+                chunker = build_chunker(settings, minilm)
+            else:
+                chunker = build_chunker(settings, None)
+            self._chunks[key] = [c for d in self._loaded for c in chunker.chunk(d)]
+        return self._chunks[key]

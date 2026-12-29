@@ -8,27 +8,26 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from mp4 import experiment
+from mp4 import experiment, inputs
+from mp4 import heldout as held_out_module
 from mp4.base import BaseLLM
 from mp4.config import load_settings
 from mp4.embedding import HashEmbedder
 from mp4.experiment import (
     ExperimentResult,
-    HeldOutUsed,
-    Inputs,
-    LabelsUnusable,
     ResultMismatch,
     best,
-    compare_repeats,
     experiment_id,
-    heldout,
     load_grid,
     load_result,
     run,
     run_grid,
 )
+from mp4.heldout import HeldOutUsed, heldout
+from mp4.inputs import Inputs, LabelsUnusable
 from mp4.questions import BroadQuestion, KeyPoint, SingleFact, SingleFacts
 from mp4.relevance import STAND_IN
+from mp4.repeats import compare_repeats
 from mp4.schemas import Chunk, RetrievalResult, stable_id
 
 ROOT = Path(__file__).parents[1]
@@ -462,8 +461,9 @@ def no_building(monkeypatch):
         raise AssertionError("did work that should have been refused or skipped")
 
     def forbid():
-        for name in ("load_pdf", "build_embedder", "build_stand_in_chunker", "Pipeline", "run"):
-            monkeypatch.setattr(experiment, name, refuse)
+        for name in ("load_pdf", "build_embedder", "build_stand_in_chunker", "Pipeline"):
+            monkeypatch.setattr(inputs, name, refuse)
+        monkeypatch.setattr(experiment, "run", refuse)
 
     return forbid
 
@@ -652,7 +652,7 @@ def ready(tmp_path, monkeypatch, offline_models):
     made.label(monkeypatch, "held_out", paid=True)
     made.guard, made.out = tmp_path / "runs.json", tmp_path / "out"
     made.guard.write_text("[]", encoding="utf-8")
-    monkeypatch.setattr(experiment, "current_commit", lambda: "c0ffee")
+    monkeypatch.setattr(held_out_module, "current_commit", lambda: "c0ffee")
     return made
 
 
@@ -697,7 +697,7 @@ def test_of_two_held_out_runs_started_together_one_goes_ahead(ready, monkeypatch
     if forced:
         score_held_out(ready)
     both_ready = threading.Barrier(2)  # each has read the list, and neither has written to it
-    build, save, ended = Inputs.pipeline, experiment.save_json, []
+    build, save, ended = Inputs.pipeline, held_out_module.save_json, []
 
     def built(*args):
         made = build(*args)
@@ -716,7 +716,7 @@ def test_of_two_held_out_runs_started_together_one_goes_ahead(ready, monkeypatch
 
     before = runs(ready)
     monkeypatch.setattr(Inputs, "pipeline", built)
-    monkeypatch.setattr(experiment, "save_json", slowly)
+    monkeypatch.setattr(held_out_module, "save_json", slowly)
     threads = [threading.Thread(target=score) for _ in range(2)]
     for thread in threads:
         thread.start()
@@ -731,7 +731,7 @@ def test_a_run_that_breaks_off_while_asking_counts(ready, monkeypatch):
     def breaks(*args, **kwargs):
         raise RuntimeError("out of memory")
 
-    monkeypatch.setattr(experiment, "run", breaks)
+    monkeypatch.setattr(held_out_module, "run", breaks)
     with pytest.raises(RuntimeError):
         score_held_out(ready)
     assert len(runs(ready)) == 1
@@ -782,7 +782,7 @@ def test_a_held_out_run_needs_real_models(ready):
 
 
 def test_the_commit_is_that_of_this_repository():
-    assert re.fullmatch(r"[0-9a-f]{40}(-dirty)?", experiment.current_commit())
+    assert re.fullmatch(r"[0-9a-f]{40}(-dirty)?", held_out_module.current_commit())
 
 
 # --- The script
@@ -870,7 +870,7 @@ def test_a_held_out_run_that_stops_says_that_it_was_used(
     error = capsys.readouterr().err
     assert runs(ready) == [] and "--force" not in error and "not recorded" in error
 
-    monkeypatch.setattr(experiment, "run", stops)
+    monkeypatch.setattr(held_out_module, "run", stops)
     assert evaluate.main(argv(ready, ready.out, "--held-out", name)) in (1, 130)
     error = capsys.readouterr().err
     assert len(runs(ready)) == 1 and "recorded as used" in error and "--force" in error

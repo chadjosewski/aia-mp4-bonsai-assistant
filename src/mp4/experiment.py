@@ -1,71 +1,39 @@
 """Score search setups against the labels, on the same questions and the same PDFs.
 
-The tuning half is what setups are compared on. The held-out half is scored once, for one named
-setup, and a file that is kept in the repository says when that was. A saved result names passages
-by id and page only, because the book's text is licensed separately.
+The tuning half is what setups are compared on. A saved result names passages by id and page only,
+because the book's text is licensed separately.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import platform
 import re
-import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from datetime import datetime
-from functools import cached_property
 from itertools import product
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 import numpy as np
 import yaml
 from pydantic import BaseModel, ConfigDict
 
-from .base import BaseEmbedder
 from .config import Settings, load_settings
-from .files import locked, retried, save_json
-from .load import document_id, load_pdf
+from .files import save_json
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
-from .pipeline import _FORMAT, Pipeline
-from .questions import FILES, BroadQuestion, Half, SingleFact, is_quoted, load_questions
-from .registry import (
-    _MINILM,
-    build_chunker,
-    build_embedder,
-    build_reranker,
-    build_stand_in_chunker,
-    has_hosted_reranker,
-)
-from .relevance import (
-    DEPTH,
-    MIN_PRECISION,
-    MIN_RECALL,
-    STAND_IN,
-    Labels,
-    QuestionLabels,
-    _hash,
-    _plain,
-    _relevant,
-    ceiling,
-    chunks_fingerprint,
-    documents_fingerprint,
-    judged_ids,
-    load_judged,
-    meets_ceiling,
-    question_fingerprint,
-)
-from .schemas import Chunk
+from .pipeline import Pipeline
+from .questions import BroadQuestion, Half, SingleFact, is_quoted
+from .relevance import DEPTH, Labels, _plain, _relevant, judged_ids
+
+if TYPE_CHECKING:  # it names the setups by `experiment_id`, so it imports this module
+    from .inputs import Inputs
 
 log = logging.getLogger(__name__)
 
-ROOT = Path(__file__).resolve().parents[2]
-TOLERANCE = 0.05  # how far a metric may move when the same setup is run again
 
 # The reciprocal rank looks at all that is retrieved: as deep as each setup's results were labelled.
 METRICS: dict[str, Callable[[list, set], float]] = {
@@ -77,16 +45,8 @@ METRICS: dict[str, Callable[[list, set], float]] = {
 SINGLE_FACT_METRICS = ("recall@5", "mrr")
 
 
-class LabelsUnusable(ValueError):
-    """Some labels cannot be used to compare setups; the message says which, and why."""
-
-
 class ResultMismatch(ValueError):
     """The output folder holds results made from other inputs."""
-
-
-class HeldOutUsed(ValueError):
-    """The held-out half was scored before."""
 
 
 class Retrieved(BaseModel):
@@ -189,178 +149,6 @@ def _refuse_shared_ids(setups: Sequence[Settings]) -> None:
     ids = [experiment_id(s).casefold() for s in setups]  # as file names are compared on Windows
     if shared := sorted({i for i in ids if ids.count(i) > 1}):
         raise ValueError(f"several setups would be saved as {', '.join(shared)}")
-
-
-# --- What the setups are run on
-
-
-class Inputs:
-    """The PDFs, questions and labels, and the parts that several setups share.
-
-    `embed` stands in for the embedders' own on the passages, to use a cache. `stand_in` is for a
-    run without models, on labels made without one.
-    """
-
-    def __init__(
-        self,
-        papers: Path,
-        questions: Path,
-        labels: Path,
-        *,
-        single_facts: Sequence[SingleFact] = (),
-        embed: Callable[[BaseEmbedder, list[str]], np.ndarray] | None = None,
-        stand_in: bool = False,
-        paid: bool = False,
-    ):
-        self._paths = sorted(p for p in Path(papers).iterdir() if p.suffix.lower() == ".pdf")
-        if not self._paths:
-            raise ValueError(f"no PDF in {papers}")
-        self._questions, self._labels = Path(questions), Path(labels)
-        self.single_facts = list(single_facts)
-        self._embed = embed or (lambda embedder, texts: embedder.embed(texts))
-        self.stand_in, self.paid = stand_in, paid
-        self._chunks: dict[str, list[Chunk]] = {}
-        self._embedders: dict[str, BaseEmbedder] = {}
-        self._vectors: dict[tuple[str, str], np.ndarray] = {}
-
-    def questions(self, half: Half) -> list[BroadQuestion]:
-        return load_questions(self._questions, half)
-
-    @cached_property
-    def documents(self) -> str:
-        """The fingerprint of the PDFs."""
-        return documents_fingerprint(document_id(p.read_bytes()) for p in self._paths)
-
-    @cached_property
-    def _loaded(self) -> list:
-        # By id, so that a file that is there twice is chunked once, as when it is labelled.
-        return list({d.id: d for d in map(load_pdf, self._paths)}.values())
-
-    def refuse_unrunnable(self, setups: Sequence[Settings]) -> None:
-        for setup in setups:
-            name, reranker = experiment_id(setup), setup.reranker.model
-            if has_hosted_reranker(setup) and not self.paid:
-                raise ValueError(
-                    f"{name} calls a paid service ({reranker}): add --paid to allow it"
-                )
-            if self.stand_in and reranker:
-                raise ValueError(f"{name} has a reranker, which has no stand-in")
-            if self.stand_in and not setup.embedder.model.startswith("hash-bow-"):
-                raise ValueError(f"{name} names a real model in a run without models")
-
-    def labels(
-        self, setups: Sequence[Settings], half: Half, questions: Sequence[BroadQuestion]
-    ) -> dict[str, list[QuestionLabels]]:
-        """The judgements for each chunker of the setups, or LabelsUnusable naming every problem.
-
-        The ceiling is that of the tuning half, whichever half is asked for: a miss in the
-        held-out half would already be a result of that half.
-        """
-        halves: dict[Half, Sequence[BroadQuestion]] = {half: questions}
-        halves.setdefault("tune", questions if half == "tune" else self.questions("tune"))
-        usable, problems = {}, []
-        for kind in dict.fromkeys(s.chunker.kind for s in setups):
-            for each, asked in halves.items():
-                path = self._labels / kind / FILES[each]
-                judged = load_judged(path.parent, each) if path.exists() else None
-                if problem := self._problem(judged, each, asked):
-                    problems.append(f"{kind}, {each} half: {problem} ({path})")
-                if each == half:
-                    usable[kind] = judged
-        if problems:
-            raise LabelsUnusable(
-                "these labels cannot be used to compare setups:\n  " + "\n  ".join(problems)
-            )
-        return usable
-
-    def _problem(
-        self,
-        judged: list[QuestionLabels] | None,
-        half: Half,
-        questions: Sequence[BroadQuestion],
-    ) -> str | None:
-        if judged is None:
-            return "there are none"
-        asked = {q.id: question_fingerprint(q) for q in questions}
-        found = {j.id: j.made_from for j in judged}
-        if missing := sorted(asked.keys() - found.keys()):
-            return f"incomplete, with none for {', '.join(missing)}"
-        if extra := sorted(found.keys() - asked.keys()):
-            return f"made for other questions, among them {', '.join(extra)}"
-        if other := sorted(i for i in asked if found[i].get("question") != asked[i]):
-            return f"made for another wording of {', '.join(other)}"
-        if any(m.get("documents") != self.documents for m in found.values()):
-            return "made from other PDFs"
-        if len({m.get("chunks") for m in found.values()}) != 1:
-            return "made from several sets of passages"
-        if any((m.get("model") == STAND_IN) != self.stand_in for m in found.values()):
-            made = "with a model" if self.stand_in else "without a model"
-            return f"made {made}, unlike this run"
-        labels = _relevant(judged)
-        if half == "tune" and not meets_ceiling(labels):
-            precision, recall = ceiling(labels)
-            return (
-                f"they miss the ceiling, since a perfect search would reach Precision@5 "
-                f"{precision:.3f} (at least {MIN_PRECISION:.2f}) and Recall@5 {recall:.3f} (at "
-                f"least {MIN_RECALL:.2f})"
-            )
-        return None
-
-    def made_from(
-        self,
-        settings: Settings,
-        questions: Sequence[BroadQuestion],
-        judged: Sequence[QuestionLabels],
-    ) -> dict[str, str]:
-        """Fingerprints of all that a result depends on, without building anything.
-
-        The passages are those the labels were made from, which `pipeline` holds the index to.
-        """
-        index = [_FORMAT, settings.index_key(), self.documents, judged[0].made_from["chunks"]]
-        return {
-            "settings": _hash(settings.model_dump()),
-            "questions": _hash([q.model_dump() for q in questions]),
-            "labels": _hash([j.model_dump(mode="json") for j in judged]),
-            "index": _hash(index),
-            "single facts": _hash([f.model_dump() for f in self.single_facts]),
-            "models": STAND_IN if self.stand_in else "real",
-        }
-
-    def pipeline(self, settings: Settings, judged: Sequence[QuestionLabels]) -> Pipeline:
-        """The setup's search, over exactly the passages that were labelled."""
-        reranker = build_reranker(settings)
-        chunks = self._chunked(settings)
-        if chunks_fingerprint(chunks) != judged[0].made_from["chunks"]:
-            raise LabelsUnusable(
-                f"{settings.chunker.kind}: the labels were made from other passages of these PDFs, "
-                "so with other chunker settings or another version of the chunker"
-            )
-        if settings.retriever.kind == "bm25":
-            return Pipeline(settings, chunks, None, None, reranker)
-        embedder = self._embedder(settings)
-        key = (settings.chunker.model_dump_json(), settings.embedder.model)
-        if key not in self._vectors:
-            self._vectors[key] = self._embed(embedder, [c.content for c in chunks])
-        return Pipeline(settings, chunks, self._vectors[key], embedder, reranker)
-
-    def _embedder(self, settings: Settings) -> BaseEmbedder:
-        model = settings.embedder.model
-        if model not in self._embedders:
-            self._embedders[model] = build_embedder(settings)
-        return self._embedders[model]
-
-    def _chunked(self, settings: Settings) -> list[Chunk]:
-        key = settings.chunker.model_dump_json()
-        if key not in self._chunks:
-            if self.stand_in:
-                chunker = build_stand_in_chunker(settings)
-            elif settings.chunker.kind == "semantic":
-                minilm = self._embedder(settings.changed(embedder={"model": _MINILM}))
-                chunker = build_chunker(settings, minilm)
-            else:
-                chunker = build_chunker(settings, None)
-            self._chunks[key] = [c for d in self._loaded for c in chunker.chunk(d)]
-        return self._chunks[key]
 
 
 # --- Running
@@ -565,152 +353,3 @@ def best(results: Sequence[ExperimentResult]) -> ExperimentResult:
     if not results:
         raise ValueError("there are no results")
     return rank(results)[0]
-
-
-# --- The held-out half
-
-
-def current_commit() -> str:
-    """The commit that the code is at, ending in -dirty if tracked files were changed since."""
-    command = ["git", "-C", str(ROOT), "describe", "--always", "--dirty", "--abbrev=40"]
-    try:
-        found = subprocess.run(
-            [*command, "--exclude=*"], capture_output=True, check=True, text=True
-        )
-    except (OSError, subprocess.CalledProcessError) as error:
-        raise ValueError("a held-out run records its commit, and git did not give one") from error
-    return found.stdout.strip()
-
-
-def _listed(guard: Path) -> list[dict]:
-    try:
-        return json.loads(retried(lambda: guard.read_text(encoding="utf-8")))
-    except FileNotFoundError as error:
-        raise HeldOutUsed(
-            f"{guard} is missing, so earlier runs are unknown: restore it from git"
-        ) from error
-
-
-def _record(guard: Path, earlier: list[dict], entry: dict) -> None:
-    """Add the run to the list, unless another was added since `earlier` was read."""
-    with locked(guard):
-        listed = _listed(guard)
-        if listed != earlier:
-            raise HeldOutUsed(
-                f"another held-out run was recorded in {guard} while this one was getting ready, so "
-                "this one asked nothing"
-            )
-        save_json(guard, [*listed, entry])
-
-
-def heldout(
-    settings: Settings,
-    force: bool = False,
-    *,
-    reason: str | None = None,
-    inputs: Inputs,
-    guard: Path,
-    out: Path,
-) -> ExperimentResult:
-    """Score one setup on the held-out half, which is done once.
-
-    `guard` lists every such run and is kept in the repository. A run is written there just before
-    the questions are asked, so that one that breaks off counts too. A repeat needs `force` and a
-    reason, and is listed like the first.
-    """
-    guard = Path(guard)
-    earlier = _listed(guard)
-    reason = (reason or "").strip()
-    if force and not reason:
-        raise ValueError("a repeat of the held-out run needs a reason")
-    if earlier and not force:
-        last = earlier[-1]
-        raise HeldOutUsed(
-            f"the held-out half was scored on {last['date']} with {last['setup']}, at commit "
-            f"{last['commit']}. It is meant to be scored once"
-        )
-    if inputs.stand_in:
-        raise ValueError("the held-out half is not for a run without models")
-    ident = experiment_id(settings)
-    path = Path(out) / f"{ident}.held_out-{len(earlier) + 1}.json"
-    if path.exists():
-        raise HeldOutUsed(f"{path} exists, although {guard} does not list its run")
-    inputs.refuse_unrunnable([settings])
-    commit = current_commit()
-
-    questions = inputs.questions("held_out")
-    judged = inputs.labels([settings], "held_out", questions)[settings.chunker.kind]
-    pipeline = inputs.pipeline(settings, judged)
-    entry = {
-        "date": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "setup": ident,
-        "commit": commit,
-        "forced_because": reason if force else None,
-    }
-    _record(guard, earlier, entry)
-    result = run(
-        settings,
-        questions,
-        _relevant(judged),
-        "held_out",
-        judged=judged_ids(judged),
-        pipeline=pipeline,
-        single_facts=inputs.single_facts,
-        made_from=inputs.made_from(settings, questions, judged),
-    )
-    save_json(path, result.model_dump(mode="json"))
-    return result
-
-
-# --- Running the same setup twice
-
-
-class Change(NamedTuple):
-    metric: str
-    first: float
-    second: float
-    relative: float  # to the first
-    passed: bool
-
-
-class Repeat(NamedTuple):
-    passed: bool
-    changes: list[Change]
-
-
-def _figures(path: Path, result: ExperimentResult, with_facts: bool) -> dict[str, float]:
-    """Every metric of the result, or an error: one that is missing must not pass unseen."""
-    figures, expected = dict(result.metrics), list(METRICS)
-    if with_facts:
-        if result.single_facts is None:
-            raise ValueError(f"{path} has no single facts, and the other result has")
-        figures |= {f"single facts {k}": v for k, v in result.single_facts.metrics.items()}
-        expected += [f"single facts {name}" for name in SINGLE_FACT_METRICS]
-    if missing := [name for name in expected if name not in figures]:
-        raise ValueError(f"{path} has no {', '.join(missing)}")
-    if unknown := [name for name in figures if name not in expected]:
-        raise ValueError(f"{path} has an unknown {', '.join(unknown)}")
-    return figures
-
-
-def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> Repeat:
-    """Whether every metric of a repeated run is within `tolerance` of the first run's.
-
-    Times are left out: they are not a measure of what was found.
-    """
-    one, two = load_result(first), load_result(second)
-    if (one.experiment_id, one.half, one.made_from) != (
-        two.experiment_id,
-        two.half,
-        two.made_from,
-    ):
-        raise ValueError(f"{first} and {second} are not two runs of the same setup and inputs")
-    with_facts = bool(one.single_facts or two.single_facts)
-    before, after = _figures(first, one, with_facts), _figures(second, two, with_facts)
-    changes = []
-    for name, a in before.items():
-        b = after[name]
-        relative = abs(b - a) / a if a else (float("inf") if b else 0.0)
-        # The margin is for rounding: 0.80 to 0.84 is 5%, and not a hair more.
-        changes.append(Change(name, a, b, relative, relative <= tolerance + 1e-9))
-    return Repeat(all(c.passed for c in changes), changes)

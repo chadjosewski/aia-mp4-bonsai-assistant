@@ -24,13 +24,13 @@ from mp4.config import Settings
 from mp4.embedding import EmbeddingCache
 from mp4.experiment import (
     ExperimentResult,
-    Inputs,
     experiment_id,
-    heldout,
     load_grid,
     rank,
     run_grid,
 )
+from mp4.heldout import heldout
+from mp4.inputs import Inputs
 from mp4.load import PdfError
 from mp4.questions import SingleFact, load_single_facts, usable_sections
 from mp4.render import approved, read_corpus
