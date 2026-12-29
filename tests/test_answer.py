@@ -17,7 +17,7 @@ import yaml
 
 from mp4 import chunking, files, llm
 from mp4.answer import NOTHING_FOUND, AnswerError, DraftAnswer, answer, build_prompt
-from mp4.config import LLMSettings, Settings, load_settings
+from mp4.config import JudgeSettings, LLMSettings, Settings, is_hosted, load_settings
 from mp4.llm import (
     BadReply,
     CapReached,
@@ -724,6 +724,62 @@ def test_temperature_is_sent_only_when_given(monkeypatch, meter, temperature):
     assert ("temperature" in server.body()) == (temperature is not None)
     assert [m["role"] for m in server.body()["messages"]] == ["system", "user"]
     assert meter.input_tokens == 100
+
+
+def test_a_structured_call_can_name_its_temperature(monkeypatch):
+    server = Server(monkeypatch, completion())
+    OpenAILLM(LOCAL, None).structured("p", "s", DraftAnswer, temperature=0)
+    assert server.body()["temperature"] == 0
+
+
+def test_the_timeout_and_the_resends_of_a_local_server_are_settings(monkeypatch):
+    server = Server(monkeypatch, *[httpx.ReadTimeout("slow")] * 3)
+    with pytest.raises(LLMError, match=r"in time \(75 s\)"):
+        OpenAILLM(LOCAL, None, timeout_s=75, resends=0).generate("p", "s")
+    assert len(server.requests) == 1
+    assert server.requests[0].extensions["timeout"]["read"] == 75
+
+
+@pytest.mark.parametrize(
+    ("url", "hosted"),
+    [
+        (None, True),
+        ("https://models.example/v1", True),
+        ("http://8.8.8.8/v1", True),
+        ("http://[::ffff:8.8.8.8]/v1", True),
+        ("http://127.0.0.1.example/v1", True),
+        ("http://127.0.0.1@models.example/v1", True),
+        ("http://workstation:8080/v1", True),
+        ("http://127.0.0.1:8080/v1", False),
+        ("http://LOCALHOST.:8080/v1", False),
+        ("http://[::1]:8080/v1", False),
+        ("http://192.168.1.20:8080/v1", False),
+    ],
+)
+def test_only_an_address_of_this_network_is_not_hosted(url, hosted):
+    assert is_hosted(url) is hosted
+
+
+def test_a_hosted_server_that_is_not_openai_is_metered_too(monkeypatch, meter):
+    elsewhere = LLMSettings(model="m", base_url="https://models.example/v1")
+    with pytest.raises(ValueError, match="meter"):
+        OpenAILLM(elsewhere, None)
+    server = Server(monkeypatch, httpx.Response(503, text="busy"), completion())
+    with pytest.raises(LLMError):
+        OpenAILLM(elsewhere, meter).structured("p", "s", DraftAnswer)
+    assert len(server.requests) == 1 and meter.input_tokens > 0  # no unseen resend
+    assert server.requests[0].headers["authorization"] == "Bearer local-test-key"
+
+
+def test_the_judges_settings_must_say_where_it_runs():
+    with pytest.raises(ValueError, match="base_url"):
+        JudgeSettings(model="m")
+    with pytest.raises(ValueError, match="model"):
+        JudgeSettings(base_url="http://127.0.0.1:8080/v1")
+    with pytest.raises(ValueError, match="LOCAL_LLM_API_KEY"):
+        JudgeSettings(model="m", base_url="http://127.0.0.1:1/v1", api_key_env="OPENAI_API_KEY")
+    judge = JudgeSettings(model="m", base_url="http://127.0.0.1:8080/v1", timeout_s=900)
+    assert (judge.api_key_env, judge.timeout_s) == ("LOCAL_LLM_API_KEY", 900)
 
 
 def test_every_instructor_attempt_is_counted(monkeypatch, meter):

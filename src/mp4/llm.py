@@ -30,7 +30,7 @@ from openai import (
 from pydantic import BaseModel
 
 from .base import BaseLLM
-from .config import LLMSettings, check_endpoint
+from .config import LLMSettings, check_endpoint, is_hosted
 from .files import locked, retried
 
 _TIMEOUT_S = 120  # long enough for a slow local model
@@ -161,46 +161,56 @@ def _spent(usage: object, estimate: int) -> tuple[int, int]:
 
 
 class OpenAILLM(BaseLLM):
-    """OpenAI, or with `base_url` set a local server that speaks its API.
+    """OpenAI, or with `base_url` set another server that speaks its API.
 
-    Only OpenAI calls are metered, and they cannot be made without a meter.
+    Calls that leave this computer's network are metered, and cannot be made without a meter.
+    `resends` is how often a local server is asked again when it fails or takes longer than
+    `timeout_s`; hosted calls never are.
     """
 
-    def __init__(self, settings: LLMSettings, meter: UsageMeter | None):
+    def __init__(
+        self,
+        settings: LLMSettings,
+        meter: UsageMeter | None,
+        *,
+        timeout_s: float = _TIMEOUT_S,
+        resends: int = 2,
+    ):
         # Checked here too: settings can be built without being validated.
         check_endpoint(settings.base_url, settings.api_key_env)
-        hosted = settings.base_url is None
+        openai = settings.base_url is None
+        hosted = is_hosted(settings.base_url)
         if hosted and meter is None:
             raise ValueError("hosted calls need a usage meter")
         key = os.environ.get(settings.api_key_env)
         if not key:
             raise MissingKey(f"set the environment variable {settings.api_key_env} to the API key")
-        if not hosted and key.strip() == os.environ.get("OPENAI_API_KEY", "").strip():
+        if not openai and key.strip() == os.environ.get("OPENAI_API_KEY", "").strip():
             raise ValueError(
                 f"{settings.api_key_env} holds the same as OPENAI_API_KEY, which is only ever "
-                "sent to OpenAI: give the local server a key of its own"
+                "sent to OpenAI: give the other server a key of its own"
             )
         self.settings = settings
         self.meter = meter if hosted else None
-        self._key = key
+        self._key, self._timeout_s = key, timeout_s
         # A redirect would take the request, key and all, somewhere the settings did not name.
-        local = {
+        elsewhere = {
             "event_hooks": {"request": [_send_only_our_headers(key)]},
             "follow_redirects": False,
         }
         client = OpenAI(
             api_key=key,
-            http_client=DefaultHttpxClient(**({} if hosted else local)),
+            http_client=DefaultHttpxClient(**({} if openai else elsewhere)),
             # Named, because the SDK would otherwise take OPENAI_BASE_URL from the environment.
-            base_url=_OPENAI_URL if hosted else settings.base_url,
-            timeout=_TIMEOUT_S,
+            base_url=_OPENAI_URL if openai else settings.base_url,
+            timeout=timeout_s,
             # The meter cannot see the SDK's own resends, and each may be billed.
-            max_retries=0 if hosted else 2,
+            max_retries=0 if hosted else resends,
         )
         self._send = client.chat.completions.create
         client.chat.completions.create = self._create
         # OpenAI enforces the schema itself; JSON mode is what local servers commonly support.
-        mode = instructor.Mode.JSON_SCHEMA if hosted else instructor.Mode.JSON
+        mode = instructor.Mode.JSON_SCHEMA if openai else instructor.Mode.JSON
         self._client = client
         self._instructor = instructor.from_openai(client, mode=mode)
 
@@ -221,14 +231,20 @@ class OpenAILLM(BaseLLM):
         return content
 
     def structured[T: BaseModel](
-        self, prompt: str, system_prompt: str, response_model: type[T]
+        self,
+        prompt: str,
+        system_prompt: str,
+        response_model: type[T],
+        temperature: float | None = None,
     ) -> T:
+        options = {} if temperature is None else {"temperature": temperature}
         with self._readable_errors():
             return self._instructor.chat.completions.create(
                 model=self.settings.model,
                 messages=_messages(prompt, system_prompt),
                 response_model=response_model,
                 max_retries=1,
+                **options,
             )
 
     def _create(self, **request):
@@ -273,7 +289,7 @@ class OpenAILLM(BaseLLM):
 
     def _describe(self, error: BaseException) -> str:
         if isinstance(error, APITimeoutError):
-            return f"the model did not answer in time ({_TIMEOUT_S} s)"
+            return f"the model did not answer in time ({self._timeout_s:g} s)"
         if isinstance(error, APIConnectionError):
             where = self.settings.base_url or "OpenAI"
             return f"could not reach the model server at {where}"
@@ -315,17 +331,23 @@ class FakeLLM(BaseLLM):
     def __init__(self, replies: list):
         self._replies = deque(replies)
         self.calls: list[tuple[str, str]] = []  # (prompt, system prompt)
+        self.temperatures: list[float | None] = []  # of each call
 
     def generate(self, prompt: str, system_prompt: str, temperature: float | None = None) -> str:
-        return self._next(prompt, system_prompt)
+        return self._next(prompt, system_prompt, temperature)
 
     def structured[T: BaseModel](
-        self, prompt: str, system_prompt: str, response_model: type[T]
+        self,
+        prompt: str,
+        system_prompt: str,
+        response_model: type[T],
+        temperature: float | None = None,
     ) -> T:
-        return response_model.model_validate(self._next(prompt, system_prompt))
+        return response_model.model_validate(self._next(prompt, system_prompt, temperature))
 
-    def _next(self, prompt: str, system_prompt: str):
+    def _next(self, prompt: str, system_prompt: str, temperature: float | None):
         self.calls.append((prompt, system_prompt))
+        self.temperatures.append(temperature)
         if not self._replies:
             raise AssertionError(f"FakeLLM has no reply left for call {len(self.calls)}")
         reply = self._replies.popleft()

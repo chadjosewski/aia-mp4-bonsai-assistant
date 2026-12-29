@@ -67,7 +67,7 @@ class _StandIn(BaseLLM):
         few = (r for r in runs if sum(is_quoted(r, t) for t in self._texts) <= QUOTE_SECTIONS)
         return next(few, runs[0])
 
-    def structured(self, prompt, system_prompt, response_model):
+    def structured(self, prompt, system_prompt, response_model, temperature=None):
         texts = re.findall(r"^Text:\n(.*?)\n</section-", prompt, re.DOTALL | re.MULTILINE)
         return response_model.model_validate(
             {

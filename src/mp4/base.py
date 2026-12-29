@@ -58,5 +58,9 @@ class BaseLLM(ABC):
 
     @abstractmethod
     def structured[T: BaseModel](
-        self, prompt: str, system_prompt: str, response_model: type[T]
+        self,
+        prompt: str,
+        system_prompt: str,
+        response_model: type[T],
+        temperature: float | None = None,
     ) -> T: ...

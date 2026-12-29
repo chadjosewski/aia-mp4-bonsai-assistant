@@ -1,6 +1,7 @@
 """Settings read from YAML. A misspelt key is an error, never a silent default."""
 
 import hashlib
+import ipaddress
 import json
 from pathlib import Path
 from typing import Literal, Self
@@ -69,6 +70,23 @@ def check_endpoint(base_url: str | None, api_key_env: str) -> None:
         )
 
 
+def is_hosted(base_url: str | None) -> bool:
+    """Whether calls leave this computer and its own network, and so may be paid for.
+
+    Only an address says for certain where a server is. A name other than localhost counts as
+    hosted, because it could belong to anyone.
+    """
+    host = "" if base_url is None else (urlsplit(base_url).hostname or "").rstrip(".")
+    if host == "localhost":
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return True
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return not (ip.is_loopback or ip.is_private)
+
+
 class LLMSettings(_Strict):
     model: str
     base_url: str | None = None
@@ -91,6 +109,13 @@ class LLMSettings(_Strict):
     def _endpoint_is_safe(self) -> Self:
         check_endpoint(self.base_url, self.api_key_env)
         return self
+
+
+class JudgeSettings(LLMSettings):
+    """The model that scores answers. Nothing about where it runs is assumed."""
+
+    base_url: str | None  # has to be written, even as null for OpenAI
+    timeout_s: float = Field(300, gt=0)  # a large model on a small computer takes minutes
 
 
 class Settings(_Strict):
@@ -127,3 +152,7 @@ class Settings(_Strict):
 
 def load_settings(path: Path) -> Settings:
     return Settings.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+
+
+def load_judge_settings(path: Path) -> JudgeSettings:
+    return JudgeSettings.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))

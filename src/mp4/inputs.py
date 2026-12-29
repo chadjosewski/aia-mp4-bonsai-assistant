@@ -178,7 +178,7 @@ class Inputs:
     def pipeline(self, settings: Settings, judged: Sequence[QuestionLabels]) -> Pipeline:
         """The setup's search, over exactly the passages that were labelled."""
         reranker = build_reranker(settings)
-        chunks = self._chunked(settings)
+        chunks = self.chunks(settings)
         if chunks_fingerprint(chunks) != judged[0].made_from["chunks"]:
             raise LabelsUnusable(
                 f"{settings.chunker.kind}: the labels were made from other passages of these PDFs, "
@@ -198,7 +198,8 @@ class Inputs:
             self._embedders[model] = build_embedder(settings)
         return self._embedders[model]
 
-    def _chunked(self, settings: Settings) -> list[Chunk]:
+    def chunks(self, settings: Settings) -> list[Chunk]:
+        """The passages of the PDFs, as the setup's chunker cuts them."""
         key = settings.chunker.model_dump_json()
         if key not in self._chunks:
             if self.stand_in:

@@ -61,7 +61,7 @@ class _StandIn(BaseLLM):
     def generate(self, prompt, system_prompt, temperature=None):
         raise NotImplementedError
 
-    def structured(self, prompt, system_prompt, response_model):
+    def structured(self, prompt, system_prompt, response_model, temperature=None):
         count = int(re.search(r"passage, 1 to (\d+)\.", prompt)[1])
         return response_model.model_validate(
             {"verdicts": [{"passage": n, "relevant": n % 3 == 0} for n in range(1, count + 1)]}
