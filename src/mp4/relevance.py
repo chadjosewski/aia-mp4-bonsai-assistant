@@ -417,6 +417,11 @@ def load_labels(dir: Path, half: Half = "tune") -> Labels:
     return _relevant(load_judged(dir, half))
 
 
+def judged_ids(judged: Iterable[QuestionLabels]) -> dict[str, set[UUID]]:
+    """The whole pool of each question: every passage with a verdict, relevant or not."""
+    return {q.id: {j.chunk_id for j in q.judgements} for q in judged}
+
+
 def _relevant(judged) -> Labels:
     return {q.id: {j.chunk_id for j in q.judgements if j.relevant} for q in judged}
 

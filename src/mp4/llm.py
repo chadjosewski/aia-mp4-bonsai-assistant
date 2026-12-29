@@ -7,12 +7,10 @@ retries are counted and checked like any other call.
 import json
 import os
 import threading
-import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import IO
 
 import httpx
 import instructor
@@ -33,43 +31,13 @@ from pydantic import BaseModel
 
 from .base import BaseLLM
 from .config import LLMSettings, check_endpoint
-from .files import retried
+from .files import locked, retried
 
 _TIMEOUT_S = 120  # long enough for a slow local model
 _OPENAI_URL = "https://api.openai.com/v1"
-_LOCK_WAIT_S = 30
 # The request never left, so nothing can be billed. Named, not imported: these belong to
 # whichever HTTP library the SDK is built on.
 _NEVER_SENT = {"ConnectError", "ConnectTimeout", "PoolTimeout"}
-
-
-if os.name == "nt":
-    import msvcrt
-
-    def _lock(file: IO) -> None:
-        deadline = time.monotonic() + _LOCK_WAIT_S
-        while True:
-            file.seek(0)
-            try:
-                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
-                return
-            except OSError:
-                if time.monotonic() > deadline:
-                    raise
-                time.sleep(0.01)
-
-    def _unlock(file: IO) -> None:
-        file.seek(0)
-        msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
-
-else:
-    import fcntl
-
-    def _lock(file: IO) -> None:
-        fcntl.flock(file, fcntl.LOCK_EX)
-
-    def _unlock(file: IO) -> None:
-        fcntl.flock(file, fcntl.LOCK_UN)
 
 
 class LLMError(Exception):
@@ -153,12 +121,8 @@ class UsageMeter:
         try:
             with self._lock:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                with self.path.with_name(self.path.name + ".lock").open("a+b") as file:
-                    _lock(file)
-                    try:
-                        yield
-                    finally:
-                        _unlock(file)
+                with locked(self.path):
+                    yield
         except OSError as error:
             raise MeterError(f"the usage file {self.path} cannot be used: {error}") from error
 

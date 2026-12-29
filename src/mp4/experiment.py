@@ -14,7 +14,8 @@ import platform
 import re
 import subprocess
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from datetime import datetime
 from functools import cached_property
 from itertools import product
@@ -28,7 +29,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .base import BaseEmbedder
 from .config import Settings, load_settings
-from .files import save_json
+from .files import locked, retried, save_json
 from .load import document_id, load_pdf
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
 from .pipeline import _FORMAT, Pipeline
@@ -54,6 +55,7 @@ from .relevance import (
     ceiling,
     chunks_fingerprint,
     documents_fingerprint,
+    judged_ids,
     load_judged,
     meets_ceiling,
     question_fingerprint,
@@ -93,12 +95,23 @@ class Retrieved(BaseModel):
     relevant: bool
 
 
+class LabelledRetrieved(Retrieved):
+    labelled: bool  # False: nobody judged it, and it only counts as not relevant
+
+
 class QueryResult(BaseModel):
     id: str
     relevant: int  # how many passages are, found or not
     metrics: dict[str, float]
     latency_ms: float
     retrieved: list[Retrieved]  # best first
+
+
+class BroadResult(QueryResult):
+    """A question that was labelled over a pool. A single fact has none."""
+
+    retrieved: list[LabelledRetrieved]
+    outside_pool: int  # passages in the first 5 places that were never labelled
 
 
 class SingleFactResult(BaseModel):
@@ -116,7 +129,9 @@ class ExperimentResult(BaseModel):
     metrics: dict[str, float]  # means over the broad questions
     latency_ms: dict[str, float]  # median and p95 for one broad question
     machine: dict[str, str | int]
-    query_results: list[QueryResult]
+    query_results: list[BroadResult]
+    # The sum over the questions. Each may be relevant after all, so the metrics may be too low.
+    outside_pool: int
     single_facts: SingleFactResult | None = None
     made_from: dict[str, str] = {}  # what the result depends on -> its fingerprint
 
@@ -378,6 +393,19 @@ def _ask(
     )
 
 
+def _ask_broad(
+    question: BroadQuestion, relevant: set[UUID], judged: AbstractSet[UUID], pipeline: Pipeline
+) -> BroadResult:
+    asked = _ask(question.id, question.question, relevant, pipeline, list(METRICS))
+    retrieved = [
+        LabelledRetrieved(**dict(r), labelled=r.chunk_id in judged) for r in asked.retrieved
+    ]
+    return BroadResult(
+        **{**dict(asked), "retrieved": retrieved},
+        outside_pool=sum(not r.labelled for r in retrieved[:5]),
+    )
+
+
 def _ask_single_facts(facts: Sequence[SingleFact], pipeline: Pipeline) -> SingleFactResult:
     """A passage is relevant if it holds the fact's whole quote; no model judges these."""
     plain = [(c.id, _plain(c.content)) for c in pipeline.chunks]
@@ -419,21 +447,26 @@ def run(
     labels: Labels,
     half: Half,
     *,
+    judged: Mapping[str, AbstractSet[UUID]],
     pipeline: Pipeline,
     single_facts: Sequence[SingleFact] = (),
     made_from: dict[str, str] | None = None,
 ) -> ExperimentResult:
-    """Ask every question of a search that is already built, so that no time to load is counted."""
+    """Ask every question of a search that is already built, so that no time to load is counted.
+
+    `judged` holds each question's labelled passages, relevant or not, to tell the ones that a
+    model or a quote settled from the ones that no one looked at.
+    """
     if not questions:
         raise ValueError("there are no questions")
     if pipeline.settings != settings:
         raise ValueError("the search was built with other settings than the ones to record")
     if wrong := [q.id for q in questions if q.half != half]:
         raise ValueError(f"not of the {half} half: {', '.join(wrong)}")
-    if unlabelled := [q.id for q in questions if q.id not in labels]:
+    if unlabelled := [q.id for q in questions if q.id not in labels or q.id not in judged]:
         raise ValueError(f"no labels for {', '.join(unlabelled)}")
     pipeline.retrieve(questions[0].question, DEPTH)  # the first query of all is slower
-    results = [_ask(q.id, q.question, labels[q.id], pipeline, list(METRICS)) for q in questions]
+    results = [_ask_broad(q, labels[q.id], judged[q.id], pipeline) for q in questions]
     times = [r.latency_ms for r in results]
     return ExperimentResult(
         experiment_id=experiment_id(settings),
@@ -443,6 +476,7 @@ def run(
         latency_ms={"median": float(np.median(times)), "p95": float(np.percentile(times, 95))},
         machine=_machine(pipeline),
         query_results=results,
+        outside_pool=sum(r.outside_pool for r in results),
         single_facts=_ask_single_facts(single_facts, pipeline) if single_facts else None,
         made_from=made_from or {},
     )
@@ -496,6 +530,7 @@ def run_grid(
             questions,
             _relevant(labels),
             half,
+            judged=judged_ids(labels),
             pipeline=pipeline,
             single_facts=inputs.single_facts,
             made_from=made_from,
@@ -547,6 +582,27 @@ def current_commit() -> str:
     return found.stdout.strip()
 
 
+def _listed(guard: Path) -> list[dict]:
+    try:
+        return json.loads(retried(lambda: guard.read_text(encoding="utf-8")))
+    except FileNotFoundError as error:
+        raise HeldOutUsed(
+            f"{guard} is missing, so earlier runs are unknown: restore it from git"
+        ) from error
+
+
+def _record(guard: Path, earlier: list[dict], entry: dict) -> None:
+    """Add the run to the list, unless another was added since `earlier` was read."""
+    with locked(guard):
+        listed = _listed(guard)
+        if listed != earlier:
+            raise HeldOutUsed(
+                f"another held-out run was recorded in {guard} while this one was getting ready, so "
+                "this one asked nothing"
+            )
+        save_json(guard, [*listed, entry])
+
+
 def heldout(
     settings: Settings,
     force: bool = False,
@@ -563,9 +619,7 @@ def heldout(
     reason, and is listed like the first.
     """
     guard = Path(guard)
-    if not guard.exists():
-        raise HeldOutUsed(f"{guard} is missing, so earlier runs are unknown: restore it from git")
-    earlier = json.loads(guard.read_text(encoding="utf-8"))
+    earlier = _listed(guard)
     reason = (reason or "").strip()
     if force and not reason:
         raise ValueError("a repeat of the held-out run needs a reason")
@@ -593,12 +647,13 @@ def heldout(
         "commit": commit,
         "forced_because": reason if force else None,
     }
-    save_json(guard, [*earlier, entry])
+    _record(guard, earlier, entry)
     result = run(
         settings,
         questions,
         _relevant(judged),
         "held_out",
+        judged=judged_ids(judged),
         pipeline=pipeline,
         single_facts=inputs.single_facts,
         made_from=inputs.made_from(settings, questions, judged),
@@ -623,6 +678,21 @@ class Repeat(NamedTuple):
     changes: list[Change]
 
 
+def _figures(path: Path, result: ExperimentResult, with_facts: bool) -> dict[str, float]:
+    """Every metric of the result, or an error: one that is missing must not pass unseen."""
+    figures, expected = dict(result.metrics), list(METRICS)
+    if with_facts:
+        if result.single_facts is None:
+            raise ValueError(f"{path} has no single facts, and the other result has")
+        figures |= {f"single facts {k}": v for k, v in result.single_facts.metrics.items()}
+        expected += [f"single facts {name}" for name in SINGLE_FACT_METRICS]
+    if missing := [name for name in expected if name not in figures]:
+        raise ValueError(f"{path} has no {', '.join(missing)}")
+    if unknown := [name for name in figures if name not in expected]:
+        raise ValueError(f"{path} has an unknown {', '.join(unknown)}")
+    return figures
+
+
 def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> Repeat:
     """Whether every metric of a repeated run is within `tolerance` of the first run's.
 
@@ -635,15 +705,11 @@ def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> 
         two.made_from,
     ):
         raise ValueError(f"{first} and {second} are not two runs of the same setup and inputs")
-    pairs = [(name, value, two.metrics[name]) for name, value in one.metrics.items()]
-    if one.single_facts and two.single_facts:
-        again = two.single_facts.metrics
-        pairs += [
-            (f"single facts {name}", value, again[name])
-            for name, value in one.single_facts.metrics.items()
-        ]
+    with_facts = bool(one.single_facts or two.single_facts)
+    before, after = _figures(first, one, with_facts), _figures(second, two, with_facts)
     changes = []
-    for name, a, b in pairs:
+    for name, a in before.items():
+        b = after[name]
         relative = abs(b - a) / a if a else (float("inf") if b else 0.0)
         # The margin is for rounding: 0.80 to 0.84 is 5%, and not a hair more.
         changes.append(Change(name, a, b, relative, relative <= tolerance + 1e-9))

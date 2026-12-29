@@ -1,6 +1,8 @@
 import importlib.util
 import json
 import re
+import threading
+import time
 from pathlib import Path
 
 import pymupdf
@@ -137,11 +139,12 @@ def question(ident: str, half: str = "tune", quotes=()) -> BroadQuestion:
 
 ASKED = [question("a"), question("b")]
 LABELS = {"a": {chunk(0).id, chunk(1).id}, "b": {chunk(5).id}}
+JUDGED = {"a": {chunk(n).id for n in range(6)}, "b": {chunk(n).id for n in range(6)}}
 ANSWERS = {"About a?": [0, 2, 1], "About b?": [0, 1, 2, 3, 4, 5]}
 
 
 def test_metrics_are_means_over_the_questions_with_the_rank_of_a_hit_past_the_fifth_place():
-    result = run(BASE, ASKED, LABELS, "tune", pipeline=Search(ANSWERS))
+    result = run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=Search(ANSWERS))
     assert result.metrics == pytest.approx(
         {
             "recall@5": 0.5,
@@ -169,7 +172,8 @@ def test_time_is_measured_after_one_warm_up_query(monkeypatch):
     search = Search(
         {q.question: [0] for q in asked}, clock, [9.0, 0.010, 0.030, 0.020, 0.050, 0.040]
     )
-    result = run(BASE, asked, {q.id: set() for q in asked}, "tune", pipeline=search)
+    none = {q.id: set() for q in asked}
+    result = run(BASE, asked, none, "tune", judged=none, pipeline=search)
     assert len(search.asked) == 6 and {k for _, k in search.asked} == {10}
     assert result.latency_ms == pytest.approx({"median": 30, "p95": 48})
     assert result.machine["device"] == "cpu" and result.machine["processor"]
@@ -182,8 +186,34 @@ def test_the_device_of_the_model_is_recorded():
 
     search = Search(ANSWERS)
     search.embedder = type("Embedder", (), {"model": Model()})()
-    result = run(BASE, ASKED, LABELS, "tune", pipeline=search)
+    result = run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=search)
     assert result.machine["device"] == "mps"
+
+
+def test_passages_that_were_never_labelled_are_counted_in_the_first_five_places():
+    judged = {"a": JUDGED["a"], "b": {chunk(n).id for n in (0, 1, 3, 4, 5)}}
+    answers = {"About a?": [0, 2, 1], "About b?": [0, 1, 2, 3, 4, 5, 6]}  # not 2, third, nor 6
+    made = run(BASE, ASKED, LABELS, "tune", judged=judged, pipeline=Search(answers))
+    assert [q.outside_pool for q in made.query_results] == [0, 1] and made.outside_pool == 1
+    assert [r.labelled for r in made.query_results[1].retrieved] == [
+        True, True, False, True, True, True, False,
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("field", ["total", "question", "passage"])
+def test_a_result_that_does_not_count_unlabelled_passages_does_not_load(tmp_path, field):
+    made = run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=Search(ANSWERS))
+    data = made.model_dump(mode="json")
+    part, name = {
+        "total": (data, "outside_pool"),
+        "question": (data["query_results"][0], "outside_pool"),
+        "passage": (data["query_results"][0]["retrieved"][0], "labelled"),
+    }[field]
+    del part[name]
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=name):
+        load_result(path)
 
 
 FACTS = [
@@ -194,23 +224,28 @@ FACTS = [
 
 def test_single_facts_have_figures_of_their_own_and_change_no_other():
     search = Search({**ANSWERS, "Which door?": [3, 1], "Which gap?": [0]})
-    alone = run(BASE, ASKED, LABELS, "tune", pipeline=search)
-    both = run(BASE, ASKED, LABELS, "tune", pipeline=search, single_facts=FACTS)
+    alone = run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=search)
+    both = run(BASE, ASKED, LABELS, "tune", judged=JUDGED, pipeline=search, single_facts=FACTS)
     assert alone.single_facts is None and both.metrics == alone.metrics
     assert [q.id for q in both.query_results] == ["a", "b"]
     # The second fact is whole in no passage: it counts as a miss and is not left out.
     assert both.single_facts.metrics == {"recall@5": 0.5, "mrr": 0.25}
     assert both.single_facts.without_passage == 1
+    # These have no pool, so nothing is said about one.
+    fact = both.single_facts.query_results[0].model_dump()
+    assert "outside_pool" not in fact and "labelled" not in fact["retrieved"][0]
 
 
 def test_a_run_refuses_what_does_not_belong_together():
     for change, message in (
         ({"questions": [question("a", "held_out")]}, "not of the tune half"),
         ({"labels": {"a": set()}}, "no labels for b"),
+        ({"judged": {"b": set()}}, "no labels for a"),
         ({"questions": []}, "no questions"),
         ({"settings": BASE.changed(retriever={"kind": "bm25"})}, "other settings"),
     ):
-        given = {"settings": BASE, "questions": ASKED, "labels": LABELS, "half": "tune", **change}
+        given = {"settings": BASE, "questions": ASKED, "labels": LABELS, "half": "tune",
+                 "judged": JUDGED, **change}  # fmt: skip
         with pytest.raises(ValueError, match=message):
             run(**given, pipeline=Search(ANSWERS))
 
@@ -227,6 +262,7 @@ def result(ident="x", ndcg=0.8, mrr=0.7, median=10.0, **changes) -> ExperimentRe
         "latency_ms": {"median": median, "p95": 2 * median},
         "machine": {"device": "cpu"},
         "query_results": [],
+        "outside_pool": 0,
         **changes,
     }
     return ExperimentResult(**fields)
@@ -285,15 +321,45 @@ def test_a_metric_that_was_zero_may_only_stay_zero(tmp_path):
     assert not compare_repeats(one, saved(tmp_path / "2.json", result(mrr=0.001))).passed
 
 
-def test_repeats_compare_the_single_facts_too(tmp_path):
-    def facts(recall):
-        return {"metrics": {"recall@5": recall}, "without_passage": 0, "query_results": []}
+def facts(recall=0.5, **metrics):
+    metrics = {"recall@5": recall, "mrr": 0.4, **metrics}
+    return {
+        "metrics": {k: v for k, v in metrics.items() if v is not None},
+        "without_passage": 0,
+        "query_results": [],
+    }
 
+
+def test_repeats_compare_the_single_facts_too(tmp_path):
     one = saved(tmp_path / "1.json", result(single_facts=facts(0.5)))
     two = saved(tmp_path / "2.json", result(single_facts=facts(0.6)))
     failing = [c for c in compare_repeats(one, two).changes if not c.passed]
     assert [c.metric for c in failing] == ["single facts recall@5"]
     assert failing[0].relative == pytest.approx(0.2)
+
+
+FOUR = {"ndcg@5": 0.8, "mrr": 0.7, "recall@5": 0.9, "precision@5": 0.6}
+THREE = {k: v for k, v in FOUR.items() if k != "mrr"}
+
+
+@pytest.mark.parametrize(
+    ("one", "two", "message"),
+    [
+        ({"metrics": THREE}, {}, r"1\.json has no mrr"),
+        ({}, {"metrics": THREE}, r"2\.json has no mrr"),
+        ({"metrics": THREE}, {"metrics": THREE}, r"1\.json has no mrr"),
+        ({"metrics": {}}, {"metrics": {}}, r"no ndcg@5, mrr, recall@5, precision@5"),
+        ({}, {"metrics": {**FOUR, "map": 0.5}}, r"2\.json has an unknown map"),
+        ({"single_facts": facts()}, {}, r"2\.json has no single facts"),
+        ({}, {"single_facts": facts()}, r"1\.json has no single facts"),
+        (*[{"single_facts": facts(mrr=None)}] * 2, r"1\.json has no single facts mrr"),
+        ({"single_facts": facts()}, {"single_facts": facts(None)}, r"2.*no single facts recall@5"),
+    ],
+)
+def test_a_comparison_never_passes_over_what_is_missing(tmp_path, one, two, message):
+    paths = saved(tmp_path / "1.json", result(**one)), saved(tmp_path / "2.json", result(**two))
+    with pytest.raises(ValueError, match=message):
+        compare_repeats(*paths)
 
 
 @pytest.mark.parametrize(
@@ -415,6 +481,7 @@ def test_the_grid_saves_each_setup_with_its_configuration_and_every_question(fol
         assert [q["id"] for q in data["query_results"]] == ["tune-0", "tune-1", "tune-2"]
         assert set(data["made_from"]) >= {"settings", "labels", "questions", "index"}
         assert data["single_facts"]["metrics"]["recall@5"] > 0
+        assert data["outside_pool"] == 0  # the labels were made from these very setups
 
 
 def test_a_saved_result_holds_no_text_of_the_book_or_the_questions(folders, tmp_path):
@@ -424,7 +491,7 @@ def test_a_saved_result_holds_no_text_of_the_book_or_the_questions(folders, tmp_
     for text in ("roof", "door", "filler", "About", "Which", ".pdf"):
         assert text not in written
     found = json.loads(written.split("\n}\n")[0] + "}")["query_results"][0]["retrieved"][0]
-    assert set(found) == {"chunk_id", "page", "relevant"}
+    assert set(found) == {"chunk_id", "page", "relevant", "labelled"}
 
 
 def test_a_second_run_reads_what_is_saved_and_does_no_work(folders, tmp_path, no_building):
@@ -602,6 +669,7 @@ def test_the_held_out_half_is_scored_once(ready):
     made = score_held_out(ready)
     assert made.half == "held_out"
     assert [q.id for q in made.query_results] == ["held_out-0", "held_out-1", "held_out-2"]
+    assert made.outside_pool == 0 and made.query_results[0].retrieved[0].labelled
     [entry] = runs(ready)
     assert entry["setup"] == experiment_id(BASE) and entry["commit"] == "c0ffee"
     assert re.match(r"\d{4}-\d\d-\d\dT", entry["date"])
@@ -622,6 +690,41 @@ def test_a_forced_repeat_is_recorded_with_its_reason_and_keeps_the_first_result(
     score_held_out(ready, force=True, reason="The first index was damaged.")
     assert [r["forced_because"] for r in runs(ready)] == [None, "The first index was damaged."]
     assert len(list(ready.out.iterdir())) == 2
+
+
+@pytest.mark.parametrize("forced", [False, True])
+def test_of_two_held_out_runs_started_together_one_goes_ahead(ready, monkeypatch, forced):
+    if forced:
+        score_held_out(ready)
+    both_ready = threading.Barrier(2)  # each has read the list, and neither has written to it
+    build, save, ended = Inputs.pipeline, experiment.save_json, []
+
+    def built(*args):
+        made = build(*args)
+        both_ready.wait(timeout=30)
+        return made
+
+    def slowly(path, data):
+        time.sleep(0.2)  # long enough for the other to get in, if nothing keeps it out
+        save(path, data)
+
+    def score():
+        try:
+            ended.append(score_held_out(ready, force=forced, reason="Why." if forced else None))
+        except HeldOutUsed as error:
+            ended.append(error)
+
+    before = runs(ready)
+    monkeypatch.setattr(Inputs, "pipeline", built)
+    monkeypatch.setattr(experiment, "save_json", slowly)
+    threads = [threading.Thread(target=score) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    [refused] = [e for e in ended if isinstance(e, HeldOutUsed)]
+    assert "while this one" in str(refused) and len(ended) == 2
+    assert runs(ready)[:-1] == before and len(runs(ready)) == len(before) + 1
 
 
 def test_a_run_that_breaks_off_while_asking_counts(ready, monkeypatch):
@@ -751,6 +854,44 @@ def test_the_script_scores_one_named_setup_on_the_held_out_half(ready, evaluate,
     assert "scored once" in capsys.readouterr().err
     assert evaluate.main(argv(ready, ready.out, "--held-out", name, "--force", "Why not.")) == 0
     assert [r["forced_because"] for r in runs(ready)] == [None, "Why not."]
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, RuntimeError("out of memory")])
+def test_a_held_out_run_that_stops_says_that_it_was_used(
+    ready, evaluate, monkeypatch, capsys, stop
+):
+    def stops(*args, **kwargs):
+        raise stop
+
+    name = experiment_id(BASE)
+    with monkeypatch.context() as patch:
+        patch.setattr(Inputs, "pipeline", stops)
+        assert evaluate.main(argv(ready, ready.out, "--held-out", name)) in (1, 130)
+    error = capsys.readouterr().err
+    assert runs(ready) == [] and "--force" not in error and "not recorded" in error
+
+    monkeypatch.setattr(experiment, "run", stops)
+    assert evaluate.main(argv(ready, ready.out, "--held-out", name)) in (1, 130)
+    error = capsys.readouterr().err
+    assert len(runs(ready)) == 1 and "recorded as used" in error and "--force" in error
+    assert "continues" not in error
+
+
+def test_a_stopped_grid_still_says_that_it_can_go_on(
+    folders, evaluate, tmp_path, monkeypatch, capsys
+):
+    def stops(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(experiment, "run", stops)
+    assert evaluate.main(argv(folders, tmp_path / "out", "--fake")) == 130
+    assert "same command continues" in capsys.readouterr().err
+
+
+def test_the_table_shows_the_passages_outside_the_pool(evaluate, capsys):
+    evaluate._show([result(outside_pool=37, machine={"device": "cpu", "processor": "x"})])
+    header, row = capsys.readouterr().out.splitlines()[-3:-1]
+    assert "outside pool" in header and re.search(r"\b37\b", row)
 
 
 @pytest.mark.parametrize(

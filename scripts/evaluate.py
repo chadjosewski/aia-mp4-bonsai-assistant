@@ -70,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):  # a redirected Windows stream is not UTF-8
             stream.reconfigure(errors="replace")
+    code = 1
+    before = _recorded() if args.held_out else None
     try:
         return _run(args)
     except ModuleNotFoundError as error:
@@ -78,9 +80,27 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, RuntimeError, PdfError, yaml.YAMLError) as error:
         print(f"Error: {error}", file=sys.stderr)
     except KeyboardInterrupt:
-        print("Stopped. The same command continues from there.", file=sys.stderr)
-        return 130
-    return 1
+        go_on = "" if args.held_out else " The same command continues from there."
+        print(f"Stopped.{go_on}", file=sys.stderr)
+        code = 130
+    if args.held_out:
+        _say_whether_it_counts(before)
+    return code
+
+
+def _recorded() -> bytes | None:
+    return GUARD.read_bytes() if GUARD.exists() else None
+
+
+def _say_whether_it_counts(before: bytes | None) -> None:
+    if _recorded() == before:
+        print("This run was not recorded, so the held-out half is as it was.", file=sys.stderr)
+    else:
+        print(
+            f"The held-out half is now recorded as used, in {GUARD}. Running it again needs "
+            "--force with a reason.",
+            file=sys.stderr,
+        )
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -147,14 +167,15 @@ def _show(results: Sequence[ExperimentResult]) -> None:
     width = max(len(r.experiment_id) for r in results)
     print(
         f"\nBroad questions ({len(results[0].query_results)}). Times are for one search, on "
-        f"{results[0].machine['processor']}\n"
-        f"{'setup':{width}}  NDCG@5    MRR  Recall@5  Precision@5  median ms  p95 ms  device"
+        f"{results[0].machine['processor']}.\nOutside pool: passages in the first 5 places, over "
+        "all questions, that were never labelled and count as not relevant.\n"
+        f"{'setup':{width}}  NDCG@5    MRR  Recall@5  Precision@5  outside pool  median ms  p95 ms  device"
     )
     for r in results:
         m, ms = r.metrics, r.latency_ms
         print(
             f"{r.experiment_id:{width}}  {m['ndcg@5']:6.3f}  {m['mrr']:5.3f}  {m['recall@5']:8.3f}"
-            f"  {m['precision@5']:11.3f}  {ms['median']:9.1f}  {ms['p95']:6.1f}  "
+            f"  {m['precision@5']:11.3f}  {r.outside_pool:12}  {ms['median']:9.1f}  {ms['p95']:6.1f}  "
             f"{r.machine['device']}"
         )
     if results[0].single_facts:
