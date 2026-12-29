@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pymupdf
 import pytest
+from pydantic import BaseModel
 
 from mp4.base import BaseLLM
 from mp4.config import load_settings
@@ -224,7 +225,7 @@ POOLS = build_pools(QUESTIONS, [Setup(CHUNKS)], CHUNKS)
 
 
 def run(llm, out, questions=QUESTIONS, pools=POOLS, **options):
-    return label(questions, pools, llm, **{"out": out, "model": "m", **options})
+    return label(questions, pools, llm, **{"out": out, "model": "m", "base_url": None, **options})
 
 
 def test_a_quoted_chunk_is_relevant_without_asking_and_each_label_has_its_source(tmp_path):
@@ -317,6 +318,35 @@ def test_a_changed_prompt_is_refused(tmp_path, monkeypatch):
     other.write_text("Judge.", encoding="utf-8")
     monkeypatch.setattr("mp4.relevance.PROMPT", other)
     with pytest.raises(LabelMismatch, match="prompt"):
+        run(Judge(), tmp_path)
+
+
+@pytest.mark.parametrize("what", ["message", "reply", "server"])
+def test_a_change_in_the_rest_of_the_request_is_refused(tmp_path, monkeypatch, what):
+    run(Judge(), tmp_path)
+    changes = {}
+    if what == "message":
+        monkeypatch.setattr(
+            "mp4.relevance.build_prompt", lambda q, p: build_prompt(q, p) + " Be brief."
+        )
+    elif what == "reply":
+
+        class Verdicts(BaseModel):
+            passages: list[int]
+
+        monkeypatch.setattr("mp4.relevance.Verdicts", Verdicts)
+    else:
+        changes["base_url"] = "http://localhost:1/v1"
+    llm = Judge()
+    with pytest.raises(LabelMismatch, match=what):
+        run(llm, tmp_path, **changes)
+    assert llm.prompts == []
+
+
+def test_a_changed_request_to_answer_again_is_refused(tmp_path, monkeypatch):
+    run(Judge(), tmp_path)
+    monkeypatch.setattr("mp4.relevance.ASK_AGAIN", "Wrong: {problem}.")
+    with pytest.raises(LabelMismatch, match="message"):
         run(Judge(), tmp_path)
 
 
@@ -447,6 +477,93 @@ def test_the_script_only_estimates_unless_told_to_pay(inputs, no_client, tmp_pat
     assert all(each) and total == sum(each)
 
 
+class Fixed(BaseLLM):
+    """Calls the first `counts[n]` passages of the n-th prompt relevant, and the last from then on."""
+
+    def __init__(self, *counts: int):
+        self.counts, self.calls = counts, 0
+
+    def generate(self, prompt, system_prompt, temperature=None):
+        raise NotImplementedError
+
+    def structured(self, prompt, system_prompt, response_model):
+        count = self.counts[min(self.calls, len(self.counts) - 1)]
+        self.calls += 1
+        asked = int(re.search(r"passage, 1 to (\d+)\.", prompt)[1])
+        return response_model.model_validate(
+            {"verdicts": [{"passage": n, "relevant": n <= count} for n in range(1, asked + 1)]}
+        )
+
+
+MANY = 99  # so many relevant passages that no top 5 can recall 0.90 of them
+
+
+def test_a_ceiling_met_by_all_three_chunkers_is_a_success(
+    inputs, no_client, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(no_client, "_StandIn", lambda: Fixed(3))
+    assert no_client.main(argv(inputs, tmp_path / "labels", "--fake")) == 0
+    captured = capsys.readouterr()
+    assert captured.out.count(": pass") == 3 and "MISS" not in captured.out + captured.err
+
+
+def test_a_miss_in_one_chunker_is_a_failure_after_all_the_work_is_done(
+    inputs, no_client, tmp_path, monkeypatch, capsys
+):
+    pytest.importorskip("openpyxl")
+    out, sheet = tmp_path / "labels", tmp_path / "sheet.xlsx"
+    monkeypatch.setattr(no_client, "_StandIn", lambda: Fixed(MANY, MANY, MANY, 3))
+    monkeypatch.setattr(no_client, "write_sheet", lambda path, *a, **k: path.write_text("") and 0)
+    assert no_client.main(argv(inputs, out, "--fake", "--sheet", str(sheet))) == 1
+    captured = capsys.readouterr()
+    assert captured.out.count(": pass") == 2 and captured.out.count(": MISS") == 1
+    assert "fixed" in captured.err and "semantic" not in captured.err
+    assert sheet.exists() and all((out / kind / "tune.json").exists() for kind in KINDS)
+
+
+def test_the_ceiling_says_what_it_leaves_out(inputs, no_client, tmp_path, capsys):
+    no_client.main(argv(inputs, tmp_path / "labels", "--fake"))
+    assert "outside the pool count as not relevant" in capsys.readouterr().out
+
+
+def test_a_question_that_keeps_failing_does_not_keep_the_others_from_starting(
+    inputs, no_client, tmp_path, monkeypatch, capsys
+):
+    class Stubborn(_judge()):
+        def structured(self, prompt, system_prompt, response_model):
+            reply = super().structured(prompt, system_prompt, response_model)
+            if "tune-1" in prompt:
+                reply.verdicts.pop()
+            return reply
+
+    out, sheet = tmp_path / "labels", tmp_path / "sheet.xlsx"
+    monkeypatch.setattr(no_client, "_StandIn", Stubborn)
+    assert no_client.main(argv(inputs, out, "--fake", "--sheet", str(sheet))) == 1
+    captured = capsys.readouterr()
+    for kind in KINDS:
+        assert set(load_labels(out / kind)) == {"tune-0", "tune-2"}
+        assert re.search(rf"{kind}: .*tune-1", captured.err)
+    assert "Best possible" not in captured.out  # it would be over some of the questions only
+    assert not sheet.exists() and "same command" in captured.err
+
+
+def test_failures_are_listed_even_when_the_run_is_then_stopped(
+    inputs, no_client, tmp_path, monkeypatch, capsys
+):
+    # The second question of the first chunker fails, and the cap ends the second chunker.
+    faults = dict.fromkeys(range(2, 2 + ATTEMPTS), FAULTS["missing"])
+    monkeypatch.setattr(
+        no_client, "_StandIn", lambda: Judge({**faults, 4 + ATTEMPTS: CapReached("the cap")})
+    )
+    assert no_client.main(argv(inputs, tmp_path / "labels", "--fake")) == 1
+    error = capsys.readouterr().err
+    assert re.search("fixed: .*tune-1", error) and "the cap" in error
+
+
+def _judge():
+    return script()._StandIn
+
+
 def test_a_fake_run_labels_the_tuning_half_for_each_chunker(inputs, no_client, tmp_path, capsys):
     out = tmp_path / "labels"
     assert no_client.main(argv(inputs, out, "--fake")) == 0
@@ -457,11 +574,15 @@ def test_a_fake_run_labels_the_tuning_half_for_each_chunker(inputs, no_client, t
     assert printed.count("Best possible") == 3 and "split" in printed
 
 
-def test_the_script_shows_no_result_of_the_held_out_half(inputs, no_client, tmp_path, capsys):
+def test_the_script_neither_shows_nor_signals_a_result_of_the_held_out_half(
+    inputs, no_client, tmp_path, monkeypatch, capsys
+):
     out = tmp_path / "labels"
+    monkeypatch.setattr(no_client, "_StandIn", lambda: Fixed(MANY))  # would miss the ceiling
     assert no_client.main(argv(inputs, out, "--fake", "--half", "held_out")) == 0
-    printed = capsys.readouterr().out
-    assert "Best possible" not in printed and "relevant" not in printed
+    captured = capsys.readouterr()
+    for word in ("Best possible", "relevant", "ceiling", "verdict"):
+        assert word not in captured.out + captured.err
     assert set(load_labels(out / "fixed", "held_out")) == {f"held_out-{i}" for i in range(3)}
     assert not (out / "fixed" / "tune.json").exists()
 
@@ -480,7 +601,9 @@ def test_a_stopped_paid_run_says_so_and_can_be_run_again(inputs, tmp_path, monke
     captured = capsys.readouterr()
     assert "the cap is reached" in captured.err and "same command" in captured.err
     assert captured.out.index("All three: about") < captured.out.index("Best possible")
-    assert module.main(argv(inputs, out, "--paid")) == 0
+    assert module.main(argv(inputs, out, "--paid")) == 1  # done, but too few passages are relevant
+    error = capsys.readouterr().err
+    assert "ceiling is missed" in error and "Stopped" not in error
     assert len(judges[0].prompts) + len(judges[1].prompts) == 10  # one of them was asked twice
 
 
@@ -544,6 +667,8 @@ def test_the_script_writes_a_blind_sheet_and_scores_it(inputs, no_client, tmp_pa
         book.active.cell(row, 5).value = "yes"
     book.save(sheet)
     assert no_client.main(argv(inputs, out, "--score", str(sheet))) == 1
-    assert "15 of 30" in capsys.readouterr().out  # as many of each verdict
+    printed = capsys.readouterr().out
+    assert "15 of 30" in printed  # as many of each verdict
+    assert "labelled by a quote are not in it" in printed
     assert no_client.main(argv(inputs, out, "--fake", "--sheet", str(sheet))) == 1
     assert "may hold answers" in capsys.readouterr().err

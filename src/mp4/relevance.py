@@ -44,6 +44,7 @@ log = logging.getLogger(__name__)
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "relevance_v1.md"
 DEPTH = 10
 SEED = 41
+ASK_AGAIN = "Your previous reply was rejected: {problem}. Give every verdict again."
 ATTEMPTS = 3  # at one question, before it is left without labels
 BAD_QUESTIONS = 3  # this many in a row are the model's fault and not the questions'
 
@@ -52,6 +53,7 @@ Labels = dict[str, set[UUID]]  # question id -> its relevant chunks
 
 class Judgement(BaseModel):
     chunk_id: UUID
+    text: str  # `text_hash` of the passage, to know the same one again under another id
     relevant: bool
     source: Literal["quote", "model"]
 
@@ -82,6 +84,15 @@ class LabelMismatch(ValueError):
     """The output folder holds labels made from other inputs."""
 
 
+class Unlabelled(LLMError):
+    """Some questions got no complete reply. All the others are labelled."""
+
+    def __init__(self, failed: list[str]):
+        super().__init__(
+            f"no complete reply in {ATTEMPTS} attempts, so no labels, for {'; '.join(failed)}"
+        )
+
+
 # --- The pool
 
 
@@ -94,6 +105,10 @@ class Pool(NamedTuple):
 def _plain(text: str) -> str:
     """Loaded text as quotes are matched against it. Every character that prints stays."""
     return " ".join(text.translate(ZERO_WIDTH).split())
+
+
+def text_hash(content: str) -> str:
+    return hashlib.sha256(_plain(content).encode()).hexdigest()
 
 
 class _DocumentText:
@@ -262,9 +277,7 @@ def _ask(question: BroadQuestion, passages: list[Chunk], llm: BaseLLM, system: s
         if problem is None:
             return {passages[v.passage - 1].id for v in verdicts if v.relevant}
         log.info("%s: asked again, %s", question.id, problem)
-        prompt = (
-            f"{first}\n\nYour previous reply was rejected: {problem}. Give every verdict again."
-        )
+        prompt = f"{first}\n\n{ASK_AGAIN.format(problem=problem)}"
     raise BadReply(f"{question.id}: {problem}")
 
 
@@ -275,12 +288,17 @@ def _hash(data: object) -> str:
     return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
-def _made_from(question: BroadQuestion, pool: Pool, system: str, model: str) -> dict[str, str]:
+def _made_from(
+    question: BroadQuestion, pool: Pool, system: str, model: str, base_url: str | None
+) -> dict[str, str]:
     shown = [[str(c.id), c.content, c.id in pool.quoted] for c in pool.chunks]
     return {
         "question": _hash(question.model_dump()),
         "pool": _hash(shown),
         "prompt": f"{PROMPT.name} {_hash(system)}",
+        "message": _hash([build_prompt(question, _to_ask(pool)), ASK_AGAIN]),
+        "reply": _hash(Verdicts.model_json_schema()),
+        "server": base_url or "OpenAI",
         "model": model,
     }
 
@@ -292,19 +310,21 @@ def label(
     *,
     out: Path,
     model: str,
+    base_url: str | None,
     half: Half = "tune",
 ) -> Labels:
     """Judge every pool, saving each question's labels to `out` as they are made.
 
-    `out` is for one chunker. The same call again continues a run that stopped. A question whose
-    replies stay incomplete gets no labels; the others are done first, and then it is an error.
+    `out` is for one chunker; `model` and `base_url` say what `llm` calls. The same call again
+    continues a run that stopped. A question whose replies stay incomplete gets no labels; the
+    others are done first, and then it is an error (`Unlabelled`).
     """
     if wrong := [q.id for q in questions if q.half != half]:
         raise ValueError(f"not of the {half} half: {', '.join(wrong)}")
     if without := [q.id for q in questions if q.id not in pools]:
         raise ValueError(f"no pool for {', '.join(without)}")
     system = PROMPT.read_text(encoding="utf-8")
-    inputs = {q.id: _made_from(q, pools[q.id], system, model) for q in questions}
+    inputs = {q.id: _made_from(q, pools[q.id], system, model, base_url) for q in questions}
     path = Path(out) / FILES[half]
     done = {r.id: r for r in load_judged(out, half)} if path.exists() else {}
     _refuse_changed(path, done, inputs)
@@ -324,7 +344,7 @@ def label(
             if in_a_row == BAD_QUESTIONS:
                 raise LLMError(
                     f"{BAD_QUESTIONS} questions in a row got no complete reply in {ATTEMPTS} "
-                    f"attempts each, the last being {error}"
+                    f"attempts each. Without labels: {'; '.join(failed)}"
                 ) from error
             continue
         in_a_row = 0
@@ -333,18 +353,19 @@ def label(
             half=half,
             made_from=inputs[question.id],
             judgements=[
-                Judgement(chunk_id=c.id, relevant=True, source="quote")
-                if c.id in pool.quoted
-                else Judgement(chunk_id=c.id, relevant=c.id in relevant, source="model")
+                Judgement(
+                    chunk_id=c.id,
+                    text=text_hash(c.content),
+                    relevant=c.id in pool.quoted or c.id in relevant,
+                    source="quote" if c.id in pool.quoted else "model",
+                )
                 for c in pool.chunks
             ],
         )
         save_json(path, [done[i].model_dump(mode="json") for i in sorted(done)])
         log.info("%s: labelled", question.id)
     if failed:
-        raise LLMError(
-            f"no complete reply in {ATTEMPTS} attempts, so no labels, for " + "; ".join(failed)
-        )
+        raise Unlabelled(failed)
     return _relevant(done.values())
 
 

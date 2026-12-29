@@ -1,9 +1,9 @@
 import pytest
 
 from mp4.questions import BroadQuestion, KeyPoint
-from mp4.relevance import Judgement, QuestionLabels
+from mp4.relevance import Judgement, QuestionLabels, text_hash
 from mp4.schemas import Chunk, stable_id
-from mp4.spotcheck import ANSWER, SheetScore, score_sheet, write_sheet
+from mp4.spotcheck import ANSWER, SheetScore, conflicts, score_sheet, write_sheet
 
 openpyxl = pytest.importorskip("openpyxl")
 
@@ -22,6 +22,17 @@ CHUNKS = [
     for i in range(12)
 ]
 
+CHUNKS_AND_COPIES = [
+    *CHUNKS,
+    *(c.model_copy(update={"id": stable_id("other", c.id)}) for c in CHUNKS),
+]
+
+
+def judgement(chunk: Chunk, relevant: bool, source: str) -> Judgement:
+    return Judgement(
+        chunk_id=chunk.id, text=text_hash(chunk.content), relevant=relevant, source=source
+    )
+
 
 def judged(relevant=lambda i: i % 2 == 0, half="tune", source="model") -> list[QuestionLabels]:
     """Six pairs a question for each of the two verdicts, and one that a quote settled."""
@@ -31,11 +42,8 @@ def judged(relevant=lambda i: i % 2 == 0, half="tune", source="model") -> list[Q
             half=half,
             made_from={},
             judgements=[
-                *(
-                    Judgement(chunk_id=c.id, relevant=relevant(i), source=source)
-                    for i, c in enumerate(CHUNKS[1:], 1)
-                ),
-                Judgement(chunk_id=CHUNKS[0].id, relevant=True, source="quote"),
+                *(judgement(c, relevant(i), source) for i, c in enumerate(CHUNKS[1:], 1)),
+                judgement(CHUNKS[0], True, "quote"),
             ],
         )
         for q in QUESTIONS
@@ -167,3 +175,35 @@ def test_rows_may_be_sorted_by_the_author(sheet):
             book.active.cell(at, column).data_type = "s" if isinstance(value, str) else "n"
     book.save(sheet)
     assert score_sheet(sheet, LABELS).agreement == 1
+
+
+def with_other_ids(labels: list[QuestionLabels]) -> list[QuestionLabels]:
+    """The same passages, as another chunker names them when it finds them elsewhere."""
+    copied = [q.model_copy(deep=True) for q in labels]
+    for q in copied:
+        for j in q.judgements:
+            j.chunk_id = stable_id("other", j.chunk_id)
+    return copied
+
+
+@pytest.mark.parametrize("other_ids", [False, True])
+def test_pairs_that_two_chunkers_judged_differently_are_counted_and_left_off(tmp_path, other_ids):
+    # They agree on the first 8 passages and not on the last 3, for each of the 5 questions.
+    turned = judged(lambda i: (i % 2 == 0) == (i <= 8))
+    labels = {"fixed": judged(), "semantic": with_other_ids(turned) if other_ids else turned}
+    assert conflicts(labels) == 15 and conflicts(LABELS) == 0
+    path = tmp_path / "s.xlsx"
+    assert write_sheet(path, QUESTIONS, labels, CHUNKS_AND_COPIES) == 15
+    header, *rows = cells(path)
+    numbers = {int(r[header.index("Passage")].split()[1]) for r in rows}
+    assert len(rows) == 30 and numbers <= set(range(1, 9))
+    pairs = {(r[header.index("Question ID")], r[header.index("Passage")]) for r in rows}
+    assert len(pairs) == 30  # no text twice for one question
+    fill(path, verdict)
+    assert score_sheet(path, labels).agreement == 1
+
+
+def test_nothing_is_left_when_every_pair_is_in_conflict(tmp_path):
+    labels = {"fixed": judged(), "semantic": judged(lambda i: i % 2 == 1)}
+    with pytest.raises(ValueError, match="judged relevant.*55 .*both verdicts"):
+        write_sheet(tmp_path / "s.xlsx", QUESTIONS, labels, CHUNKS)

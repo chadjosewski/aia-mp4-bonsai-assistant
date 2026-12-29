@@ -34,6 +34,30 @@ class SheetScore(NamedTuple):
         return self.agreed / self.pairs
 
 
+def _pairs(judged: dict[str, list[QuestionLabels]]) -> tuple[dict[Pair, bool], int]:
+    """What the model judged, and how many pairs it judged both ways.
+
+    Chunkers can cut the same passage, and the book can repeat one. To the reader that is one
+    pair, so passages are told apart by their text. A pair with both verdicts has none to compare.
+    """
+    ids: dict[Pair, str] = {}  # (question id, hash of the text) -> the chunk id to show
+    verdicts: dict[Pair, set[bool]] = {}
+    for labels in judged.values():
+        for q in labels:
+            for j in q.judgements:
+                if j.source == "model":
+                    key = (q.id, j.text)
+                    ids[key] = min(ids.get(key, str(j.chunk_id)), str(j.chunk_id))
+                    verdicts.setdefault(key, set()).add(j.relevant)
+    clear = {(k[0], ids[k]): given == {True} for k, given in verdicts.items() if len(given) == 1}
+    return clear, len(verdicts) - len(clear)
+
+
+def conflicts(judged: dict[str, list[QuestionLabels]]) -> int:
+    """How many pairs of question and passage text the model judged both ways."""
+    return _pairs(judged)[1]
+
+
 def _draw(judged: dict[str, list[QuestionLabels]], n: int, seed: int) -> dict[Pair, bool]:
     """The pairs of the sheet in its order, each with the model's verdict.
 
@@ -43,19 +67,16 @@ def _draw(judged: dict[str, list[QuestionLabels]], n: int, seed: int) -> dict[Pa
         raise ValueError(f"the number of pairs must be even, to balance them, not {n}")
     if any(q.half != "tune" for labels in judged.values() for q in labels):
         raise ValueError("a sheet is only made from the tuning half")
-    verdicts: dict[Pair, bool] = {}
-    for chunker in sorted(judged):
-        for labels in judged[chunker]:
-            for j in labels.judgements:
-                if j.source == "model":
-                    # Two chunkers can cut the same chunk; it is one pair to the reader.
-                    verdicts.setdefault((labels.id, str(j.chunk_id)), j.relevant)
+    verdicts, both_ways = _pairs(judged)
     chosen: list[Pair] = []
     draw = random.Random(f"{seed}/draw")
     for verdict, name in ((True, "relevant"), (False, "not relevant")):
         pairs = sorted(p for p, relevant in verdicts.items() if relevant is verdict)
         if len(pairs) < n // 2:
-            raise ValueError(f"only {len(pairs)} pairs were judged {name}, and {n // 2} are needed")
+            raise ValueError(
+                f"only {len(pairs)} pairs were judged {name}, and {n // 2} are needed "
+                f"({both_ways} others got both verdicts)"
+            )
         chosen += draw.sample(pairs, n // 2)
     # Sorted before it is shuffled: the order then depends on which pairs these are, and not on
     # which verdict each one has.
@@ -71,9 +92,10 @@ def write_sheet(
     chunks: Sequence[Chunk],
     n: int = PAIRS,
     seed: int = SEED,
-) -> None:
+) -> int:
     """Write `n` pairs to judge, half of them relevant to the model, without saying which.
 
+    Returns how many pairs were left out of the draw because they got both verdicts.
     `judged` holds the tuning labels by chunker, and `chunks` the chunks of all those chunkers.
     """
     from openpyxl import Workbook
@@ -122,6 +144,7 @@ def write_sheet(
     sheet.add_data_validation(choices)
     path.parent.mkdir(parents=True, exist_ok=True)
     book.save(path)
+    return conflicts(judged)
 
 
 def score_sheet(

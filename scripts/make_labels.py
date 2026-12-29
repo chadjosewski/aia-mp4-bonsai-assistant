@@ -5,6 +5,7 @@ uv run python scripts/make_labels.py <chapter PDFs> -q data/questions/ -o data/l
 
 Without --fake or --paid nothing is made: it prints what a paid run would send. The tuning half is
 labelled unless the held-out one is asked for, and results of the held-out half are never shown.
+The exit code is 1 if a perfect search over the tuning labels would still miss the ceiling.
 --sheet also writes pairs for the author to judge blind, and --score reads the filled sheet.
 """
 
@@ -27,9 +28,17 @@ from mp4.load import PdfError, load_pdf
 from mp4.pipeline import Pipeline
 from mp4.questions import FILES, load_questions
 from mp4.registry import build_chunker
-from mp4.relevance import build_pools, ceiling, estimate, label, load_judged
+from mp4.relevance import (
+    Labels,
+    Unlabelled,
+    build_pools,
+    ceiling,
+    estimate,
+    label,
+    load_judged,
+)
 from mp4.schemas import Chunk
-from mp4.spotcheck import score_sheet, write_sheet
+from mp4.spotcheck import conflicts, score_sheet, write_sheet
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = ROOT / "config" / "baseline.yaml"
@@ -186,27 +195,67 @@ def _run(args: argparse.Namespace) -> int:
         print("Nothing was sent. Add --paid to make the labels, or --fake to try the run.")
         return 0
 
-    for kind in CHUNKERS:
-        out = args.out / kind
-        labels = label(questions, pools[kind], llm, out=out, model=model, half=args.half)
-        print(f"{kind}: {len(labels)} questions labelled in {out / FILES[args.half]}")
-        if args.half == "tune":
-            _print_ceiling(labels)
-    if args.sheet:
+    tuning = args.half == "tune"  # nothing about the other half's labels is shown or signalled
+    failed, missed = [], []
+    try:
+        for kind in CHUNKERS:
+            out = args.out / kind
+            try:
+                labels = label(
+                    questions,
+                    pools[kind],
+                    llm,
+                    out=out,
+                    model=model,
+                    base_url=settings.llm.base_url,
+                    half=args.half,
+                )
+            except Unlabelled as error:  # these questions' fault, so the next chunker may do well
+                failed.append(f"{kind}: {error}")
+                continue
+            print(f"{kind}: {len(labels)} questions labelled in {out / FILES[args.half]}")
+            if tuning and not _meets_ceiling(labels):
+                missed.append(kind)
+    finally:  # also when something else then stops the run
+        for failure in failed:
+            print(failure, file=sys.stderr)
+    if failed:
+        print(
+            f"The labels are incomplete{', so no sheet was written' if args.sheet else ''}. "
+            "The same command asks for the missing ones again.",
+            file=sys.stderr,
+        )
+    elif tuning:
         judged = {kind: load_judged(args.out / kind) for kind in CHUNKERS}
-        write_sheet(args.sheet, questions, judged, [c for made in chunks.values() for c in made])
-        print(f"Pairs to judge are in {args.sheet}. Score them with --score {args.sheet}")
-    return 0
+        print(
+            f"{conflicts(judged)} pairs of question and passage text were judged relevant in one "
+            "place and not relevant in another."
+        )
+        if args.sheet:
+            made = [c for found in chunks.values() for c in found]
+            left_out = write_sheet(args.sheet, questions, judged, made)
+            print(
+                f"Pairs to judge are in {args.sheet}. The {left_out} with both verdicts were left "
+                f"off it. Score it with --score {args.sheet}"
+            )
+    if missed:
+        print(
+            f"The ceiling is missed for {', '.join(missed)}: do not compare setups on these labels.",
+            file=sys.stderr,
+        )
+    return 1 if failed or missed else 0
 
 
-def _print_ceiling(labels) -> None:
+def _meets_ceiling(labels: Labels) -> bool:
     precision, recall = ceiling(labels)
     passed = precision >= MIN_PRECISION and recall >= MIN_RECALL
     print(
         f"  Best possible Precision@5 {precision:.3f} (at least {MIN_PRECISION:.2f}) and Recall@5 "
         f"{recall:.3f} (at least {MIN_RECALL:.2f}): {'pass' if passed else 'MISS'}\n"
+        "  Passages outside the pool count as not relevant.\n"
         f"  {sum(not relevant for relevant in labels.values())} questions have no relevant chunk"
     )
+    return passed
 
 
 def _score(args: argparse.Namespace) -> int:
@@ -215,7 +264,8 @@ def _score(args: argparse.Namespace) -> int:
     passed = score.agreement >= MIN_AGREEMENT
     print(
         f"The author and the model agree on {score.agreed} of {score.pairs} pairs: "
-        f"{score.agreement:.2f} (at least {MIN_AGREEMENT:.2f}): {'pass' if passed else 'MISS'}"
+        f"{score.agreement:.2f} (at least {MIN_AGREEMENT:.2f}): {'pass' if passed else 'MISS'}\n"
+        "Pairs labelled by a quote are not in it: only what the model judged is checked."
     )
     return 0 if passed else 1
 
