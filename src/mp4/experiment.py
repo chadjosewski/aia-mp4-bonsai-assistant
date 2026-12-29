@@ -141,6 +141,12 @@ def _without_unused(setup: Settings, base: Settings) -> Settings:
     return setup
 
 
+def grid_base(path: Path) -> Path:
+    """The settings file that a grid starts from."""
+    file = _GridFile.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    return Path(path).parent / file.base
+
+
 def load_grid(path: Path) -> list[Settings]:
     """Every distinct setup that the file describes."""
     path = Path(path)

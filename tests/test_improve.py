@@ -4,8 +4,9 @@ import re
 import pytest
 from test_experiment import BASE, GRID, MINILM, Folders, Judge, grid_file, result, script
 
-from mp4.experiment import experiment_id
+from mp4.experiment import experiment_id, load_grid
 from mp4.improve import Trial, improve, load_trials, reachable, with_change, write_log
+from mp4.registry import with_stand_ins
 
 ROOT = GRID.parents[2]
 HYBRID = BASE.changed(retriever={"kind": "hybrid"})
@@ -259,6 +260,7 @@ def test_the_script_scores_the_grid_tries_the_trials_and_logs_them_once(
     module = script("evaluate")
     grid = grid_file(tmp_path / "g", retriever__kind=["bm25"])
     monkeypatch.setattr(module, "LOG", tmp_path / "ITERATION_LOG.md")
+    monkeypatch.setattr(module, "FINAL", tmp_path / "config" / "final.yaml")
     trials, out = ROOT / "config" / "experiments" / "trials.yaml", tmp_path / "run-9"
     argv = [str(grid), "-p", str(folders.papers), "-q", str(folders.questions),
             "-l", str(folders.labels), "-o", str(out), "--fake", "--trials", str(trials)]  # fmt: skip
@@ -275,6 +277,10 @@ def test_the_script_scores_the_grid_tries_the_trials_and_logs_them_once(
     assert "End of the trials: " in printed
     log = out / "ITERATION_LOG.md"  # a run without models does not write in the kept one
     assert not module.LOG.exists() and len(rows(log)) == 5 and rows(log)[0][1] == "run-9"
+    # The setup that they end with is a grid of its own, with the same name as in the results.
+    ended = re.search(r"End of the trials: (\S+)", printed)[1]
+    assert [experiment_id(s) for s in with_stand_ins(load_grid(out / "final.yaml"))] == [ended]
+    assert not module.FINAL.exists()
     before = log.read_bytes()
     assert module.main(argv) == 0 and log.read_bytes() == before
     with pytest.raises(SystemExit):

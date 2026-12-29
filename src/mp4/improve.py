@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, Any
@@ -9,7 +10,7 @@ from typing import Annotated, Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from .config import Settings
+from .config import Settings, load_settings
 from .experiment import (
     METRICS,
     ExperimentResult,
@@ -19,7 +20,7 @@ from .experiment import (
     experiment_id,
 )
 from .files import save_text
-from .registry import stand_in_reranker
+from .registry import stand_in_reranker, with_stand_ins
 
 # What a trial may change: the labels and the index stay the same then.
 _SECTIONS = ("retriever", "reranker")
@@ -231,3 +232,67 @@ def write_log(path: Path, run: str, decisions: Sequence[Decision], date: str) ->
             lines.pop()
         save_text(path, "\n".join([*lines, *new]) + "\n")
     return len(new)
+
+
+# --- The setup that the trials end with
+
+
+def write_final(
+    path: Path,
+    settings: Settings,
+    *,
+    base: Path,
+    run: str,
+    decisions: Sequence[Decision],
+    replace: bool = False,
+) -> None:
+    """Write the setup as a grid of one, which the scripts that follow take as any grid.
+
+    A kept weight or reranker is in no other grid file. `base` holds the settings that the grid
+    of the run started from. A file that says something else is written over only with `replace`.
+    """
+    path = Path(path)
+    start = load_settings(base)
+
+    def sections_of(made: Settings) -> dict:
+        return {k: v for k, v in made.model_dump().items() if isinstance(v, dict)}
+
+    # As a grid reads it back: what the search does not use is as in the base file.
+    given = _without_unused(start.changed(**sections_of(settings)), start)
+    # A run without models names a stand-in even for a model that its search does not use.
+    if given != settings and with_stand_ins([given]) != [settings]:
+        raise ValueError(
+            f"a grid file cannot give {experiment_id(settings)} back as it was scored: it holds "
+            "a value that this kind of search does not use, or another top_k than the grid's base"
+        )
+    sections = sections_of(given)
+    try:
+        from_here = Path(os.path.relpath(base, path.parent)).as_posix()
+    except ValueError:  # another drive, on Windows
+        from_here = Path(base).resolve().as_posix()
+    vary = {
+        f"{s}.{name}": [value] for s, values in sections.items() for name, value in values.items()
+    }
+    head = [
+        "The setup that the improvement loop ended with, as a grid of this one setup.",
+        "Written by scripts/evaluate.py from a run's saved results. Do not edit.",
+        f"Run: {run}",
+        f"Setup: {experiment_id(settings)}",
+        "Decisions:",
+        *(
+            f"  {n}. {'kept' if d.kept else 'dropped'}: {d.change}, on {d.setup_before}"
+            for n, d in enumerate(decisions, 1)
+        ),
+    ]
+    text = "".join(f"# {line}\n" for line in head) + yaml.safe_dump(
+        {"base": from_here, "vary": vary}, sort_keys=False
+    )
+    if path.exists():
+        if path.read_text(encoding="utf-8") == text:
+            return
+        if not replace:
+            raise ValueError(
+                f"{path} is of another run or other decisions, and was left as it is: add "
+                "--replace-final to write over it"
+            )
+    save_text(path, text)

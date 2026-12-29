@@ -6,10 +6,15 @@ uv run python scripts/evaluate.py config/experiments/grid.yaml -p data/papers/ -
 
 The models run on this computer and no hosted service is called. A setup that needs one is refused
 unless --paid is given. Each setup is saved when it is done, and the same command continues a run
-that stopped. --trials then tries changes to the best setup, one at a time, and writes each
-decision to ITERATION_LOG.md, or beside the results in a run without models. The held-out half is
-scored once, for one named setup of the grid: a repeat needs --force with a reason, and both are
-recorded in data/held-out-runs.json.
+that stopped.
+
+--trials then tries changes to the best setup, one at a time, and writes each decision to
+ITERATION_LOG.md. The setup that they end with is written to config/final.yaml, a grid of one that
+the other scripts take. A file there from another run is kept unless --replace-final is given. A
+run without models writes both beside its results instead.
+
+The held-out half is scored once, for one named setup of the grid: a repeat needs --force with a
+reason, and both are recorded in data/held-out-runs.json.
 """
 
 import argparse
@@ -28,18 +33,22 @@ from mp4.experiment import (
     ExperimentResult,
     OutsidePool,
     experiment_id,
+    grid_base,
     load_grid,
+    load_result,
     rank,
     run_grid,
 )
 from mp4.files import retried
 from mp4.heldout import heldout
 from mp4.improve import (
+    Decision,
     figures,
     improve,
     kept_setup,
     load_trials,
     trials_with_stand_ins,
+    write_final,
     write_log,
 )
 from mp4.inputs import Inputs
@@ -52,6 +61,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "cache" / "embeddings"
 GUARD = ROOT / "data" / "held-out-runs.json"
 LOG = ROOT / "ITERATION_LOG.md"
+FINAL = ROOT / "config" / "final.yaml"
 SINGLE_FACTS = 20
 SEED = 41
 
@@ -69,6 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--corpus", type=Path, help="the curated corpus that they are checked in")
     parser.add_argument("--held-out", metavar="SETUP", help="score this one on the held-out half")
     parser.add_argument("--trials", type=Path, help="YAML file of changes to try on the best setup")
+    parser.add_argument(
+        "--replace-final", action="store_true", help="write over another run's final setup"
+    )
     parser.add_argument("--force", metavar="REASON", help="score the held-out half once more")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in models, on stand-in labels")
@@ -78,10 +91,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--single-facts and --corpus are used together")
     if args.force is not None and not args.held_out:
         parser.error("--force is for --held-out")
+    if args.replace_final and not args.trials:
+        parser.error("--replace-final is for --trials")
     if args.trials and args.held_out:
         parser.error("--trials is for the tuning half")
     if args.fake and args.held_out:
         parser.error("the held-out half is not for a run without models")
+    if args.fake and args.out.resolve().is_relative_to(FINAL.parent.resolve()):
+        parser.error("a run without models writes nothing among the settings")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     logging.getLogger("mp4.experiment").setLevel(logging.INFO)
     for stream in (sys.stdout, sys.stderr):
@@ -213,6 +230,21 @@ def _try(args: argparse.Namespace, base: ExperimentResult, inputs: Inputs) -> No
     today = datetime.now().astimezone().date().isoformat()
     added = write_log(log, args.out.resolve().name, decisions, today)
     print(f"{added} new entries in {log}")
+    ended = load_result(args.out / f"{kept_setup(base, decisions)}.json")
+    _write_final(args, ended.config, decisions)
+
+
+def _write_final(args: argparse.Namespace, settings, decisions: Sequence[Decision]) -> None:
+    path = args.out / "final.yaml" if args.fake else FINAL
+    write_final(
+        path,
+        settings,
+        base=grid_base(args.grid),
+        run=args.out.resolve().name,
+        decisions=decisions,
+        replace=args.replace_final,
+    )
+    print(f"That setup is written to {path}")
 
 
 def _single_facts(run: Path, folder: Path) -> list[SingleFact]:

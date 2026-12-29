@@ -57,13 +57,20 @@ def build_stand_in_chunker(settings: Settings) -> BaseChunker:
 
 def with_stand_ins(grid: Sequence[Settings]) -> list[Settings]:
     """The setups with an offline embedder for each model, the ones the stand-in labels are for,
-    and an offline reranker for each reranker."""
+    and an offline reranker for each reranker. A setup that names stand-ins keeps them."""
     models = dict.fromkeys(s.embedder.model for s in grid)
-    names = {model: f"hash-bow-{256 * 2**n}" for n, model in enumerate(models)}
+    names = {
+        model: model if model.startswith("hash-bow-") else f"hash-bow-{256 * 2**n}"
+        for n, model in enumerate(models)
+    }
     return [
         s.changed(
             embedder={"model": names[s.embedder.model]},
-            reranker={"model": stand_in_reranker(s.reranker.model)},
+            reranker={
+                "model": s.reranker.model
+                if has_stand_in_reranker(s)
+                else stand_in_reranker(s.reranker.model)
+            },
         )
         for s in grid
     ]
