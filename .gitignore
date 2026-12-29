@@ -14,3 +14,6 @@ cache/
 data/curation/
 # Built by scripts/build_pdfs.py from the curated text of the book; only data/sample/ is kept.
 data/papers/
+# Questions hold quotes from the book, and half of them are held out: neither is committed until the
+# book's text is signed off.
+data/questions/

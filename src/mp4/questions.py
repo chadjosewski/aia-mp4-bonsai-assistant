@@ -1,0 +1,510 @@
+"""Broad questions whose answers need several sections of the book, and the checks on them.
+
+The book is divided into as many strata as there are questions, and one section of each is the
+seed of its question. The model sees the seed with eleven related sections and writes a question,
+an answer and key points, each with an exact quote. Whether that is usable is decided in code and
+not left to the prompt, and every rejected draft is counted.
+
+A run saves as it goes, so one that stops can be continued without paying for anything twice.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import random
+import re
+from collections import Counter
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Literal, NamedTuple
+
+import numpy as np
+from pydantic import BaseModel, TypeAdapter
+
+from . import files
+from .base import BaseEmbedder, BaseLLM
+from .curate import Review, Section
+from .llm import _estimate_tokens
+from .render import _seen
+from .retrieval import BM25Retriever
+from .schemas import Chunk, stable_id
+
+log = logging.getLogger(__name__)
+
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v1.md"
+KEY_POINTS = range(3, 7)
+QUOTE_WORDS = range(5, 41)
+COPIED_WORDS = 6  # a question sharing this many words in a row gives itself away to BM25
+TRIES = 4  # seeds that a stratum may use up before it goes without a question
+NEAREST, FROM_CHAPTER = 4, 3
+CHARS_PER_TOKEN = 4  # rough, for English prose
+
+Half = Literal["tune", "held_out"]
+FILES: dict[str, str] = {"tune": "tune.json", "held_out": "held_out.json"}
+RECORD = "run.json"
+
+
+class KeyPoint(BaseModel):
+    text: str
+    section_id: str
+    quote: str
+
+
+class BroadQuestion(BaseModel):
+    id: str
+    question: str
+    answer: str
+    key_points: list[KeyPoint]
+    half: Half
+
+
+class DraftPoint(BaseModel):
+    text: str
+    section: int
+    quote: str
+
+
+class Draft(BaseModel):
+    """What the model returns. Limits are left to `check`: a reply that breaks one here would be
+    asked for again, unseen and at full price."""
+
+    question: str
+    answer: str
+    key_points: list[DraftPoint]
+
+
+class RunMismatch(ValueError):
+    """The output folder holds questions made with other settings."""
+
+
+# --- Checks
+
+_SOURCE = r"(?:section|passage|text|chunk|excerpt|paragraph|document|chapter)s?"
+_POINTS_AT_SOURCE = re.compile(
+    rf"\b(?:this|these|(?:the\s+)?(?:above|given|following|provided|supplied))\s+{_SOURCE}\b"
+    r"|\bthe\s+(?:passage|excerpt|chunk)s?\s+(?:above|below|given|provided)\b"
+    r"|\b(?:section|passage)s?\s+\d+\b",  # the numbers the model was shown
+    re.IGNORECASE,
+)
+# What may stand between a quote and the space or dash that ends its first or last word. Anything
+# else belongs to the word: without it "40" would pass as a quote of "40²", "-40" or "40°C".
+_AROUND_A_QUOTE = re.compile(r"""[.,;:!?…()\[\]{}"'“”‘’*_`|]*""")
+
+
+def _collapse(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def _is_quoted(quote: str, text: str) -> bool:
+    """Whether `text` holds these exact words, whole. Both must have their spaces collapsed."""
+    if not quote:
+        return False
+    at = text.find(quote)
+    while at >= 0:
+        before = re.split(r"[\s—]", text[:at])[-1]
+        after = re.split(r"[\s—]", text[at + len(quote) :], maxsplit=1)[0]
+        if _AROUND_A_QUOTE.fullmatch(before) and _AROUND_A_QUOTE.fullmatch(after):
+            return True
+        at = text.find(quote, at + 1)
+    return False
+
+
+def _copies(question: str, sections: list[Section]) -> bool:
+    words = _words(question)
+    runs = [
+        f" {' '.join(words[i : i + COPIED_WORDS])} " for i in range(len(words) - COPIED_WORDS + 1)
+    ]
+    if not runs:
+        return False
+    texts = [f" {' '.join(_words(s.text))} " for s in sections]
+    return any(run in text for run in runs for text in texts)
+
+
+def check(q: BroadQuestion, sections: list[Section]) -> str | None:
+    """Why the question cannot be used, or None if it can. `sections` are the ones offered."""
+    by_id = {s.id: s for s in sections}
+    if not all(t.strip() for t in (q.question, q.answer, *(p.text for p in q.key_points))):
+        return "blank_text"
+    if len(q.key_points) not in KEY_POINTS:
+        return "key_point_count"
+    if len({p.section_id for p in q.key_points}) < len(q.key_points):
+        return "section_used_twice"
+    if any(p.section_id not in by_id for p in q.key_points):
+        return "unknown_section"
+    for point in q.key_points:
+        quote = _collapse(point.quote)
+        if len(quote.split()) not in QUOTE_WORDS:
+            return "quote_length"
+        if not _is_quoted(quote, _collapse(by_id[point.section_id].text)):
+            return "quote_not_in_section"
+    if _POINTS_AT_SOURCE.search(q.question):
+        return "refers_to_its_source"
+    if _copies(q.question, sections):
+        return "copies_the_book"
+    return None
+
+
+# --- Which sections each question starts from
+
+
+def usable_sections(
+    approved: list[Section], reviews: dict[str, Review], skip_contradictions: bool = True
+) -> tuple[list[Section], list[Section]]:
+    """(usable, left out). A section that contradicts another may give a wrong answer."""
+    left_out = [
+        s
+        for s in approved
+        if skip_contradictions and s.id in reviews and reviews[s.id].flag == "contradiction"
+    ]
+    gone = {s.id for s in left_out}
+    return [s for s in approved if s.id not in gone], left_out
+
+
+class Stratum(NamedTuple):
+    id: str  # also the id of its question
+    half: Half
+    place: str  # the chapters or Reference pages it spans
+    usable: int
+    seeds: list[Section]  # tried in turn
+
+
+def plan(sections: list[Section], usable: list[Section], n: int, seed: int) -> list[Stratum]:
+    """Equal runs of the book's chapters and Reference, with a half and the seeds for each.
+
+    Cut from all the sections, usable or not. Cut from the usable ones, a part of the book with
+    none would vanish unseen into its neighbours.
+    """
+    pool = [s for s in sections if s.kind in ("chapter", "reference")]
+    if not 1 <= n <= len(pool):
+        raise ValueError(f"the number of questions must be between 1 and {len(pool)}, not {n}")
+    halves: list[Half] = []
+    draw = random.Random(f"{seed}/halves")
+    while len(halves) < n:  # one of each in every two neighbours
+        halves += draw.sample(["tune", "held_out"], 2)
+    allowed = {s.id for s in usable}
+    strata = []
+    for i in range(n):
+        members = pool[i * len(pool) // n : (i + 1) * len(pool) // n]
+        first, last = members[0].chapter, members[-1].chapter
+        candidates = [s for s in members if s.id in allowed]
+        strata.append(
+            Stratum(
+                id=f"q{i + 1:03}",
+                half=halves[i],
+                place=first if first == last else f"{first} to {last}",
+                usable=len(candidates),
+                seeds=random.Random(f"{seed}/{i}").sample(candidates, min(TRIES, len(candidates))),
+            )
+        )
+    return strata
+
+
+def _place(section: Section) -> str:
+    return " › ".join(section.heading_path)
+
+
+class Related:
+    """Finds the sections to offer beside a seed."""
+
+    def __init__(self, sections: list[Section], embed: Callable[[list[str]], np.ndarray]):
+        self.sections = sections
+        self._texts = [f"{_place(s)}\n{s.text}" for s in sections]
+        self._vectors = embed(self._texts)
+        self._bm25 = BM25Retriever(
+            [
+                Chunk(id=stable_id(s.id), content=text, metadata={})
+                for s, text in zip(sections, self._texts, strict=True)
+            ]
+        )
+        self._at = {s.id: i for i, s in enumerate(sections)}
+
+    def offer(self, seed: Section) -> list[Section]:
+        """The seed, the 4 nearest by BM25, the next 4 by vectors, and 3 from its chapter.
+
+        A chapter with too few others is topped up from its part of the book.
+        """
+        at = self._at[seed.id]
+        chosen = [at]
+        for scores in (self._bm25.scores(self._texts[at]), self._vectors @ self._vectors[at]):
+            ranked = np.argsort(-scores, kind="stable").tolist()
+            chosen += [i for i in ranked if i not in chosen][:NEAREST]
+        around = [i for i, s in enumerate(self.sections) if s.part == seed.part and i not in chosen]
+        around.sort(key=lambda i: (self.sections[i].page != seed.page, abs(i - at)))
+        return [self.sections[i] for i in chosen + around[:FROM_CHAPTER]]
+
+
+# --- Asking the model
+
+
+def build_prompt(offered: list[Section]) -> str:
+    """The sections, numbered from 1, each between tags that its text cannot contain.
+
+    The text is not altered to make it safe, because quotes have to match it exactly. The name of
+    the tag comes from the text itself instead, so no text can be written to hold it.
+    """
+    bodies = [f"Place: {_place(s)}\nText:\n{s.text}" for s in offered]
+    tag = f"section-{hashlib.sha256('\0'.join(bodies).encode()).hexdigest()[:12]}"
+    blocks = [f'<{tag} number="{n}">\n{body}\n</{tag}>\n' for n, body in enumerate(bodies, 1)]
+    return "\n".join([*blocks, "Write one question that starts from section 1."])
+
+
+def _question(draft: Draft, stratum: Stratum, offered: list[Section]) -> BroadQuestion:
+    ids = {n: s.id for n, s in enumerate(offered, 1)}
+    return BroadQuestion(
+        id=stratum.id,
+        question=draft.question.strip(),
+        answer=draft.answer.strip(),
+        key_points=[
+            KeyPoint(
+                text=p.text.strip(),
+                section_id=ids.get(p.section, f"section {p.section}, which was not offered"),
+                quote=p.quote.strip(),
+            )
+            for p in draft.key_points
+        ],
+        half=stratum.half,
+    )
+
+
+class Estimate(NamedTuple):
+    calls: int  # one for each question
+    tokens: int  # their input, roughly
+    most_calls: int  # if every seed had to be tried
+    most_tokens: int  # their input, counted as high as the usage meter does
+
+
+def estimate(
+    sections: list[Section],
+    n: int = 100,
+    seed: int = 41,
+    *,
+    usable: list[Section] | None = None,
+    embedder: BaseEmbedder,
+) -> Estimate:
+    """What a run from the start would send. Makes no call."""
+    usable = sections if usable is None else usable
+    system = PROMPT.read_text(encoding="utf-8")
+    related = Related(usable, embedder.embed)
+    first, every = [], []
+    for stratum in plan(sections, usable, n, seed):
+        sizes = [
+            _estimate_tokens(
+                {
+                    "messages": [system, build_prompt(related.offer(s))],
+                    "response_format": Draft.model_json_schema(),
+                }
+            )
+            for s in stratum.seeds
+        ]
+        first += sizes[:1]
+        every += sizes
+    return Estimate(len(first), sum(first) // CHARS_PER_TOKEN, len(every), sum(every))
+
+
+# --- A run and its files
+
+
+class Result(NamedTuple):
+    questions: list[BroadQuestion]
+    rejected: Counter[str]  # reason -> drafts
+    unfilled: list[str]  # the strata without a question, and why
+
+
+class _Run:
+    """The output folder: a file for each half, and a record of the settings and the seeds."""
+
+    def __init__(self, out: Path, settings: dict, strata: list[Stratum]):
+        self.out, self.settings, self.strata = Path(out), settings, strata
+        self.questions: dict[str, BroadQuestion] = {}
+        self.rejected: list[dict] = []  # question id, seed, reason
+        record = self.out / RECORD
+        if record.exists():
+            earlier = json.loads(record.read_text(encoding="utf-8"))
+            before = earlier["settings"]
+            if changed := [k for k in settings if before.get(k) != settings[k]]:
+                raise RunMismatch(
+                    f"{self.out} holds a run with other settings ({', '.join(changed)}): "
+                    "write to another folder, or run it again as it was"
+                )
+            self.rejected = earlier["rejected"]
+            for half, name in FILES.items():
+                if (self.out / name).exists():
+                    self.questions |= {q.id: q for q in load_questions(self.out, half)}
+        elif found := [name for name in FILES.values() if (self.out / name).exists()]:
+            raise RunMismatch(f"{self.out} has {found[0]} but no {RECORD} to say how it was made")
+
+    def untried(self, stratum: Stratum) -> Iterator[Section]:
+        if stratum.id in self.questions:
+            return
+        tried = self._tried(stratum)
+        yield from (s for s in stratum.seeds if s.id not in tried)
+
+    def _tried(self, stratum: Stratum) -> set[str]:
+        return {r["seed"] for r in self.rejected if r["id"] == stratum.id}
+
+    def reject(self, stratum: Stratum, seed: Section, reason: str) -> None:
+        self.rejected.append({"id": stratum.id, "seed": seed.id, "reason": reason})
+        self.save_record()
+
+    def accept(self, question: BroadQuestion) -> None:
+        self.questions[question.id] = question
+        half = [q for q in self.questions.values() if q.half == question.half]
+        _save(
+            self.out / FILES[question.half],
+            [q.model_dump() for q in sorted(half, key=lambda q: q.id)],
+        )
+        self.save_record()
+
+    def save_record(self) -> None:
+        # A question's seed is the first that was not rejected. Worked out rather than saved with
+        # the question, so that a run stopped between two files cannot leave them at odds.
+        seeds = {
+            s.id: next(seed.id for seed in s.seeds if seed.id not in self._tried(s))
+            for s in self.strata
+            if s.id in self.questions
+        }
+        _save(
+            self.out / RECORD,
+            {"settings": self.settings, "seeds": seeds, "rejected": self.rejected},
+        )
+
+
+def _save(path: Path, data: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Written aside and renamed, so an interrupted run cannot lose what is already paid for.
+    partial = path.with_name(f"{path.name}.{os.getpid()}.partial")
+    try:
+        text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        partial.write_text(text, encoding="utf-8", newline="\n")
+        files.retried(lambda: os.replace(partial, path))
+    finally:
+        partial.unlink(missing_ok=True)  # still there only if it was not saved
+
+
+def _fingerprint(sections: list[Section], usable: list[Section]) -> str:
+    read = [[s.id for s in sections], [[s.id, s.heading_path, s.text] for s in usable]]
+    return hashlib.sha256(json.dumps(read).encode()).hexdigest()
+
+
+def generate(
+    sections: list[Section],
+    llm: BaseLLM,
+    n: int = 100,
+    seed: int = 41,
+    *,
+    usable: list[Section] | None = None,
+    embedder: BaseEmbedder,
+    out: Path,
+    model: str,
+) -> Result:
+    """Ask for one question per stratum, saving each to `out` as it is accepted.
+
+    `sections` is the whole book and `usable` what may be shown, by default all of it. Whatever
+    stops the model (the usage cap, an error) stops the run; the same call again continues it.
+    """
+    usable = sections if usable is None else usable
+    strata = plan(sections, usable, n, seed)
+    system = PROMPT.read_text(encoding="utf-8")
+    run = _Run(
+        out,
+        {
+            "n": n,
+            "seed": seed,
+            "model": model,
+            "embedder": embedder.name,
+            "prompt": f"{PROMPT.name} {hashlib.sha256(system.encode()).hexdigest()}",
+            "sections": _fingerprint(sections, usable),
+        },
+        strata,
+    )
+    run.save_record()  # also puts right a record that a stopped run left behind its questions
+    related = Related(usable, embedder.embed)
+    for stratum in strata:
+        for start in run.untried(stratum):
+            offered = related.offer(start)
+            draft = llm.structured(build_prompt(offered), system, Draft)
+            question = _question(draft, stratum, offered)
+            reason = check(question, offered)
+            if reason is None and start.id not in {p.section_id for p in question.key_points}:
+                reason = "seed_not_used"
+            if reason is None:
+                run.accept(question)
+                log.info("%s: accepted", stratum.id)
+                break
+            run.reject(stratum, start, reason)
+            log.info("%s: rejected (%s), seed %s", stratum.id, reason, start.id)
+    return Result(
+        questions=sorted(run.questions.values(), key=lambda q: q.id),
+        rejected=Counter(r["reason"] for r in run.rejected),
+        unfilled=[
+            f"{s.id} ({s.place}): "
+            + (f"all {len(s.seeds)} seeds were rejected" if s.seeds else "no usable section")
+            for s in strata
+            if s.id not in run.questions
+        ],
+    )
+
+
+def load_questions(dir: Path, half: Half = "tune") -> list[BroadQuestion]:
+    """The tuning questions, or the held-out ones when asked for by name."""
+    if half not in FILES:
+        raise ValueError(f"no half is named {half!r}: use {' or '.join(FILES)}")
+    path = Path(dir) / FILES[half]
+    questions = TypeAdapter(list[BroadQuestion]).validate_json(path.read_bytes())
+    if any(q.half != half for q in questions):
+        raise ValueError(f"{path} holds questions that are not of the {half} half")
+    return questions
+
+
+# --- Single-fact questions from the earlier project
+
+
+class SingleFact(BaseModel):
+    question: str
+    answer: str
+    quote: str
+    section_ids: list[str]  # every section that holds the quote
+
+
+class SingleFacts(NamedTuple):
+    kept: list[SingleFact]
+    total: int  # the items read, kept or not
+
+
+def load_single_facts(
+    run: Path, sections: list[Section], half: Literal["tune", "heldout"] = "heldout"
+) -> SingleFacts:
+    """The earlier run's questions whose quote the sections still hold word for word.
+
+    Those quotes were taken from a PDF, so they are matched against the text as a reader sees it:
+    a word in bold or in backticks is the same word.
+    """
+    found = sorted((Path(run) / "qa").glob("*.json"))
+    if not found:
+        raise FileNotFoundError(f"no question files in {Path(run) / 'qa'}")
+    texts = [(s.id, _collapse(_seen(s.text))) for s in sections]
+    kept, total = [], 0
+    for path in found:
+        for item in json.loads(path.read_text(encoding="utf-8"))["items"]:
+            about = item["metadata"]
+            if about["half"] != half:
+                continue
+            total += 1
+            quote = _collapse(about["evidence"])
+            if holding := [ident for ident, text in texts if _is_quoted(quote, text)]:
+                kept.append(
+                    SingleFact(
+                        question=item["question"],
+                        answer=about["answer"],
+                        quote=quote,
+                        section_ids=holding,
+                    )
+                )
+    return SingleFacts(kept, total)

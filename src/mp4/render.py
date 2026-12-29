@@ -15,6 +15,7 @@ import difflib
 import hashlib
 import html
 import io
+import json
 import os
 import re
 from collections.abc import Iterator
@@ -147,6 +148,38 @@ def read_author_calls(xlsx: Path) -> dict[str, str]:
     finally:
         book.close()
     return calls
+
+
+class Corpus(NamedTuple):
+    sections: list[Section]
+    agent: dict[str, Review]
+    author: dict[str, str]
+    workbook: Path
+
+
+def _json_lines(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def _workbook(folder: Path) -> Path:
+    # Excel keeps a `~$name.xlsx` lock file beside a workbook that is open.
+    found = [p for p in sorted((folder / "review").glob("*.xlsx")) if not p.name.startswith("~$")]
+    if len(found) != 1:
+        raise ValueError(f"{len(found)} workbooks in {folder / 'review'}: name one with --review")
+    return found[0]
+
+
+def read_corpus(folder: Path, workbook: Path | None = None) -> Corpus:
+    """A curated corpus folder: its sections, the agents' verdicts and the author's calls."""
+    sections = [Section.model_validate(row) for row in _json_lines(folder / "sections.jsonl")]
+    agent = {
+        row.pop("id"): Review.model_validate(row)
+        for row in _json_lines(folder / "agent-verdicts.jsonl")
+    }
+    workbook = workbook or _workbook(folder)
+    calls = read_author_calls(workbook)
+    check_author_calls(sections, calls)
+    return Corpus(sections, agent, calls, workbook)
 
 
 def chapter_files(

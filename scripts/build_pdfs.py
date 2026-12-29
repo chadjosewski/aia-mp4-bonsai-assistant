@@ -15,7 +15,6 @@ from pathlib import Path
 import pymupdf
 
 from mp4 import files
-from mp4.curate import Review, Section
 from mp4.render import (
     AUTHOR,
     MissingDependency,
@@ -23,9 +22,8 @@ from mp4.render import (
     approved,
     by_eye,
     chapter_files,
-    check_author_calls,
     compare,
-    read_author_calls,
+    read_corpus,
     render_chapter,
     require_pdf_extra,
 )
@@ -44,18 +42,6 @@ videos, reading lists and link targets are removed, hotkeys are written out, inc
 are filled in, and code listings over 40 lines are replaced by a note. Sections are left out by
 review. The rest are laid out with one PDF for each chapter, Reference page or appendix.
 """
-
-
-def _lines(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-
-
-def _workbook(corpus: Path) -> Path:
-    # Excel keeps a `~$name.xlsx` lock file beside a workbook that is open.
-    found = [p for p in sorted((corpus / "review").glob("*.xlsx")) if not p.name.startswith("~$")]
-    if len(found) != 1:
-        raise SystemExit(f"{len(found)} workbooks in {corpus / 'review'}: name one with --review")
-    return found[0]
 
 
 def _remove(old: Path) -> None:
@@ -84,14 +70,10 @@ def main(argv: list[str] | None = None) -> None:
 def _build(args: argparse.Namespace) -> None:
     started = time.perf_counter()
 
-    sections = [Section.model_validate(row) for row in _lines(args.corpus / "sections.jsonl")]
-    agent = {
-        row.pop("id"): Review.model_validate(row)
-        for row in _lines(args.corpus / "agent-verdicts.jsonl")
-    }
-    workbook = args.review or _workbook(args.corpus)
-    calls = read_author_calls(workbook)
-    check_author_calls(sections, calls)
+    try:
+        sections, agent, calls, workbook = read_corpus(args.corpus, args.review)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
     chosen = approved(sections, agent, calls)
     summary = json.loads((args.corpus / "summary.json").read_text(encoding="utf-8"))
     notice = NOTICE.format(author=AUTHOR, version=summary["edition"], commit=summary["commit"])
