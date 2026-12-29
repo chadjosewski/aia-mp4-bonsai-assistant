@@ -328,3 +328,15 @@ def assert_capped_and_complete(chunker, content, size):
 @pytest.mark.parametrize("kind", KINDS)
 def test_control_characters_alone_give_no_chunks(kind):
     assert build(kind).chunk(make_document("\x0c \x1c\n\n\x0b")) == []
+
+
+@pytest.mark.parametrize(
+    "mark, chunks",
+    [
+        ("\u2026", ["Press the Open\u2026 entry in the", "menu"]),
+        ("...", ["Press the Open...", "entry in the menu"]),
+    ],
+)
+def test_an_ellipsis_character_does_not_end_a_sentence_but_three_full_stops_do(mark, chunks):
+    document = make_document(f"Press the Open{mark} entry in the menu")
+    assert [c.content for c in build("recursive", size=6, overlap=0).chunk(document)] == chunks

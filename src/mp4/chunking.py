@@ -24,6 +24,8 @@ TOKENIZER = "sentence-transformers/all-MiniLM-L6-v2"
 # Python counts these control characters as spaces but the tokenizer deletes them, which would
 # let two "words" fuse into one that costs more than its parts.
 _WORD = re.compile(r"(?:\S|[\x0b\x0c\x1c-\x1f\x85])+")
+# The character "…" is left out: the book uses it mostly in menu names, as in "Open…", in the
+# middle of a sentence. Three full stops do end one.
 _SENTENCE_END = re.compile(r"[.!?][\"'\u201d\u2019)\]]*$")
 
 # How strong the break before a word is; the recursive chunker tries them in this order.
