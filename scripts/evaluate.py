@@ -20,7 +20,6 @@ from pathlib import Path
 
 import yaml
 
-from mp4.config import Settings
 from mp4.embedding import EmbeddingCache
 from mp4.experiment import (
     ExperimentResult,
@@ -34,6 +33,7 @@ from mp4.heldout import heldout
 from mp4.inputs import Inputs
 from mp4.load import PdfError
 from mp4.questions import SingleFact, load_single_facts, usable_sections
+from mp4.registry import with_stand_ins
 from mp4.render import approved, read_corpus
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,7 +129,7 @@ def _say_whether_it_counts(before: bytes | None) -> None:
 def _run(args: argparse.Namespace) -> int:
     grid = load_grid(args.grid)
     if args.fake:
-        grid = _with_stand_ins(grid)
+        grid = with_stand_ins(grid)
     inputs = Inputs(
         args.papers,
         args.questions,
@@ -166,13 +166,6 @@ def _run(args: argparse.Namespace) -> int:
     if args.fake:
         print("These come from stand-in models and labels: the scores mean nothing.")
     return 0
-
-
-def _with_stand_ins(grid: Sequence[Settings]) -> list[Settings]:
-    """The setups with an offline embedder for each model, the ones the stand-in labels are for."""
-    models = dict.fromkeys(s.embedder.model for s in grid)
-    names = {model: f"hash-bow-{256 * 2**n}" for n, model in enumerate(models)}
-    return [s.changed(embedder={"model": names[s.embedder.model]}) for s in grid]
 
 
 def _single_facts(run: Path, folder: Path) -> list[SingleFact]:

@@ -26,6 +26,7 @@ from mp4.experiment import (
 from mp4.heldout import HeldOutUsed, heldout
 from mp4.inputs import Inputs, LabelsUnusable
 from mp4.questions import BroadQuestion, KeyPoint, SingleFact, SingleFacts
+from mp4.registry import with_stand_ins
 from mp4.relevance import STAND_IN
 from mp4.repeats import compare_repeats
 from mp4.schemas import Chunk, RetrievalResult, stable_id
@@ -452,7 +453,7 @@ def offline_models(monkeypatch):
 
 
 def stand_ins():
-    return script("evaluate")._with_stand_ins(load_grid(GRID))
+    return with_stand_ins(load_grid(GRID))
 
 
 @pytest.fixture

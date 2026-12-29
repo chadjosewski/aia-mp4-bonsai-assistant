@@ -5,7 +5,7 @@ openpyxl, which comes with the `pdf` extra.
 """
 
 import random
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -23,6 +23,77 @@ _WIDTHS = {_NUMBER: 6, _QUESTION: 35, _POINTS: 50, _PASSAGE: 80, ANSWER: 14,
 _RULE = "Relevant means that the passage by itself fully states at least one of the key points."
 
 Pair = tuple[str, str]  # question id, chunk id
+
+
+# --- Workbooks to fill in
+
+
+def refuse_existing(path: Path) -> None:
+    if Path(path).exists():
+        raise FileExistsError(f"{path} exists already and may hold answers: choose another name")
+
+
+def numbered(texts: Iterable[str]) -> str:
+    return "\n".join(f"{n}. {text}" for n, text in enumerate(texts, 1))
+
+
+def save_workbook(
+    path: Path,
+    title: str,
+    rows: Sequence[Mapping[str, str | int | None]],
+    widths: Mapping[str, int],
+    to_fill: Mapping[str, str],
+    choices: Sequence[str],
+) -> None:
+    """One row for each of `rows`, with the columns of `widths`.
+
+    `to_fill` names the columns to answer in and the rule for each, and `choices` what they take.
+    """
+    from openpyxl import Workbook
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.styles import Alignment, Font
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    path = Path(path)
+    refuse_existing(path)
+    book = Workbook()
+    sheet = book.active
+    sheet.title = title
+    sheet.append(list(widths))
+    for at, row in enumerate(rows, 2):
+        for column, name in enumerate(widths, 1):
+            cell, value = sheet.cell(at, column), row[name]
+            if isinstance(value, str):
+                cell.value = ILLEGAL_CHARACTERS_RE.sub("", value)
+                cell.data_type = "s"  # text that starts with "=" is not a formula
+            else:
+                cell.value = value
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+    for column, width in zip(sheet.columns, widths.values(), strict=True):
+        column[0].font = Font(bold=True)
+        sheet.column_dimensions[column[0].column_letter].width = width
+    sheet.freeze_panes = "A2"
+    for name, rule in to_fill.items():
+        allowed = DataValidation(type="list", formula1=f'"{",".join(choices)}"', allow_blank=True)
+        allowed.promptTitle, allowed.prompt, allowed.showInputMessage = name[:32], rule, True
+        at = sheet.cell(1, list(widths).index(name) + 1).column_letter
+        allowed.add(f"{at}2:{at}{len(rows) + 1}")
+        sheet.add_data_validation(allowed)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book.save(path)
+
+
+def read_workbook(path: Path, columns: Iterable[str]) -> list[dict]:
+    """The rows that hold anything. A column that is not there is an error."""
+    from openpyxl import load_workbook
+
+    header, *rows = load_workbook(path, data_only=True).active.iter_rows(values_only=True)
+    if absent := [name for name in columns if name not in header]:
+        raise ValueError(f"{path} has no column named {', '.join(absent)}")
+    return [dict(zip(header, row, strict=True)) for row in rows if any(v is not None for v in row)]
+
+
+# --- Pairs of a question and a passage
 
 
 class SheetScore(NamedTuple):
@@ -98,52 +169,26 @@ def write_sheet(
     Returns how many pairs were left out of the draw because they got both verdicts.
     `judged` holds the tuning labels by chunker, and `chunks` the chunks of all those chunkers.
     """
-    from openpyxl import Workbook
-    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-    from openpyxl.styles import Alignment, Font
-    from openpyxl.worksheet.datavalidation import DataValidation
-
-    path = Path(path)
-    if path.exists():
-        raise FileExistsError(f"{path} exists already and may hold answers: choose another name")
+    refuse_existing(path)
     pairs = _draw(judged, n, seed)
     asked = {q.id: q for q in questions}
     texts = {str(c.id): c.content for c in chunks}
 
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "Pairs"
-    sheet.append(list(_WIDTHS))
+    rows = []
     for number, (question_id, chunk_id) in enumerate(pairs, 1):
         question = asked[question_id]
-        row = {
-            _NUMBER: number,
-            _QUESTION: question.question,
-            _POINTS: "\n".join(f"{i}. {p.text}" for i, p in enumerate(question.key_points, 1)),
-            _PASSAGE: texts[chunk_id],
-            ANSWER: None,
-            _QUESTION_ID: question_id,
-            _PASSAGE_ID: chunk_id,
-        }
-        for column, value in enumerate(row.values(), 1):
-            cell = sheet.cell(number + 1, column)
-            if isinstance(value, str):
-                cell.value = ILLEGAL_CHARACTERS_RE.sub("", value)
-                cell.data_type = "s"  # text that starts with "=" is not a formula
-            else:
-                cell.value = value
-            cell.alignment = Alignment(wrap_text=True, vertical="top")
-    for column, width in zip(sheet.columns, _WIDTHS.values(), strict=True):
-        column[0].font = Font(bold=True)
-        sheet.column_dimensions[column[0].column_letter].width = width
-    sheet.freeze_panes = "A2"
-    choices = DataValidation(type="list", formula1='"yes,no"', allow_blank=True)
-    choices.promptTitle, choices.prompt, choices.showInputMessage = "Relevant?", _RULE, True
-    at = sheet.cell(1, list(_WIDTHS).index(ANSWER) + 1).column_letter
-    choices.add(f"{at}2:{at}{len(pairs) + 1}")
-    sheet.add_data_validation(choices)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    book.save(path)
+        rows.append(
+            {
+                _NUMBER: number,
+                _QUESTION: question.question,
+                _POINTS: numbered(p.text for p in question.key_points),
+                _PASSAGE: texts[chunk_id],
+                ANSWER: None,
+                _QUESTION_ID: question_id,
+                _PASSAGE_ID: chunk_id,
+            }
+        )
+    save_workbook(path, "Pairs", rows, _WIDTHS, {ANSWER: _RULE}, ("yes", "no"))
     return conflicts(judged)
 
 
@@ -155,12 +200,7 @@ def score_sheet(
     Give the labels, `n` and `seed` that the sheet was written with. An answer that is not yes or
     no is an error, as is a row that is missing or was not drawn.
     """
-    from openpyxl import load_workbook
-
-    header, *rows = load_workbook(path, data_only=True).active.iter_rows(values_only=True)
-    if absent := [name for name in _WIDTHS if name not in header]:
-        raise ValueError(f"{path} has no column named {', '.join(absent)}")
-    rows = [dict(zip(header, row, strict=True)) for row in rows if any(v is not None for v in row)]
+    rows = read_workbook(path, _WIDTHS)
     verdicts = _draw(judged, n, seed)
     if sorted((str(r[_QUESTION_ID]), str(r[_PASSAGE_ID])) for r in rows) != sorted(verdicts):
         raise ValueError(f"{path} does not hold exactly the {n} pairs drawn from these labels")

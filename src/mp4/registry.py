@@ -1,6 +1,7 @@
 """Build each component that the settings name."""
 
 import re
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -51,6 +52,13 @@ def build_stand_in_chunker(settings: Settings) -> BaseChunker:
         return SemanticChunker(HashEmbedder(), chunker.size, counter=_rough_tokens)
     cls = {"fixed": FixedChunker, "recursive": RecursiveChunker}[chunker.kind]
     return cls(chunker.size, chunker.overlap, counter=_rough_tokens)
+
+
+def with_stand_ins(grid: Sequence[Settings]) -> list[Settings]:
+    """The setups with an offline embedder for each model, the ones the stand-in labels are for."""
+    models = dict.fromkeys(s.embedder.model for s in grid)
+    names = {model: f"hash-bow-{256 * 2**n}" for n, model in enumerate(models)}
+    return [s.changed(embedder={"model": names[s.embedder.model]}) for s in grid]
 
 
 def has_hosted_reranker(settings: Settings) -> bool:

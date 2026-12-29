@@ -53,6 +53,15 @@ def _record(guard: Path, earlier: list[dict], entry: dict) -> None:
         save_json(guard, [*listed, entry])
 
 
+def refuse_unscored(guard: Path, setup: str) -> None:
+    """Refuse a setup whose search was not scored on the held-out half, so was not the one chosen."""
+    if setup not in {entry["setup"] for entry in _listed(Path(guard))}:
+        raise ValueError(
+            f"{guard} has no held-out run of {setup}: only the setup that was scored on that half "
+            "answers its questions"
+        )
+
+
 def heldout(
     settings: Settings,
     force: bool = False,
