@@ -15,7 +15,7 @@ import random
 import re
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 from uuid import UUID
@@ -60,11 +60,22 @@ class Judgement(BaseModel):
     source: Literal["quote", "model"]
 
 
+class Extension(BaseModel):
+    """Passages that were judged later, because more setups were to be compared."""
+
+    setups: list[str]  # the searches whose results had to be labelled
+    reason: str
+    made_from: dict[str, str]
+    added: list[UUID]
+
+
 class QuestionLabels(BaseModel):
     id: str
     half: Half
-    made_from: dict[str, str]  # what the labels depend on -> its fingerprint
-    judgements: list[Judgement]
+    # What the first labels depend on -> its fingerprint. Each extension has its own.
+    made_from: dict[str, str]
+    judgements: list[Judgement]  # in the order they were made: those of an extension come last
+    extensions: list[Extension] = []
 
 
 class Verdict(BaseModel):
@@ -346,10 +357,36 @@ def label(
     done = {r.id: r for r in load_judged(out, half)} if path.exists() else {}
     _refuse_changed(path, done, inputs)
 
+    def save(question: BroadQuestion, judgements: list[Judgement]) -> None:
+        done[question.id] = QuestionLabels(
+            id=question.id, half=half, made_from=inputs[question.id], judgements=judgements
+        )
+        _save(path, done)
+
+    missing = {q.id: pools[q.id] for q in questions if q.id not in done}
+    _judge(questions, missing, llm, system, save)
+    return _relevant(done.values())
+
+
+def _save(path: Path, done: Mapping[str, QuestionLabels]) -> None:
+    save_json(path, [done[i].model_dump(mode="json") for i in sorted(done)])
+
+
+def _judge(
+    questions: Sequence[BroadQuestion],
+    pools: Mapping[str, Pool],
+    llm: BaseLLM,
+    system: str,
+    save: Callable[[BroadQuestion, list[Judgement]], None],
+) -> None:
+    """Judge the pools, giving each question's judgements to `save` as they are made.
+
+    A question without a pool has nothing left to ask.
+    """
     failed: list[str] = []
     in_a_row = 0
     for question in questions:
-        if question.id in done:
+        if question.id not in pools:
             in_a_row = 0  # a resume asks only for what is missing, which may lie far apart
             continue
         pool = pools[question.id]
@@ -366,11 +403,9 @@ def label(
                 ) from error
             continue
         in_a_row = 0
-        done[question.id] = QuestionLabels(
-            id=question.id,
-            half=half,
-            made_from=inputs[question.id],
-            judgements=[
+        save(
+            question,
+            [
                 Judgement(
                     chunk_id=c.id,
                     text=text_hash(c.content),
@@ -380,11 +415,9 @@ def label(
                 for c in pool.chunks
             ],
         )
-        save_json(path, [done[i].model_dump(mode="json") for i in sorted(done)])
         log.info("%s: labelled", question.id)
     if failed:
         raise Unlabelled(failed)
-    return _relevant(done.values())
 
 
 def _refuse_changed(

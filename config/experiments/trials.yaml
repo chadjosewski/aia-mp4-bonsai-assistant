@@ -1,0 +1,13 @@
+# Tried in this order on the best setup of the grid. Each one changes the setup kept so far, so a
+# reranker is tried with the hybrid weight that won.
+trials:
+  - change: {retriever.kind: hybrid, retriever.alpha: 0.3}
+    reason: More weight on exact words may help questions that use the book's own terms.
+  - change: {retriever.kind: hybrid, retriever.alpha: 0.5}
+    reason: Equal weights are the middle of the range, and are not in the setup if the grid chose another kind of search.
+  - change: {retriever.kind: hybrid, retriever.alpha: 0.7}
+    reason: More weight on meaning may help questions that are worded unlike the book.
+  - change: {reranker.model: cross-encoder/ms-marco-MiniLM-L-6-v2, reranker.pool: 20}
+    reason: A small cross-encoder reads the question and each passage together, over the top 20.
+  - change: {reranker.model: BAAI/bge-reranker-base, reranker.pool: 20}
+    reason: A larger cross-encoder may order the same 20 passages better, and takes longer.

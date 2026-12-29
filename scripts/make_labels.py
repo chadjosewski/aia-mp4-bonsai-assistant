@@ -2,11 +2,16 @@
 
 uv run python scripts/make_labels.py <chapter PDFs> -q data/questions/ -o data/labels/
     [--fake | --paid] [--half held_out] [--sheet FILE | --score FILE]
+    [--extend GRID --reason TEXT [--setup NAME [--trials FILE]]]
 
 Without --fake or --paid nothing is made: it prints what a paid run would send. The tuning half is
 labelled unless the held-out one is asked for, and results of the held-out half are never shown.
 The exit code is 1 if a perfect search over the tuning labels would still miss the ceiling.
 --sheet also writes pairs for the author to judge blind, and --score reads the filled sheet.
+
+--extend adds to labels that exist: it asks only about passages that the setups of a grid put in
+their first places and that have no verdict. --setup takes one setup of the grid, and --trials every
+setup that those changes to it can lead to. Every setup is then to be scored again, in a new folder.
 """
 
 import argparse
@@ -18,15 +23,20 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import yaml
 
 from mp4.base import BaseEmbedder, BaseLLM
 from mp4.config import Settings, load_settings
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
+from mp4.experiment import experiment_id, load_grid
+from mp4.extend import extend, refuse_changed, unjudged
+from mp4.improve import load_trials, reachable, trials_with_stand_ins
+from mp4.inputs import Inputs
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.load import PdfError, load_pdf
 from mp4.pipeline import Pipeline
 from mp4.questions import FILES, load_questions
-from mp4.registry import build_chunker, build_stand_in_chunker
+from mp4.registry import build_chunker, build_stand_in_chunker, with_stand_ins
 from mp4.relevance import (
     MIN_PRECISION,
     MIN_RECALL,
@@ -99,7 +109,20 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--paid", action="store_true", help="call the model in the settings")
     mode.add_argument("--score", type=Path, help="score this filled sheet against the labels")
     parser.add_argument("--sheet", type=Path, help="also write 30 blind pairs to this .xlsx file")
+    parser.add_argument("--extend", type=Path, metavar="GRID", help="add what these setups find")
+    parser.add_argument("--setup", metavar="NAME", help="only this one of them")
+    parser.add_argument("--trials", type=Path, metavar="FILE", help="and what these changes find")
+    parser.add_argument("--reason", help="why the labels are extended, to be kept with them")
     args = parser.parse_args(argv)
+    if args.extend:
+        if not (args.reason or "").strip():
+            parser.error("--extend needs a --reason")
+        if args.sheet or args.score:
+            parser.error("a sheet is not made or scored while labels are extended")
+    elif args.setup or args.trials or args.reason:
+        parser.error("--setup, --trials and --reason are for --extend")
+    if args.trials and not args.setup:
+        parser.error("--trials needs the --setup that is changed")
     if args.sheet and not (args.fake or args.paid):
         parser.error("--sheet needs labels: use it with --paid or --fake")
     if (args.sheet or args.score) and args.half != "tune":
@@ -112,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):  # a redirected Windows stream is not UTF-8
             stream.reconfigure(errors="replace")
     try:
+        if args.extend:
+            return _extend(args)
         return _score(args) if args.score else _run(args)
     except MissingKey as error:
         print(f"Error: {error}", file=sys.stderr)
@@ -123,7 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     except ModuleNotFoundError as error:
         print(f"Error: {error}. Run `uv sync --extra pdf`.", file=sys.stderr)
-    except (OSError, ValueError, PdfError) as error:  # LabelMismatch is a ValueError
+    # LabelMismatch is a ValueError, and a reranker's errors are RuntimeErrors.
+    except (OSError, ValueError, RuntimeError, PdfError, yaml.YAMLError) as error:
         print(f"Error: {error}", file=sys.stderr)
     except KeyboardInterrupt:
         print("Stopped. The same command continues from there.", file=sys.stderr)
@@ -227,6 +253,104 @@ def _run(args: argparse.Namespace) -> int:
             f"The ceiling is missed for {', '.join(missed)}: do not compare setups on these labels.",
             file=sys.stderr,
         )
+    return 1 if failed or missed else 0
+
+
+def _to_label(args: argparse.Namespace) -> list[Settings]:
+    """The setups whose first places have to be labelled."""
+    grid = load_grid(args.extend)
+    if args.fake:
+        grid = with_stand_ins(grid)
+    if not args.setup:
+        return grid
+    named = {experiment_id(s): s for s in grid}
+    if args.setup not in named:
+        raise ValueError(f"no setup is named {args.setup!r}: use one of {', '.join(named)}")
+    if not args.trials:
+        return [named[args.setup]]
+    trials = load_trials(args.trials)
+    return reachable(named[args.setup], trials_with_stand_ins(trials) if args.fake else trials)
+
+
+def _extend(args: argparse.Namespace) -> int:
+    settings, wanted = load_settings(args.config), _to_label(args)
+    # Before the search's models, which are slow to load: a missing key should show at once.
+    llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE)) if args.paid else _StandIn()
+    made_with = {
+        "model": STAND_IN if args.fake else settings.llm.model,
+        "base_url": settings.llm.base_url,
+    }
+    inputs = Inputs(
+        args.papers,
+        args.questions,
+        args.out,
+        embed=None if args.fake else EmbeddingCache(CACHE).embed,
+        stand_in=args.fake,
+        paid=args.paid,
+    )
+    inputs.refuse_unrunnable(wanted)
+    questions = inputs.questions(args.half)
+    judged = inputs.labels(wanted, args.half, questions)
+    print(
+        f"{len(wanted)} setups to label for, on {len(questions)} questions of the {args.half} half."
+    )
+
+    pools, passages, tokens = {}, 0, 0
+    for kind, labels in judged.items():
+        setups = [s for s in wanted if s.chunker.kind == kind]
+        chunks = inputs.chunks(setups[0])
+        refuse_changed(labels, questions, chunks, **made_with)
+        searches = [inputs.pipeline(s, labels) for s in setups]
+        pools[kind] = build_pools(questions, searches, chunks)
+        new = unjudged(pools[kind], labels)
+        need = estimate([q for q in questions if q.id in new], new)
+        count = sum(len(p.chunks) for p in new.values())
+        passages, tokens = passages + count, tokens + need.tokens
+        print(
+            f"{kind}: {count} new passages for {len(new)} questions, beside "
+            f"{sum(len(q.judgements) for q in labels)} with a verdict; {need.calls} calls, about "
+            f"{need.tokens:,} input tokens"
+        )
+    print(
+        f"In all: {passages} new passages, about {tokens:,} input tokens to {settings.llm.model}, "
+        "at 4 characters a token.\nA reply that is not complete is asked for again and adds to "
+        "that. The usage cap is what limits a run."
+    )
+    if not (args.fake or args.paid):
+        print("Nothing was sent. Add --paid to label them, or --fake to try it on stand-in labels.")
+        return 0
+
+    failed, missed = [], []
+    for kind, found in pools.items():
+        setups = [s for s in wanted if s.chunker.kind == kind]
+        try:
+            labels = extend(
+                questions,
+                found,
+                llm,
+                out=args.out / kind,
+                chunks=inputs.chunks(setups[0]),
+                setups=[experiment_id(s) for s in setups],
+                reason=args.reason,
+                half=args.half,
+                **made_with,
+            )
+        except Unlabelled as error:  # the next chunker may do well
+            failed.append(kind)
+            print(f"{kind}: {error}", file=sys.stderr)
+            continue
+        print(f"{kind}: extended in {args.out / kind / FILES[args.half]}")
+        if args.half == "tune" and not _meets_ceiling(labels):
+            missed.append(kind)
+    if failed:
+        print("The same command asks for the missing ones again.", file=sys.stderr)
+    if missed:
+        print(
+            f"The ceiling is missed for {', '.join(missed)}: do not compare setups on these labels.",
+            file=sys.stderr,
+        )
+    if passages:
+        print("Results from before are out of date: score every setup again, in a new folder.")
     return 1 if failed or missed else 0
 
 

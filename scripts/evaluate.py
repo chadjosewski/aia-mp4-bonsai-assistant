@@ -2,11 +2,12 @@
 
 uv run python scripts/evaluate.py config/experiments/grid.yaml -p data/papers/ -q data/questions/
     -l data/labels/ -o results/run-001/ [--fake | --paid] [--single-facts RUN --corpus FOLDER]
-    [--held-out SETUP [--force REASON]]
+    [--trials config/experiments/trials.yaml | --held-out SETUP [--force REASON]]
 
 The models run on this computer and no hosted service is called. A setup that needs one is refused
 unless --paid is given. Each setup is saved when it is done, and the same command continues a run
-that stopped. The held-out half is scored once, for one named setup of the grid: a repeat needs
+that stopped. --trials then tries changes to the best setup, one at a time, and writes each decision
+to ITERATION_LOG.md, or beside the results in a run without models. The held-out half is scored once, for one named setup of the grid: a repeat needs
 --force with a reason, and both are recorded in data/held-out-runs.json.
 """
 
@@ -16,6 +17,7 @@ import random
 import sys
 import time
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -30,6 +32,14 @@ from mp4.experiment import (
 )
 from mp4.files import retried
 from mp4.heldout import heldout
+from mp4.improve import (
+    figures,
+    improve,
+    kept_setup,
+    load_trials,
+    trials_with_stand_ins,
+    write_log,
+)
 from mp4.inputs import Inputs
 from mp4.load import PdfError
 from mp4.questions import SingleFact, load_single_facts, usable_sections
@@ -39,6 +49,7 @@ from mp4.render import approved, read_corpus
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "cache" / "embeddings"
 GUARD = ROOT / "data" / "held-out-runs.json"
+LOG = ROOT / "ITERATION_LOG.md"
 SINGLE_FACTS = 20
 SEED = 41
 
@@ -55,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--corpus", type=Path, help="the curated corpus that they are checked in")
     parser.add_argument("--held-out", metavar="SETUP", help="score this one on the held-out half")
+    parser.add_argument("--trials", type=Path, help="YAML file of changes to try on the best setup")
     parser.add_argument("--force", metavar="REASON", help="score the held-out half once more")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in models, on stand-in labels")
@@ -64,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--single-facts and --corpus are used together")
     if args.force is not None and not args.held_out:
         parser.error("--force is for --held-out")
+    if args.trials and args.held_out:
+        parser.error("--trials is for the tuning half")
     if args.fake and args.held_out:
         parser.error("the held-out half is not for a run without models")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
@@ -128,6 +142,8 @@ def _say_whether_it_counts(before: bytes | None) -> None:
 
 def _run(args: argparse.Namespace) -> int:
     grid = load_grid(args.grid)
+    if args.trials:
+        load_trials(args.trials)  # a mistake in it should show before the grid is run
     if args.fake:
         grid = with_stand_ins(grid)
     inputs = Inputs(
@@ -163,9 +179,38 @@ def _run(args: argparse.Namespace) -> int:
     print(f"Best by NDCG@5, then MRR: {results[0].experiment_id}")
     if len({tuple((k, v) for k, v in r.machine.items() if k != "device") for r in results}) > 1:
         print("The setups were timed on different machines, so their times do not compare.")
+    if args.trials:
+        _try(args, results[0], inputs)
     if args.fake:
         print("These come from stand-in models and labels: the scores mean nothing.")
     return 0
+
+
+def _try(args: argparse.Namespace, base: ExperimentResult, inputs: Inputs) -> None:
+    trials = load_trials(args.trials)
+    if args.fake:
+        trials = trials_with_stand_ins(trials)
+    try:
+        decisions = improve(
+            base, trials, lambda setup: run_grid([setup], inputs=inputs, out=args.out)[0]
+        )
+    except ValueError as error:
+        raise ValueError(
+            f"{error}\nTo label what the trials find: scripts/make_labels.py with --extend "
+            f"{args.grid} --setup {base.experiment_id} --trials {args.trials}"
+        ) from error
+    print(f"\n{len(decisions)} changes tried, each on the setup kept so far:")
+    for d in decisions:
+        print(
+            f"  {'kept' if d.kept else 'dropped'}: {d.change}, on {d.setup_before}\n"
+            f"    before {figures(d.before)}\n    after  {figures(d.after)}\n"
+            f"    delta  {figures(d.delta, '+.4f')}"
+        )
+    print(f"End of the trials: {kept_setup(base, decisions)}")
+    log = args.out / LOG.name if args.fake else LOG
+    today = datetime.now().astimezone().date().isoformat()
+    added = write_log(log, args.out.resolve().name, decisions, today)
+    print(f"{added} new entries in {log}")
 
 
 def _single_facts(run: Path, folder: Path) -> list[SingleFact]:
