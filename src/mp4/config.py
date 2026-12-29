@@ -109,6 +109,16 @@ class Settings(_Strict):
             )
         return self
 
+    def changed(self, **sections: dict) -> Self:
+        """A checked copy with some values replaced, as in `changed(retriever={"kind": "bm25"})`."""
+        data = self.model_dump()
+        for section, values in sections.items():
+            try:
+                data[section] |= values
+            except (KeyError, TypeError) as error:  # not there, or a single value
+                raise ValueError(f"the settings have no section {section!r}") from error
+        return type(self).model_validate(data)
+
     def index_key(self) -> str:
         """Identifies what a built index depends on; search-time settings can change freely."""
         built_from = {"chunker": self.chunker.model_dump(), "embedder": self.embedder.model_dump()}

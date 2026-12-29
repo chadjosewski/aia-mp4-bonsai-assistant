@@ -15,7 +15,7 @@ import random
 import re
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 from uuid import UUID
@@ -46,6 +46,8 @@ DEPTH = 10
 SEED = 41
 ASK_AGAIN = "Your previous reply was rejected: {problem}. Give every verdict again."
 ATTEMPTS = 3  # at one question, before it is left without labels
+MIN_PRECISION, MIN_RECALL = 0.75, 0.90  # of a perfect search, for the setups to be comparable
+STAND_IN = "stand-in"  # the model named by labels that were made without one
 BAD_QUESTIONS = 3  # this many in a row are the model's fault and not the questions'
 
 Labels = dict[str, set[UUID]]  # question id -> its relevant chunks
@@ -100,6 +102,7 @@ class Pool(NamedTuple):
     chunks: list[Chunk]  # shuffled
     quoted: set[UUID]  # those that hold a full quote
     split: int  # quotes that no chunk holds whole
+    corpus: dict[str, str]  # fingerprints of everything searched, not only of the pool
 
 
 def _plain(text: str) -> str:
@@ -109,6 +112,14 @@ def _plain(text: str) -> str:
 
 def text_hash(content: str) -> str:
     return hashlib.sha256(_plain(content).encode()).hexdigest()
+
+
+def documents_fingerprint(ids: Iterable[UUID | str]) -> str:
+    return _hash(sorted({str(i) for i in ids}))
+
+
+def chunks_fingerprint(chunks: Iterable[Chunk]) -> str:
+    return _hash(sorted([str(c.id), text_hash(c.content)] for c in chunks))
 
 
 class _DocumentText:
@@ -164,6 +175,7 @@ def build_pools(
     by_document = defaultdict(list)
     for chunk in chunks:
         by_document[chunk.metadata["document_id"]].append(chunk)
+    corpus = {"documents": documents_fingerprint(by_document), "chunks": chunks_fingerprint(chunks)}
     documents: list[_DocumentText] = []  # only put together if a quote is split
 
     pools, missing = {}, []
@@ -190,7 +202,7 @@ def build_pools(
         # Sorted first, so that the order says nothing about which setup found a chunk or where.
         pool = sorted((quoted | others).values(), key=lambda c: str(c.id))
         random.Random(f"{SEED}/{question.id}").shuffle(pool)
-        pools[question.id] = Pool(pool, set(quoted), split)
+        pools[question.id] = Pool(pool, set(quoted), split, corpus)
     if missing:
         raise QuoteNotFound(
             "these quotes are nowhere in the chunks, so the PDFs are not built from the text that "
@@ -288,13 +300,18 @@ def _hash(data: object) -> str:
     return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
+def question_fingerprint(question: BroadQuestion) -> str:
+    return _hash(question.model_dump())
+
+
 def _made_from(
     question: BroadQuestion, pool: Pool, system: str, model: str, base_url: str | None
 ) -> dict[str, str]:
     shown = [[str(c.id), c.content, c.id in pool.quoted] for c in pool.chunks]
     return {
-        "question": _hash(question.model_dump()),
+        "question": question_fingerprint(question),
         "pool": _hash(shown),
+        **pool.corpus,
         "prompt": f"{PROMPT.name} {_hash(system)}",
         "message": _hash([build_prompt(question, _to_ask(pool)), ASK_AGAIN]),
         "reply": _hash(Verdicts.model_json_schema()),
@@ -416,3 +433,8 @@ def ceiling(labels: Labels, k: int = 5) -> tuple[float, float]:
         sum(precision_at_k(ranked, relevant, k) for ranked, relevant in perfect) / len(perfect),
         sum(recall_at_k(ranked, relevant, k) for ranked, relevant in perfect) / len(perfect),
     )
+
+
+def meets_ceiling(labels: Labels) -> bool:
+    precision, recall = ceiling(labels)
+    return precision >= MIN_PRECISION and recall >= MIN_RECALL

@@ -7,7 +7,7 @@ __pycache__/
 config/local.yaml
 # The usage file itself is kept: it is the running total that the cap is checked against.
 results/*.lock
-results/*.partial
+results/**/*.partial
 # Rebuildable: indices, embedding cache, uploads. Run outputs are committed under results/.
 cache/
 # Curation output holds the full text of the book, which is licensed separately from this code.

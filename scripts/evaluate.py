@@ -1,0 +1,175 @@
+"""Score every setup of a grid on the tuning half, or one setup on the held-out half.
+
+uv run python scripts/evaluate.py config/experiments/grid.yaml -p data/papers/ -q data/questions/
+    -l data/labels/ -o results/run-001/ [--fake | --paid] [--single-facts RUN --corpus FOLDER]
+    [--held-out SETUP [--force REASON]]
+
+The models run on this computer and no hosted service is called. A setup that needs one is refused
+unless --paid is given. Each setup is saved when it is done, and the same command continues a run
+that stopped. The held-out half is scored once, for one named setup of the grid: a repeat needs
+--force with a reason, and both are recorded in data/held-out-runs.json.
+"""
+
+import argparse
+import logging
+import random
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
+import yaml
+
+from mp4.config import Settings
+from mp4.embedding import EmbeddingCache
+from mp4.experiment import (
+    ExperimentResult,
+    Inputs,
+    experiment_id,
+    heldout,
+    load_grid,
+    rank,
+    run_grid,
+)
+from mp4.load import PdfError
+from mp4.questions import SingleFact, load_single_facts, usable_sections
+from mp4.render import approved, read_corpus
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / "cache" / "embeddings"
+GUARD = ROOT / "data" / "held-out-runs.json"
+SINGLE_FACTS = 20
+SEED = 41
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("grid", type=Path, help="YAML file of the setups")
+    parser.add_argument("-p", "--papers", type=Path, required=True, help="folder of chapter PDFs")
+    parser.add_argument("-q", "--questions", type=Path, required=True, help="folder of questions")
+    parser.add_argument("-l", "--labels", type=Path, default=ROOT / "data" / "labels")
+    parser.add_argument("-o", "--out", type=Path, required=True, help="folder for the results")
+    parser.add_argument(
+        "--single-facts", type=Path, metavar="RUN", help="an earlier run with single-fact questions"
+    )
+    parser.add_argument("--corpus", type=Path, help="the curated corpus that they are checked in")
+    parser.add_argument("--held-out", metavar="SETUP", help="score this one on the held-out half")
+    parser.add_argument("--force", metavar="REASON", help="score the held-out half once more")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--fake", action="store_true", help="stand-in models, on stand-in labels")
+    mode.add_argument("--paid", action="store_true", help="allow setups that call a paid service")
+    args = parser.parse_args(argv)
+    if (args.single_facts is None) != (args.corpus is None):
+        parser.error("--single-facts and --corpus are used together")
+    if args.force is not None and not args.held_out:
+        parser.error("--force is for --held-out")
+    if args.fake and args.held_out:
+        parser.error("the held-out half is not for a run without models")
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger("mp4.experiment").setLevel(logging.INFO)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # a redirected Windows stream is not UTF-8
+            stream.reconfigure(errors="replace")
+    try:
+        return _run(args)
+    except ModuleNotFoundError as error:
+        print(f"Error: {error}. Run `uv sync --extra pdf`.", file=sys.stderr)
+    # The labels' and results' own errors are ValueErrors, and a reranker's are RuntimeErrors.
+    except (OSError, ValueError, RuntimeError, PdfError, yaml.YAMLError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("Stopped. The same command continues from there.", file=sys.stderr)
+        return 130
+    return 1
+
+
+def _run(args: argparse.Namespace) -> int:
+    grid = load_grid(args.grid)
+    if args.fake:
+        grid = _with_stand_ins(grid)
+    inputs = Inputs(
+        args.papers,
+        args.questions,
+        args.labels,
+        single_facts=_single_facts(args.single_facts, args.corpus) if args.single_facts else (),
+        embed=None if args.fake else EmbeddingCache(CACHE).embed,
+        stand_in=args.fake,
+        paid=args.paid,
+    )
+    if args.held_out:
+        named = {experiment_id(s): s for s in grid}
+        if args.held_out not in named:
+            raise ValueError(f"no setup is named {args.held_out!r}: use one of {', '.join(named)}")
+        result = heldout(
+            named[args.held_out],
+            force=args.force is not None,
+            reason=args.force,
+            inputs=inputs,
+            guard=GUARD,
+            out=args.out,
+        )
+        print("The held-out half:")
+        _show([result])
+        print(f"The run is recorded in {GUARD}. Commit that file with the result.")
+        return 0
+
+    started = time.perf_counter()
+    results = rank(run_grid(grid, inputs=inputs, out=args.out))
+    print(f"{len(results)} setups on the tuning half in {time.perf_counter() - started:.1f} s:")
+    _show(results)
+    print(f"Best by NDCG@5, then MRR: {results[0].experiment_id}")
+    if len({tuple((k, v) for k, v in r.machine.items() if k != "device") for r in results}) > 1:
+        print("The setups were timed on different machines, so their times do not compare.")
+    if args.fake:
+        print("These come from stand-in models and labels: the scores mean nothing.")
+    return 0
+
+
+def _with_stand_ins(grid: Sequence[Settings]) -> list[Settings]:
+    """The setups with an offline embedder for each model, the ones the stand-in labels are for."""
+    models = dict.fromkeys(s.embedder.model for s in grid)
+    names = {model: f"hash-bow-{256 * 2**n}" for n, model in enumerate(models)}
+    return [s.changed(embedder={"model": names[s.embedder.model]}) for s in grid]
+
+
+def _single_facts(run: Path, folder: Path) -> list[SingleFact]:
+    corpus = read_corpus(folder)
+    usable, _ = usable_sections(
+        approved(corpus.sections, corpus.agent, corpus.author), corpus.agent
+    )
+    kept = load_single_facts(run, usable).kept
+    if len(kept) < SINGLE_FACTS:
+        raise ValueError(f"only {len(kept)} single-fact questions fit, not {SINGLE_FACTS}")
+    return random.Random(SEED).sample(kept, SINGLE_FACTS)
+
+
+def _show(results: Sequence[ExperimentResult]) -> None:
+    width = max(len(r.experiment_id) for r in results)
+    print(
+        f"\nBroad questions ({len(results[0].query_results)}). Times are for one search, on "
+        f"{results[0].machine['processor']}\n"
+        f"{'setup':{width}}  NDCG@5    MRR  Recall@5  Precision@5  median ms  p95 ms  device"
+    )
+    for r in results:
+        m, ms = r.metrics, r.latency_ms
+        print(
+            f"{r.experiment_id:{width}}  {m['ndcg@5']:6.3f}  {m['mrr']:5.3f}  {m['recall@5']:8.3f}"
+            f"  {m['precision@5']:11.3f}  {ms['median']:9.1f}  {ms['p95']:6.1f}  "
+            f"{r.machine['device']}"
+        )
+    if results[0].single_facts:
+        print(
+            f"\nSingle-fact questions ({len(results[0].single_facts.query_results)}), which are in "
+            f"none of the figures above\n{'setup':{width}}  Recall@5    MRR  in no passage whole"
+        )
+        for r in results:
+            f = r.single_facts
+            print(
+                f"{r.experiment_id:{width}}  {f.metrics['recall@5']:8.3f}  {f.metrics['mrr']:5.3f}"
+                f"  {f.without_passage:19}"
+            )
+    print()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

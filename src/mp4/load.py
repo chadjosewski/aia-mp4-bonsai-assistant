@@ -4,6 +4,7 @@ import hashlib
 import re
 import unicodedata
 from pathlib import Path
+from uuid import UUID
 
 import pymupdf
 
@@ -35,6 +36,11 @@ class PdfError(Exception):
         super().__init__(f"{source}: {reason}")
         self.source = source
         self.reason = reason
+
+
+def document_id(data: bytes) -> UUID:
+    """The id that `load_pdf` gives a file with these bytes, without reading it as a PDF."""
+    return stable_id(hashlib.sha256(data).hexdigest())
 
 
 def _clean(text: str) -> str:
@@ -74,7 +80,7 @@ def load_pdf(path: Path) -> Document:
         position += len(text) + len(PAGE_SEP)
     sha256 = hashlib.sha256(data).hexdigest()
     return Document(
-        id=stable_id(sha256),
+        id=document_id(data),
         content=PAGE_SEP.join(texts),
         metadata={
             "source": path.name,

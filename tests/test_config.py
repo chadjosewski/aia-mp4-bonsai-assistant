@@ -67,3 +67,12 @@ def test_reranker_pool_is_not_checked_without_a_reranker():
 
 def test_reranker_pool_equal_to_top_k_is_accepted():
     assert changed("reranker", pool=5).reranker.pool == 5
+
+
+def test_a_changed_copy_is_checked_and_leaves_the_first_as_it_was():
+    base = load_settings(BASELINE)
+    assert base.changed(retriever={"kind": "bm25"}).retriever.kind == "bm25"
+    assert base.retriever.kind == "dense"
+    for wrong in ({"retriever": {"kind": "sparse"}}, {"search": {"k": 1}}, {"top_k": {"k": 1}}):
+        with pytest.raises(ValueError):
+            base.changed(**wrong)

@@ -20,15 +20,17 @@ from pathlib import Path
 import numpy as np
 
 from mp4.base import BaseEmbedder, BaseLLM
-from mp4.chunking import FixedChunker, RecursiveChunker, SemanticChunker
 from mp4.config import Settings, load_settings
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.load import PdfError, load_pdf
 from mp4.pipeline import Pipeline
 from mp4.questions import FILES, load_questions
-from mp4.registry import build_chunker
+from mp4.registry import build_chunker, build_stand_in_chunker
 from mp4.relevance import (
+    MIN_PRECISION,
+    MIN_RECALL,
+    STAND_IN,
     Labels,
     Unlabelled,
     build_pools,
@@ -36,6 +38,7 @@ from mp4.relevance import (
     estimate,
     label,
     load_judged,
+    meets_ceiling,
 )
 from mp4.schemas import Chunk
 from mp4.spotcheck import conflicts, score_sheet, write_sheet
@@ -46,7 +49,6 @@ USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap i
 CACHE = ROOT / "cache" / "embeddings"
 CHUNKERS = ("fixed", "recursive", "semantic")
 EMBEDDERS = ("all-MiniLM-L6-v2", "all-mpnet-base-v2")
-MIN_PRECISION, MIN_RECALL = 0.75, 0.90  # of a perfect search, for the setups to be comparable
 MIN_AGREEMENT = 0.80
 
 # The model gave out, but what was labelled is saved and the run can go on.
@@ -66,26 +68,6 @@ class _StandIn(BaseLLM):
         )
 
 
-def _rough_tokens(text: str) -> int:
-    """Near what the MiniLM tokenizer counts, without loading it: long words are several pieces."""
-    return len(re.findall(r"\w{1,8}|[^\w\s]", text))
-
-
-def _stand_in_chunker(settings: Settings):
-    kind, size, overlap = settings.chunker.kind, settings.chunker.size, settings.chunker.overlap
-    if kind == "semantic":
-        return SemanticChunker(HashEmbedder(), size, counter=_rough_tokens)
-    cls = {"fixed": FixedChunker, "recursive": RecursiveChunker}[kind]
-    return cls(size, overlap, counter=_rough_tokens)
-
-
-def _with(settings: Settings, **sections: dict) -> Settings:
-    data = settings.model_dump()
-    for section, values in sections.items():
-        data[section] |= values
-    return Settings.model_validate(data)
-
-
 def setups(
     chunks: list[Chunk],
     embedders: list[BaseEmbedder],
@@ -99,9 +81,9 @@ def setups(
     for embedder in embedders:
         vectors = embed(embedder, [c.content for c in chunks])
         for kind in ("dense", "hybrid"):
-            chosen = _with(settings, embedder={"model": embedder.name}, retriever={"kind": kind})
+            chosen = settings.changed(embedder={"model": embedder.name}, retriever={"kind": kind})
             made.append(Pipeline(chosen, chunks, vectors, embedder))
-    made.append(Pipeline(_with(settings, retriever={"kind": "bm25"}), chunks, None))
+    made.append(Pipeline(settings.changed(retriever={"kind": "bm25"}), chunks, None))
     return made
 
 
@@ -165,14 +147,16 @@ def _run(args: argparse.Namespace) -> int:
         llm, model = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE)), settings.llm.model
         embedders, embed = [STEmbedder(name) for name in EMBEDDERS], EmbeddingCache(CACHE).embed
     else:
-        llm, model = _StandIn(), "stand-in"
+        llm, model = _StandIn(), STAND_IN
         embedders, embed = [HashEmbedder(256), HashEmbedder(512)], None
 
     print(f"{len(questions)} questions of the {args.half} half, {len(documents)} PDFs.")
     chunks, pools, total = {}, {}, 0
     for kind in CHUNKERS:
-        chosen = _with(settings, chunker={"kind": kind})
-        chunker = build_chunker(chosen, embedders[0]) if args.paid else _stand_in_chunker(chosen)
+        chosen = settings.changed(chunker={"kind": kind})
+        chunker = (
+            build_chunker(chosen, embedders[0]) if args.paid else build_stand_in_chunker(chosen)
+        )
         chunks[kind] = [c for d in documents for c in chunker.chunk(d)]
         searches = setups(chunks[kind], embedders, chosen, embed)
         pools[kind] = build_pools(questions, searches, chunks[kind])
@@ -248,7 +232,7 @@ def _run(args: argparse.Namespace) -> int:
 
 def _meets_ceiling(labels: Labels) -> bool:
     precision, recall = ceiling(labels)
-    passed = precision >= MIN_PRECISION and recall >= MIN_RECALL
+    passed = meets_ceiling(labels)
     print(
         f"  Best possible Precision@5 {precision:.3f} (at least {MIN_PRECISION:.2f}) and Recall@5 "
         f"{recall:.3f} (at least {MIN_RECALL:.2f}): {'pass' if passed else 'MISS'}\n"

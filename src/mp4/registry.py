@@ -39,12 +39,31 @@ def build_chunker(settings: Settings, embedder: BaseEmbedder | None) -> BaseChun
     return SemanticChunker(embedder, chunker.size)
 
 
+def _rough_tokens(text: str) -> int:
+    """Near what the MiniLM tokenizer counts, without loading it: long words are several pieces."""
+    return len(re.findall(r"\w{1,8}|[^\w\s]", text))
+
+
+def build_stand_in_chunker(settings: Settings) -> BaseChunker:
+    """The named chunker without its tokenizer and model, to try a run offline."""
+    chunker = settings.chunker
+    if chunker.kind == "semantic":
+        return SemanticChunker(HashEmbedder(), chunker.size, counter=_rough_tokens)
+    cls = {"fixed": FixedChunker, "recursive": RecursiveChunker}[chunker.kind]
+    return cls(chunker.size, chunker.overlap, counter=_rough_tokens)
+
+
+def has_hosted_reranker(settings: Settings) -> bool:
+    """Whether searching would send text to a paid service."""
+    return (settings.reranker.model or "").startswith("rerank-")
+
+
 def build_reranker(settings: Settings) -> BaseReranker | None:
     """Cohere's models are named `rerank-...`; any other name is a cross-encoder."""
     model = settings.reranker.model
     if model is None:
         return None
-    if model.startswith("rerank-"):
+    if has_hosted_reranker(settings):
         return CohereReranker(model)
     return CrossEncoderReranker(model)
 
