@@ -8,6 +8,7 @@ import sys
 import threading
 from pathlib import Path
 
+import httpx
 import pymupdf
 import pytest
 import yaml
@@ -395,6 +396,116 @@ def test_a_question_sent_while_one_is_running_is_not_charged(root, model):
     assert not model.calls
 
 
+def broken_chunker(monkeypatch, kind: str) -> None:
+    """No index can be built with this way of cutting."""
+    real = pipeline.build_chunker
+
+    def build_chunker(settings, embedder):
+        if settings.chunker.kind == kind:
+            raise RuntimeError("no such model")
+        return real(settings, embedder)
+
+    monkeypatch.setattr(pipeline, "build_chunker", build_chunker)
+
+
+def test_a_question_that_met_a_failed_index_is_not_sent_by_a_changed_setting(
+    root, model, monkeypatch
+):
+    broken_chunker(monkeypatch, "fixed")
+    page = ask(open_page(root))
+    assert "could not be prepared" in page.error[0].value
+    assert "was not sent" in page.warning[0].value
+    assert page.text_input[0].value == QUESTION and not page.button[0].disabled
+    choice(page, "How the text is cut into passages").set_value("recursive").run()
+    assert not page.error and not model.calls
+    assert not page.button[0].disabled and page.text_input[0].value == QUESTION
+    model._replies.append(covered())
+    page.button[0].click().run()
+    assert len(model.calls) == 1 and "layer set [1]" in plain(page)
+
+
+def test_a_question_is_not_sent_later_when_its_index_fails_after_it_once_opened(
+    root, model, monkeypatch
+):
+    page = open_page(root)
+    shutil.rmtree(root / "data")
+    ask(page)
+    assert "was not sent" in page.warning[0].value and not page.button[0].disabled
+    assert not model.calls
+
+
+def test_a_question_stopped_while_the_index_opens_is_not_sent_by_a_changed_setting(
+    root, model, monkeypatch
+):
+    import streamlit as st
+
+    page = open_page(root)
+    real = st.spinner
+    disabled = []
+
+    def stopped(text, **kwargs):
+        if "index" in text:
+            st.stop()  # what the page's Stop button does at the next use of Streamlit
+        return real(text, **kwargs)
+
+    choice(page, "How the text is cut into passages").set_value("recursive")
+    with monkeypatch.context() as patch:
+        patch.setattr(st, "spinner", stopped)
+        ask(page)
+        disabled.append(page.button[0].disabled)
+    choice(page, "Passages to read").set_value(3).run()
+    disabled.append(page.button[0].disabled)
+    assert not model.calls and disabled == [False, False]
+    assert "was not sent" in page.warning[0].value
+    assert page.text_input[0].value == QUESTION
+    page.run()
+    assert not page.warning  # said once
+    model._replies.append(covered())
+    page.button[0].click().run()
+    assert len(model.calls) == 1
+
+
+def test_an_unsent_question_is_mentioned_when_the_place_to_search_changes(root, model, monkeypatch):
+    import streamlit as st
+
+    page = open_page(root)
+    with monkeypatch.context() as patch:
+        patch.setattr(st, "spinner", lambda *args, **kwargs: st.stop())
+        ask(page)
+    page.radio[0].set_value("uploads").run()
+    assert "was not sent" in page.warning[0].value and not model.calls
+    page.radio[0].set_value("book").run()
+    model._replies.append(covered())
+    page.button[0].click().run()
+    assert not page.warning and len(model.calls) == 1
+
+
+def test_ask_is_off_while_the_model_is_working(root, monkeypatch):
+    seen = []
+
+    class Watching(FakeLLM):
+        def structured(self, *args, **kwargs):
+            seen.append(drawn[-1])
+            return super().structured(*args, **kwargs)
+
+    import streamlit as st
+
+    drawn = []
+    real = st.form_submit_button
+
+    def button(*args, **kwargs):
+        drawn.append(kwargs["disabled"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(st, "form_submit_button", button)
+    fake = Watching([covered(), covered()])
+    monkeypatch.setattr(llm, "OpenAILLM", lambda settings, meter: fake)
+    page = ask(open_page(root))
+    choice(page, "How the text is cut into passages").set_value("recursive")
+    ask(page)  # an index has to be built first
+    assert seen == [True, True] and not page.button[0].disabled
+
+
 def test_markup_in_an_answer_or_a_passage_is_only_ever_plain_text(root, model):
     bad = "<b>bold</b> [link](https://bad.example) ![x](https://bad.example/x.png)"
     (root / "data" / "papers" / WALLS).write_bytes(pdf(f"A wall type. {bad}", f"18. {bad}"))
@@ -420,12 +531,63 @@ def test_an_answer_with_citations_that_do_not_hold_is_an_error(root, model):
     assert "[9]" not in words(page) and not page.expander
 
 
-def test_a_failed_call_says_what_kind_and_not_what_the_server_said(root, model):
-    kind = "the model server refused the request (401)"
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "the model server refused the request (401)",
+        "the model server refused the request (403)",
+        "the model server refused the request (429)",
+        "the model server refused the request (503)",
+        "could not reach the model server at OpenAI",
+    ],
+)
+def test_a_failed_call_says_what_kind_and_still_shows_the_passages(root, model, kind):
     model._replies.append(LLMError(f"{kind}: wrong key sk-inv*****key", kind))
     page = ask(open_page(root))
     assert kind in page.error[0].value
     assert "sk-" not in words(page)
+    assert "Passages found" in [s.value for s in page.subheader]
+    assert BOOK[WALLS] in plain(page)
+    assert "Answer" not in [s.value for s in page.subheader]
+
+
+@pytest.mark.parametrize(
+    ("status", "code"), [(401, "invalid_api_key"), (429, "insufficient_quota")]
+)
+def test_a_refused_key_or_no_credit_leaves_search_working(root, monkeypatch, status, code):
+    """With the real client, whose server is replaced."""
+
+    def refuse(transport, request):
+        body = {"error": {"message": f"{code} for {KEY}", "code": code}}
+        return httpx.Response(status, json=body, request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)
+    page = ask(open_page(root))
+    assert f"({status})" in page.error[0].value and KEY not in words(page)
+    assert BOOK[WALLS] in plain(page)
+
+
+def test_a_call_that_is_still_running_counts_against_the_cap_for_every_visitor(root, monkeypatch):
+    meters = []
+
+    class Metered(FakeLLM):
+        def __init__(self, settings, meter):
+            super().__init__([covered()])
+            meters.append(meter)
+
+        def structured(self, *args, **kwargs):
+            with meters[-1].reserve(80):
+                return super().structured(*args, **kwargs)
+
+    real = llm.UsageMeter
+    monkeypatch.setattr(llm, "OpenAILLM", Metered)
+    monkeypatch.setattr(llm, "UsageMeter", lambda path: real(path, max_input_tokens=100))
+    one, two = open_page(root), open_page(root)
+    ask(one)
+    assert "layer set [1]" in plain(one)
+    with meters[0].reserve(80):  # another question of the first visitor's, not answered yet
+        ask(two)
+    assert "token limit" in two.error[0].value and BOOK[WALLS] in plain(two)
 
 
 @pytest.mark.parametrize("error", [CapReached("cap in {}"), MeterError("file {} is broken")])

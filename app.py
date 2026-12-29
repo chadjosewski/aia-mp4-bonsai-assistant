@@ -45,6 +45,7 @@ MAX_MB = 20
 MAX_FILES = 10
 MAX_QUESTION = 500  # characters
 MOST_PASSAGES = 10
+NOT_SENT = "Your question was not sent. To send it, ask it again."
 
 CHUNKERS = {
     "fixed": "Into equal lengths",
@@ -89,6 +90,10 @@ class Asked:
     Streamlit draws the page again, in another thread, as soon as anything on it changes, and stops
     the run before at its next use of Streamlit. So a run claims the question, and answers it without
     using Streamlit; any later run waits for `done` instead of paying for the answer again.
+
+    Only a run that Ask started may claim. Any other run that finds a question unclaimed withdraws
+    it: the run that should have sent it failed or was stopped, and a change of settings is no wish
+    to pay.
     """
 
     question: str
@@ -139,6 +144,12 @@ def edition_of(folder: Path) -> str | None:
         return None
     found = re.search(r"version (v\d+(?:\.\d+)*)", notice)
     return found[1] if found else None
+
+
+@st.cache_resource
+def usage_meter(path: str) -> UsageMeter:
+    """One for all visitors: only a shared meter knows of the calls that are still running."""
+    return UsageMeter(Path(path))
 
 
 @st.cache_resource
@@ -276,7 +287,7 @@ def upload_collection(files: Sequence, settings: Settings) -> Collection:
 def ask(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
     """Answer into `asked`. Nothing here may use Streamlit: see Asked."""
     try:
-        llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE))
+        llm = OpenAILLM(settings.llm, usage_meter(str(USAGE_FILE)))
         asked.response = answer(asked.question, pipeline, llm)
         return
     except MissingKey:
@@ -295,17 +306,18 @@ def ask(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
     except AnswerError as error:
         log.warning("no answer: %s", error)
         cause = error.__cause__
-        if isinstance(cause, LLMError):  # only its kind: the rest can repeat what was sent
-            asked.problem = (
-                f"No answer was written: {cause.kind}. Try again in a moment. If it keeps "
-                f"failing, check the key in {settings.llm.api_key_env}."
-            )
-        else:
+        if not isinstance(cause, LLMError):
             asked.problem = (
                 "The answer is not shown, because its citations did not match the passages in two "
                 "attempts. Try asking in other words."
             )
-        return
+            return
+        # Only the error's kind: the rest can repeat what was sent.
+        asked.problem = (
+            f"No answer was written: {cause.kind}. Try again in a moment. If it keeps failing, "
+            f"check the key in {settings.llm.api_key_env} and the credit on its account. Search "
+            "still works: these passages are the closest to your question."
+        )
     asked.passages = [r.chunk for r in pipeline.retrieve(asked.question)]
 
 
@@ -319,22 +331,42 @@ def ask_or_explain(asked: Asked, pipeline: Pipeline, settings: Settings) -> None
         asked.done.set()
 
 
-def is_running() -> bool:
+def waiting() -> Asked | None:
+    """The question that has no outcome yet, if there is one."""
     asked = st.session_state.get("asked")
-    return asked is not None and not asked.done.is_set()
+    return asked if asked and not asked.done.is_set() else None
+
+
+def is_running() -> bool:
+    asked = waiting()
+    return asked is not None and asked.claim.locked()
 
 
 def submitted() -> None:
     if is_running():
         return  # a double click, which would be charged twice
     forget_answer()
+    st.session_state.pop("notice", None)  # about the question that this one replaces
     if question := st.session_state.question.strip():
         st.session_state.asked = Asked(question)
+        st.session_state.may_send = True  # for the run that this click starts, and no other
     else:
         st.session_state.notice = "Type a question first."
 
 
+def withdraw() -> bool:
+    """Drop a question that has not been sent. Taking the claim keeps any other run from it."""
+    asked = waiting()
+    if asked is None or not asked.claim.acquire(blocking=False):
+        return False
+    asked.done.set()
+    del st.session_state.asked
+    return True
+
+
 def forget_answer() -> None:
+    if withdraw():
+        st.session_state.notice = NOT_SENT
     st.session_state.pop("asked", None)
 
 
@@ -409,7 +441,7 @@ def cost_note(settings: Settings, has_key: bool) -> None:
     if to is None:
         note("Answers are written by a model on this computer or its network, at no charge.")
         return
-    meter = UsageMeter(USAGE_FILE)
+    meter = usage_meter(str(USAGE_FILE))
     try:
         used = f"{meter.input_tokens:,} of {meter.max_input_tokens:,}"
     except MeterError:
@@ -482,7 +514,9 @@ def about(book: Book, edition: str | None) -> None:
     )
 
 
-def page() -> None:
+def page(may_send: bool) -> None:
+    if not may_send and withdraw():
+        st.session_state.notice = NOT_SENT
     defaults = default_settings()
     listed = Book(**yaml.safe_load(BOOK.read_text(encoding="utf-8")))
     folder = PAPERS if any(PAPERS.glob("*.pdf")) else SAMPLE
@@ -525,6 +559,10 @@ def page() -> None:
     elif folder == SAMPLE and (count := len(list(SAMPLE.glob("*.pdf")))):
         st.info(f"This copy holds {count} sample chapters, not the whole book.")
 
+    # Opening an index can take minutes, and be stopped. Ask stays on until that is behind, because
+    # a stopped page is not drawn again and would keep a button that is off.
+    opens = (where, tuple(f.file_id for f in files), opened_with.model_dump_json())
+    ready = st.session_state.get("opened") == opens
     with st.form("ask", border=False):
         st.text_input(
             "Your question",
@@ -536,7 +574,7 @@ def page() -> None:
             "Ask" if has_key else "Search",
             type="primary",
             on_click=submitted,
-            disabled=is_running(),
+            disabled=is_running() or (ready and waiting() is not None),
         )
     cost_note(settings, has_key)
 
@@ -544,6 +582,10 @@ def page() -> None:
         collection = _open_the_book(folder, opened_with)
     else:
         collection = upload_collection(files, opened_with)
+    st.session_state.opened = opens
+    if not ready and waiting() and not is_running():
+        st.session_state.may_send = True
+        st.rerun()  # turns Ask off, then sends
     show_skipped(collection.skipped)
 
     subject = "Your PDFs do" if where == "uploads" else "The book does"
@@ -571,10 +613,14 @@ def result(collection: Collection, settings: Settings, book: Book | None, subjec
                 asked.done.wait()
         st.rerun()  # brings the button back, and the new count of tokens
 
-    if notice := st.session_state.pop("notice", None):
-        st.warning(notice)
+    show_notice()
     if asked:
         show(asked, collection, book, f"{subject} not cover this")
+
+
+def show_notice() -> None:
+    if notice := st.session_state.pop("notice", None):
+        st.warning(notice)
 
 
 def _open_the_book(folder: Path, settings: Settings) -> Collection:
@@ -591,14 +637,22 @@ def _open_the_book(folder: Path, settings: Settings) -> Collection:
 
 
 def main() -> None:
+    may_send = st.session_state.pop("may_send", False)
     st.set_page_config(page_title="Ask the Bonsai book", layout="centered")
     try:
-        page()
+        page(may_send)
+        return
     except Unusable as error:
-        st.error(str(error))
+        problem = str(error)
     except Exception:
         log.exception("the page failed")
-        st.error("Something went wrong. Load the page again. The terminal window says what failed.")
+        problem = "Something went wrong. Load the page again. The terminal window says what failed."
+    if withdraw():
+        st.session_state.notice = NOT_SENT
+        if st.session_state.pop("opened", None):
+            st.rerun()  # Ask may have been drawn as off
+    st.error(problem)
+    show_notice()
 
 
 if __name__ == "__main__":

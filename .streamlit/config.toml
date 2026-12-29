@@ -22,13 +22,15 @@ backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#eef3f1"
 textColor = "#1c2a26"
 linkColor = "#1a5f46"
+borderColor = "#73827d"
 
 [theme.dark]
-primaryColor = "#2a7d5c"
+primaryColor = "#2c8461"
 backgroundColor = "#18211f"
-secondaryBackgroundColor = "#24302d"
+secondaryBackgroundColor = "#202b28"
 textColor = "#e4ebe8"
 linkColor = "#8fd0b0"
+borderColor = "#7a8b85"
 
 # The slider's number is written in this colour, which needs more contrast than a button's fill.
 [theme.dark.sidebar]
