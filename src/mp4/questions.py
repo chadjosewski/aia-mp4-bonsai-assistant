@@ -16,7 +16,7 @@ import logging
 import random
 import re
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Literal, NamedTuple
 
@@ -36,6 +36,9 @@ log = logging.getLogger(__name__)
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v2.md"
 KEY_POINTS = range(3, 7)
 QUOTE_WORDS = range(5, 41)
+QUOTE_SECTIONS = (
+    3  # every passage that holds a quote counts as relevant, so stock phrases will not do
+)
 COPIED_WORDS = 6  # a question sharing this many words in a row gives itself away to BM25
 BAD_REPLIES = 5  # this many in a row are the service's fault and not the sections'
 MAX_REJECTED = 100  # in all runs together: a prompt that keeps failing would spend the whole cap
@@ -125,37 +128,51 @@ def is_quoted(quote: str, text: str) -> bool:
     return next(quote_positions(quote, text), None) is not None
 
 
-def _copies(question: str, sections: list[Section]) -> bool:
+def _copies(question: str, texts: Iterable[str]) -> bool:
     words = _words(question)
     runs = [
         f" {' '.join(words[i : i + COPIED_WORDS])} " for i in range(len(words) - COPIED_WORDS + 1)
     ]
     if not runs:
         return False
-    texts = [f" {' '.join(_words(reader_text(s.text)))} " for s in sections]
-    return any(run in text for run in runs for text in texts)
+    spaced = [f" {' '.join(_words(text))} " for text in texts]
+    return any(run in text for run in runs for text in spaced)
 
 
-def check(q: BroadQuestion, sections: list[Section]) -> str | None:
-    """Why the question cannot be used, or None if it can. `sections` are the ones offered."""
-    by_id = {s.id: s for s in sections}
+def section_texts(sections: Iterable[Section]) -> dict[str, str]:
+    """Each section's text as a reader sees it, with its spaces collapsed, by section id."""
+    return {s.id: _collapse(reader_text(s.text)) for s in sections}
+
+
+def check(
+    q: BroadQuestion, sections: list[Section], texts: dict[str, str] | None = None
+) -> str | None:
+    """Why the question cannot be used, or None if it can.
+
+    `sections` are the ones offered. `texts` is `section_texts` of all that can be searched, the
+    offered ones among them; without it only the offered ones are counted.
+    """
+    texts = section_texts(sections) if texts is None else texts
+    offered = {s.id for s in sections}
     if not all(t.strip() for t in (q.question, q.answer, *(p.text for p in q.key_points))):
         return "blank_text"
     if len(q.key_points) not in KEY_POINTS:
         return "key_point_count"
     if len({p.section_id for p in q.key_points}) < len(q.key_points):
         return "section_used_twice"
-    if any(p.section_id not in by_id for p in q.key_points):
+    if any(p.section_id not in offered for p in q.key_points):
         return "unknown_section"
     for point in q.key_points:
         quote = _collapse(point.quote)
         if len(quote.split()) not in QUOTE_WORDS:
             return "quote_length"
-        if not is_quoted(quote, _collapse(reader_text(by_id[point.section_id].text))):
+        if not is_quoted(quote, texts[point.section_id]):
             return "quote_not_in_section"
+        if sum(is_quoted(quote, text) for text in texts.values()) > QUOTE_SECTIONS:
+            return "quote_in_many_sections"
     if _POINTS_AT_SOURCE.search(q.question):
         return "refers_to_its_source"
-    if _copies(q.question, sections):
+    if _copies(q.question, [texts[s.id] for s in sections]):
         return "copies_the_book"
     return None
 
@@ -401,10 +418,10 @@ def _reasons(rejected: list[dict]) -> str:
     return ", ".join(f"{reason}: {count}" for reason, count in counts.most_common())
 
 
-def _fingerprint(sections: list[Section], usable: list[Section]) -> str:
+def _fingerprint(sections: list[Section], usable: list[Section], texts: dict[str, str]) -> str:
     # The text as shown, so that a change in how it is converted counts as a change too.
     shown = [[s.id, s.heading_path, reader_text(s.text)] for s in usable]
-    read = [[s.id for s in sections], shown]
+    read = [[s.id for s in sections], shown, texts]
     return hashlib.sha256(json.dumps(read).encode()).hexdigest()
 
 
@@ -415,19 +432,25 @@ def generate(
     seed: int = 41,
     *,
     usable: list[Section] | None = None,
+    approved: list[Section] | None = None,
     embedder: BaseEmbedder,
     out: Path,
     model: str,
+    base_url: str | None,
     max_rejected: int = MAX_REJECTED,
 ) -> Result:
     """Ask for one question per stratum, saving each to `out` as it is accepted.
 
-    `sections` is the whole book and `usable` what may be shown, by default all of it. A reply that
+    `sections` is the whole book, `approved` what is in the PDFs and `usable` what may be shown,
+    both by default all of it. `model` and `base_url` say what `llm` calls. A reply that
     cannot be read is one more rejected draft. The usage cap, a failing service, or too many such
     replies in a row stop the run; the same call again continues it. So do `max_rejected` rejected
     drafts, earlier runs included, and then only a higher limit continues it.
     """
     usable = sections if usable is None else usable
+    texts = section_texts(sections if approved is None else approved)
+    if any(s.id not in texts for s in usable):
+        raise ValueError("a section that may be shown is not an approved one")
     strata = plan(sections, usable, n, seed)
     system = PROMPT.read_text(encoding="utf-8")
     run = _Run(
@@ -438,7 +461,12 @@ def generate(
             "model": model,
             "embedder": embedder.name,
             "prompt": f"{PROMPT.name} {hashlib.sha256(system.encode()).hexdigest()}",
-            "sections": _fingerprint(sections, usable),
+            # The words around the sections are part of what is asked, wherever they come from.
+            "message": hashlib.sha256(build_prompt(usable[:2]).encode()).hexdigest(),
+            "reply": hashlib.sha256(json.dumps(Draft.model_json_schema()).encode()).hexdigest(),
+            "server": base_url or "OpenAI",
+            "quote_sections": QUOTE_SECTIONS,
+            "sections": _fingerprint(sections, usable, texts),
         },
         strata,
     )
@@ -467,7 +495,7 @@ def generate(
                 continue
             bad_replies = 0
             question = _question(draft, stratum, offered)
-            reason = check(question, offered)
+            reason = check(question, offered, texts)
             if reason is None and start.id not in {p.section_id for p in question.key_points}:
                 reason = "seed_not_used"
             if reason is None and run.repeats(question):

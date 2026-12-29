@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
 from mp4.base import BaseLLM
 from mp4.curate import Review, Section
@@ -14,6 +15,7 @@ from mp4.load import load_pdf
 from mp4.questions import (
     PROMPT,
     BroadQuestion,
+    Draft,
     KeyPoint,
     Related,
     RunMismatch,
@@ -25,6 +27,7 @@ from mp4.questions import (
     load_questions,
     load_single_facts,
     plan,
+    section_texts,
     usable_sections,
 )
 from mp4.render import MissingDependency, reader_text, render_chapter, require_pdf_extra
@@ -217,6 +220,27 @@ def test_asking_about_sections_of_a_building_is_fine():
     assert check(question(question="How is a section view cut and labelled?"), BOOK) is None
 
 
+def sharing(count: int) -> list[Section]:
+    """Sections that all hold one sentence, each laid out in its own way."""
+    return [
+        section(30 + i, f"Part {i}.\n\n**This panel** shows{' ' * (i + 1)}the chosen item. End.")
+        for i in range(count)
+    ]
+
+
+def test_a_quote_may_be_in_three_sections_but_not_in_a_fourth_that_was_not_offered():
+    for count, reason in ((3, None), (4, "quote_in_many_sections")):
+        same = sharing(count)
+        offered = [*BOOK, same[0]]
+        points = [
+            point(BOOK[0]),
+            point(BOOK[1]),
+            point(same[0], "This panel shows the chosen item"),
+        ]
+        texts = section_texts([*BOOK, *same])
+        assert check(question(points), offered, texts) == reason
+
+
 # --- usable sections and the plan
 
 
@@ -385,6 +409,7 @@ def run(llm, out, sections=None, usable=None, n=10, **changes):
         "embedder": HashEmbedder(),
         "out": out,
         "model": "m",
+        "base_url": None,
         **changes,
     }
     return generate(sections, llm, n, **options)
@@ -532,6 +557,67 @@ def test_unusable_sections_are_never_offered(tmp_path):
     llm = Writer()
     run(llm, tmp_path, sections, [s for s in sections if s is not flagged])
     assert not any("zebra" in p for p in llm.prompts)
+
+
+def test_quotes_are_counted_over_approved_sections_that_are_not_usable(tmp_path):
+    usable = book()
+    seed = plan(usable, usable, 10, 41)[0].seeds[0]
+    flagged = [section(300 + i, seed.text, chapter=41) for i in range(3)]
+    options = {"sections": usable, "n": 10}
+    llm = Writer()
+    result = run(llm, tmp_path / "a", approved=[*usable, *flagged], **options)
+    assert result.rejected == {"quote_in_many_sections": 1} and len(result.questions) == 10
+    result = run(Writer(), tmp_path / "b", approved=[*usable, *flagged[:2]], **options)
+    assert not result.rejected
+
+
+def test_the_text_of_the_sections_is_read_once_and_not_for_each_draft(tmp_path, monkeypatch):
+    read = []
+
+    def counted(sections):
+        read.append(len(sections))
+        return section_texts(sections)
+
+    monkeypatch.setattr("mp4.questions.section_texts", counted)
+    run(Writer({1: {"answer": ""}}), tmp_path)
+    assert read == [200]
+
+
+def test_usable_sections_must_be_approved(tmp_path):
+    with pytest.raises(ValueError, match="approved"):
+        run(Writer(), tmp_path, approved=book()[1:])
+
+
+def test_a_folder_from_before_the_limit_on_quotes_is_refused(tmp_path):
+    run(Writer(), tmp_path)
+    record = tmp_path / "run.json"
+    earlier = json.loads(record.read_text(encoding="utf-8"))
+    del earlier["settings"]["quote_sections"]
+    record.write_text(json.dumps(earlier), encoding="utf-8")
+    with pytest.raises(RunMismatch, match="quote_sections"):
+        run(Writer(), tmp_path)
+
+
+@pytest.mark.parametrize("what", ["message", "reply", "server", "approved"])
+def test_a_folder_made_with_another_request_is_refused(tmp_path, monkeypatch, what):
+    run(Writer(), tmp_path)
+    changes = {}
+    if what == "message":
+        monkeypatch.setattr("mp4.questions.build_prompt", lambda s: build_prompt(s) + " Be brief.")
+    elif what == "reply":
+
+        class Draft(BaseModel):
+            question: str
+
+        monkeypatch.setattr("mp4.questions.Draft", Draft)
+    elif what == "server":
+        changes["base_url"] = "http://localhost:1/v1"
+    else:
+        changes["approved"] = [*book(), section(300, chapter=41)]
+    llm = Writer()
+    with pytest.raises(RunMismatch, match="sections" if what == "approved" else what):
+        run(llm, tmp_path, **changes)
+    assert llm.prompts == []
 
 
 def test_a_run_stops_at_the_limit_of_rejected_drafts_and_says_why(tmp_path):
@@ -738,7 +824,7 @@ def test_a_set_that_ends_short_is_named_and_is_a_failure(
     corpus, no_client, tmp_path, monkeypatch, capsys
 ):
     writer = Writer({i: {"answer": ""} for i in range(1, 9)})  # 8 usable of the first 10
-    monkeypatch.setattr(no_client, "_StandIn", lambda: writer)
+    monkeypatch.setattr(no_client, "_StandIn", lambda texts: writer)
     assert no_client.main([str(corpus), "-o", str(tmp_path / "q"), "--fake", "--n", "20"]) == 1
     captured = capsys.readouterr()
     assert "q001 (1. Chapter to 2. Chapter)" in captured.err and "short" in captured.err
@@ -748,12 +834,21 @@ def test_too_many_rejections_stop_the_script_until_the_limit_is_raised(
     corpus, no_client, tmp_path, monkeypatch, capsys
 ):
     writers = iter([Writer({i: {"answer": ""} for i in range(1, 9)}), Writer()])
-    monkeypatch.setattr(no_client, "_StandIn", lambda: next(writers))
+    monkeypatch.setattr(no_client, "_StandIn", lambda texts: next(writers))
     argv = [str(corpus), "-o", str(tmp_path / "q"), "--fake", "--n", "20"]
     assert no_client.main([*argv, "--max-rejected", "3"]) == 1
     error = capsys.readouterr().err
     assert "blank_text: 3" in error and "--max-rejected" in error
     assert no_client.main([*argv, "--max-rejected", "4"]) == 0
+
+
+def test_the_stand_in_quotes_the_first_words_that_few_sections_share():
+    opening = "This panel shows what is set for the item that you chose."
+    sections = [section(i, f"{opening} It is number {i} of all.") for i in range(6)]
+    texts = section_texts(sections)
+    reply = script()._StandIn(texts).structured(build_prompt(sections), "", Draft)
+    quotes = [p.quote for p in reply.key_points]
+    assert quotes == [f"for the item that you chose. It is number {i}"[8:] for i in range(3)]
 
 
 def test_contradictions_can_be_let_in_once_the_book_is_fixed(corpus, no_client, tmp_path, capsys):

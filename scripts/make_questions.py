@@ -19,10 +19,13 @@ from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.questions import (
     MAX_REJECTED,
+    QUOTE_SECTIONS,
     TooManyRejected,
     estimate,
     generate,
+    is_quoted,
     plan,
+    section_texts,
     usable_sections,
 )
 from mp4.render import approved, read_corpus
@@ -51,8 +54,18 @@ class _Cached(BaseEmbedder):
 class _StandIn(BaseLLM):
     """Writes a question that asks nothing, with real quotes, to try a run without a model."""
 
+    def __init__(self, texts: dict[str, str]):
+        self._texts = texts.values()
+
     def generate(self, prompt, system_prompt, temperature=None):
         raise NotImplementedError
+
+    def _quote(self, text: str) -> str:
+        """The first 8 words in a row that few enough sections hold, or else the first 8."""
+        words = text.split()
+        runs = [" ".join(words[i : i + 8]) for i in range(max(len(words) - 7, 1))]
+        few = (r for r in runs if sum(is_quoted(r, t) for t in self._texts) <= QUOTE_SECTIONS)
+        return next(few, runs[0])
 
     def structured(self, prompt, system_prompt, response_model):
         texts = re.findall(r"^Text:\n(.*?)\n</section-", prompt, re.DOTALL | re.MULTILINE)
@@ -61,7 +74,7 @@ class _StandIn(BaseLLM):
                 "question": f"Which stand-in question is {prompt[1:21]}?",  # differs for each
                 "answer": "One made without a model.",
                 "key_points": [
-                    {"text": "A stand-in point.", "section": n, "quote": " ".join(t.split()[:8])}
+                    {"text": "A stand-in point.", "section": n, "quote": self._quote(t)}
                     for n, t in enumerate(texts[:3], 1)
                 ],
             }
@@ -146,7 +159,7 @@ def _run(args: argparse.Namespace) -> int:
 
     settings = load_settings(args.config).llm
     if args.fake:
-        llm, embedder, model = _StandIn(), HashEmbedder(), "stand-in"
+        llm, embedder, model = _StandIn(section_texts(chosen)), HashEmbedder(), "stand-in"
     else:
         need = estimate(corpus.sections, args.n, SEED, usable=usable, embedder=HashEmbedder())
         print(
@@ -169,9 +182,11 @@ def _run(args: argparse.Namespace) -> int:
         args.n,
         SEED,
         usable=usable,
+        approved=chosen,
         embedder=embedder,
         out=args.out,
         model=model,
+        base_url=settings.base_url,
         max_rejected=args.max_rejected,
     )
     halves = [q.half for q in result.questions]
