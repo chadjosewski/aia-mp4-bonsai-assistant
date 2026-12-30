@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import NamedTuple, Self
 
@@ -18,6 +19,7 @@ from .answer import AnswerError, answer
 from .base import BaseLLM
 from .llm import BadReply, LLMError, Refused
 from .pipeline import Pipeline
+from .rerank import UnusableOrder
 
 
 class Spread(BaseModel):
@@ -52,20 +54,24 @@ class _TimedSearch:
 
     def retrieve(self, query: str, top_k: int | None = None):
         started = time.perf_counter()
-        found = self._pipeline.retrieve(query, top_k)
-        self.seconds = time.perf_counter() - started
-        return found
+        try:
+            return self._pipeline.retrieve(query, top_k)
+        finally:
+            self.seconds = time.perf_counter() - started
 
 
 def ask_all(questions: Sequence[str], pipeline: Pipeline, llm: BaseLLM) -> Times:
     """Answer each question as a user would have it answered. A service that fails stops it."""
-    pipeline.retrieve(questions[0])  # the first query of all is slower
+    with suppress(UnusableOrder):  # it counts below, when the question's turn comes
+        pipeline.retrieve(questions[0])  # the first query of all is slower
     search = _TimedSearch(pipeline)
     times = Times([], [], 0)
     for question in questions:
         started = time.perf_counter()
         try:
             answer(question, search, llm)
+        except UnusableOrder:
+            times = times._replace(failed=times.failed + 1)
         except AnswerError as error:
             cause = error.__cause__
             if isinstance(cause, LLMError) and not isinstance(cause, BadReply | Refused):

@@ -10,7 +10,7 @@ that stopped.
 
 The replies of a GPT reranker are kept in cache/rerank/, so that the passages that were labelled are
 the ones that are scored, and nothing is paid for twice. --fresh-replies neither reads nor writes
-them, to see whether a second run agrees with the first.
+them, to see whether a second run agrees with the first, and needs a new folder.
 
 --trials then tries changes to the best setup, one at a time, and writes each decision to
 ITERATION_LOG.md. The setup that they end with is written to config/final.yaml, a grid of one that
@@ -32,6 +32,7 @@ from pathlib import Path
 
 import yaml
 
+from mp4.config import Settings
 from mp4.embedding import EmbeddingCache
 from mp4.experiment import (
     ExperimentResult,
@@ -47,11 +48,14 @@ from mp4.files import retried
 from mp4.heldout import heldout
 from mp4.improve import (
     Decision,
+    Trial,
     figures,
     improve,
     kept_setup,
     load_trials,
+    paid_trials,
     trials_with_stand_ins,
+    with_change,
     write_final,
     write_log,
 )
@@ -59,7 +63,7 @@ from mp4.inputs import Inputs
 from mp4.llm import CapReached, LLMError, MeterError, UsageMeter
 from mp4.load import PdfError
 from mp4.questions import SingleFact, load_single_facts, usable_sections
-from mp4.registry import with_stand_ins
+from mp4.registry import has_hosted_reranker, with_stand_ins
 from mp4.render import approved, read_corpus
 from mp4.rerank import RerankError
 
@@ -112,12 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.fresh_replies and args.held_out:
         # Its labels are checked before it is scored, and the replies could differ in between.
         parser.error("--fresh-replies is for the tuning half")
+    if args.fresh_replies and args.trials:
+        parser.error("--fresh-replies is for a repeat of a setup, and not for trials")
     if args.fake and args.held_out:
         parser.error("the held-out half is not for a run without models")
     if args.fake and args.out.resolve().is_relative_to(FINAL.parent.resolve()):
         parser.error("a run without models writes nothing among the settings")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
-    logging.getLogger("mp4.experiment").setLevel(logging.INFO)
+    for name in ("mp4.experiment", "mp4.heldout"):
+        logging.getLogger(name).setLevel(logging.INFO)
     # Instructor logs each failed call; the failure is already reported here.
     logging.getLogger("instructor").setLevel(logging.CRITICAL)
     for stream in (sys.stdout, sys.stderr):
@@ -182,8 +189,7 @@ def _say_whether_it_counts(before: bytes | None) -> None:
 
 def _run(args: argparse.Namespace) -> int:
     grid = load_grid(args.grid)
-    if args.trials:
-        load_trials(args.trials)  # a mistake in it should show before the grid is run
+    trials = _trials(args)  # a mistake in the file should show before the grid is run
     if args.fake:
         grid = with_stand_ins(grid)
     inputs = Inputs(
@@ -214,6 +220,7 @@ def _run(args: argparse.Namespace) -> int:
         print(f"The run is recorded in {GUARD}. Commit that file with the result.")
         return 0
 
+    _prepare(args, grid, trials, inputs)
     started = time.perf_counter()
     results = rank(run_grid(grid, inputs=inputs, out=args.out))
     print(f"{len(results)} setups on the tuning half in {time.perf_counter() - started:.1f} s:")
@@ -222,16 +229,39 @@ def _run(args: argparse.Namespace) -> int:
     if len({tuple((k, v) for k, v in r.machine.items() if k != "device") for r in results}) > 1:
         print("The setups were timed on different machines, so their times do not compare.")
     if args.trials:
-        _try(args, results[0], inputs)
+        _try(args, trials, results[0], inputs)
     if args.fake:
         print("These come from stand-in models and labels: the scores mean nothing.")
     return 0
 
 
-def _try(args: argparse.Namespace, base: ExperimentResult, inputs: Inputs) -> None:
-    trials = load_trials(args.trials)
-    if args.fake:
-        trials = trials_with_stand_ins(trials)
+def _trials(args: argparse.Namespace) -> list[Trial]:
+    trials = load_trials(args.trials) if args.trials else []
+    return trials_with_stand_ins(trials) if args.fake else trials
+
+
+def _prepare(
+    args: argparse.Namespace, grid: list[Settings], trials: list[Trial], inputs: Inputs
+) -> None:
+    """Refuse at once what a paid search would be refused for later, and say what it may cost."""
+    inputs.refuse_unrunnable(grid)
+    paid, tried = [s for s in grid if has_hosted_reranker(s)], paid_trials(grid, trials)
+    if not paid and not tried:
+        return
+    if not args.paid:
+        change = ", ".join(f"{k} {v}" for k, v in tried[0].change.items())
+        raise ValueError(f"a trial calls a paid service ({change}): add --paid to allow it")
+    if args.fresh_replies:
+        for path in (args.out / f"{experiment_id(s)}.json" for s in paid):
+            if path.exists() and load_result(path).saved_replies != 0:
+                raise ValueError(f"{path} was not made with fresh replies: name a new folder")
+    inputs.connect([*paid, *(with_change(grid[0], t) for t in tried)])
+    print(inputs.paid_note(len(paid) + len(tried), len(inputs.questions("tune"))), flush=True)
+
+
+def _try(
+    args: argparse.Namespace, trials: list[Trial], base: ExperimentResult, inputs: Inputs
+) -> None:
     try:
         decisions = improve(
             base, trials, lambda setup: run_grid([setup], inputs=inputs, out=args.out)[0]

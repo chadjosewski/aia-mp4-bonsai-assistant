@@ -47,6 +47,7 @@ class BaseReranker(ABC):
     # How long the replies took that were read from a file and not waited for, added up. A
     # search that used one is not as fast as it looks.
     seconds_saved: float = 0.0
+    replies_saved: int = 0  # how many such replies were used
 
     @abstractmethod
     def rerank(

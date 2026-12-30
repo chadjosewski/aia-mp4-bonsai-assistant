@@ -363,6 +363,9 @@ def _extend(args: argparse.Namespace) -> int:
     print(
         f"{len(wanted)} setups to label for, on {len(questions)} questions of the {args.half} half."
     )
+    if paid := [s for s in wanted if has_hosted_reranker(s)]:
+        inputs.connect(paid)
+        print(inputs.paid_note(len(paid), len(questions)), flush=True)
 
     pools, new_pools, passages, tokens = {}, [], 0, 0
     for kind, labels in judged.items():
@@ -389,7 +392,7 @@ def _extend(args: argparse.Namespace) -> int:
         "that. The usage cap is what limits a run."
     )
     searched = any(map(has_hosted_reranker, wanted))
-    sent = "Only searches were sent, and nothing to be judged." if searched else "Nothing was sent."
+    sent = "No passage was sent to be judged." if searched else "Nothing was sent."
     if args.to_review:
         return _write_to_review(args, questions, new_pools, sent)
     if not (args.fake or args.paid or args.reviewed):

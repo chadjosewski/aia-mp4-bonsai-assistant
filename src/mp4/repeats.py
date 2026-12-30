@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .experiment import METRICS, SINGLE_FACT_METRICS, ExperimentResult, check_models, load_result
+from .registry import has_llm_reranker
 
 TOLERANCE = 0.05  # how far a metric may move when the same setup is run again
 
@@ -42,7 +43,7 @@ def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> 
     """Whether every metric of a repeated run is within `tolerance` of the first run's.
 
     Times are left out: they are not a measure of what was found. Runs of two revisions of a model
-    are not compared.
+    are not compared, nor is a second run that did not ask a GPT reranker again.
     """
     one, two = load_result(first), load_result(second)
     if (one.experiment_id, one.half, one.made_from) != (
@@ -51,6 +52,11 @@ def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> 
         two.made_from,
     ):
         raise ValueError(f"{first} and {second} are not two runs of the same setup and inputs")
+    if has_llm_reranker(two.config) and two.saved_replies != 0:
+        raise ValueError(
+            f"{second} does not show that {two.config.reranker.model} was asked again for every "
+            "search, so it is no repeat: run evaluate.py with --fresh-replies, in a new folder"
+        )
     check_models(one, two)
     with_facts = bool(one.single_facts or two.single_facts)
     before, after = _figures(first, one, with_facts), _figures(second, two, with_facts)

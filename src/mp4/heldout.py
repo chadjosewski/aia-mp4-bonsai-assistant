@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 from collections.abc import Sequence
 from datetime import datetime
@@ -14,8 +15,10 @@ from .files import locked, retried, save_json
 from .inputs import Inputs
 from .pipeline import Pipeline
 from .questions import BroadQuestion
+from .registry import has_hosted_reranker
 from .relevance import DEPTH, QuestionLabels, _relevant, judged_ids
 
+log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -123,7 +126,12 @@ def heldout(
     questions = inputs.questions("held_out")
     judged = inputs.labels([settings], "held_out", questions)[settings.chunker.kind]
     pipeline = inputs.pipeline(settings, judged)
+    if has_hosted_reranker(settings):
+        log.info(inputs.paid_note(1, len(questions)))
     _refuse_outside_pool(questions, judged, pipeline)
+    # A search that fails, as a paid one can, should do so before the run is recorded.
+    for fact in inputs.single_facts:
+        pipeline.retrieve(fact.question, DEPTH)
     entry = {
         "date": datetime.now().astimezone().isoformat(timespec="seconds"),
         "setup": ident,

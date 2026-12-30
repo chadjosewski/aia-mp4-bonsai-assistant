@@ -326,6 +326,8 @@ class _Source:
         self, name: str, config: Settings, made_from: Mapping[str, str], parts: Sequence[str]
     ) -> None:
         final = self.final
+        if "reranking" in final.made_from:  # only a setup with a GPT reranker has rules for it
+            parts = (*parts, "reranking")
         now, then = _flat(config), _flat(final.config)
         if other := [
             f"{key} {now[key]} and not {then[key]}" for key in now if now[key] != then[key]

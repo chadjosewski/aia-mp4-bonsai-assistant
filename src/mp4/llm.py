@@ -99,6 +99,10 @@ class UsageMeter:
             return self._read()["input_tokens"]
 
     @property
+    def tokens_left(self) -> int:
+        return max(0, self.max_input_tokens - self.input_tokens)
+
+    @property
     def output_tokens(self) -> int:
         with self._locked():
             return self._read()["output_tokens"]

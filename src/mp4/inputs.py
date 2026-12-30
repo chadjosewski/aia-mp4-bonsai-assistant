@@ -120,6 +120,28 @@ class Inputs:
             if self.stand_in and not setup.embedder.model.startswith("hash-bow-"):
                 raise ValueError(f"{name} names a real model in a run without models")
 
+    def connect(self, setups: Sequence[Settings]) -> None:
+        """Make the clients of paid rerankers, so that a missing key or package shows at once."""
+        for setup in filter(has_hosted_reranker, setups):
+            self._reranker(setup)
+
+    def paid_note(self, scored: int, questions: int) -> str:
+        """What scoring this many setups with a paid reranker may cost, as a line to show."""
+        each = questions + len(self.single_facts)
+        if not self._replies:
+            each += 1  # the first query of all, which is not saved for the question it is of
+        left = (
+            ""
+            if self._meter is None
+            else (
+                f" The usage meter, which counts OpenAI's calls only, has {self._meter.tokens_left:,} "
+                "input tokens left."
+            )
+        )
+        return (
+            f"At most {scored * each:,} paid searches; what is saved is not paid for again.{left}"
+        )
+
     def labels(
         self,
         setups: Sequence[Settings],

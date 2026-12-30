@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .base import BaseLLM, BaseReranker
 from .files import retried, save_json
-from .llm import LLMError
+from .llm import BadReply, LLMError, Refused
 from .passages import build_prompt
 from .retrieval import check_query
 from .schemas import RerankResult, RetrievalResult
@@ -22,6 +22,10 @@ PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "rerank_v1.md"
 
 class RerankError(RuntimeError):
     """A hosted reranker failed; the message is one line, fit to show."""
+
+
+class UnusableOrder(RerankError):
+    """A model gave no order for this question's passages. Another question may well get one."""
 
 
 class _ScoringReranker(BaseReranker):
@@ -162,6 +166,7 @@ class LLMReranker(BaseReranker):
         key = hashlib.sha256(json.dumps([self.model, system, prompt]).encode()).hexdigest()
         if saved := self.replies.find(key, count):
             self.seconds_saved += saved.seconds
+            self.replies_saved += 1
             return saved.order
         started = time.perf_counter()
         order = self._ask(prompt, system, count)
@@ -176,13 +181,12 @@ class LLMReranker(BaseReranker):
                 order = self.llm.structured(prompt, system, Order).order
             except LLMError as error:
                 # Only its kind: the rest can repeat what was sent, and be long.
-                raise RerankError(
-                    f"{self.model} did not order the passages: {error.kind}"
-                ) from error
+                failure = UnusableOrder if isinstance(error, BadReply | Refused) else RerankError
+                raise failure(f"{self.model} did not order the passages: {error.kind}") from error
             if (problem := _problem(order, count)) is None:
                 return list(dict.fromkeys(order))
             prompt = f"{first}\n\nYour previous reply was rejected: {problem}. Answer again."
-        raise RerankError(f"{self.model} gave an order that cannot be used, twice: {problem}")
+        raise UnusableOrder(f"{self.model} gave an order that cannot be used, twice: {problem}")
 
 
 def _problem(order: list[int], count: int) -> str | None:

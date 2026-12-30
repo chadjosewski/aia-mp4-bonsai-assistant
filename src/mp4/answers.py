@@ -23,6 +23,7 @@ from .pipeline import Pipeline
 from .questions import CHARS_PER_TOKEN, Estimate
 from .registry import has_hosted_reranker
 from .relevance import BAD_QUESTIONS, _hash, text_hash
+from .rerank import UnusableOrder
 from .schemas import Chunk, Citation, QAResponse, stable_id
 
 log = logging.getLogger(__name__)
@@ -215,6 +216,9 @@ def _answer(asked: Asked, pipeline: Pipeline, llm: BaseLLM) -> tuple[SavedAnswer
     about = {"id": asked.id, "repeat": asked.repeat, "question": question_hash(asked.question)}
     try:
         made = answer(asked.question, pipeline, llm)
+    except UnusableOrder as error:  # its message holds no text of the model's or a passage's
+        log.info("%s: %s", asked.id, error)
+        return SavedAnswer(**about, error=str(error)), isinstance(error.__cause__, Refused)
     except AnswerError as error:
         cause = error.__cause__
         if isinstance(cause, LLMError) and not isinstance(cause, BadReply | Refused):

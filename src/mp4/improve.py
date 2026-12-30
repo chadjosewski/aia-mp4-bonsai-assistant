@@ -21,7 +21,7 @@ from .experiment import (
     experiment_id,
 )
 from .files import save_text
-from .registry import stand_in_reranker, with_stand_ins
+from .registry import has_hosted_reranker, stand_in_reranker, with_stand_ins
 
 # What a trial may change: the labels and the index stay the same then.
 _SECTIONS = ("retriever", "reranker")
@@ -97,6 +97,19 @@ def reachable(base: Settings, trials: Sequence[Trial]) -> list[Settings]:
     for trial in trials:
         setups += [s for s in [with_change(s, trial) for s in setups] if s not in setups]
     return list({experiment_id(s): s for s in setups}.values())
+
+
+def paid_trials(grid: Sequence[Settings], trials: Sequence[Trial]) -> list[Trial]:
+    """The trials that may search with a paid reranker, whichever setup is the best by then."""
+    may_be_paid, found = any(map(has_hosted_reranker, grid)), []
+    for trial in trials:
+        if "reranker.model" in trial.change:
+            paid = has_hosted_reranker(with_change(grid[0], trial))
+        else:
+            paid = may_be_paid
+        may_be_paid |= paid
+        found += [trial] * paid
+    return found
 
 
 # --- Deciding
@@ -291,7 +304,10 @@ def write_final(
     start = load_settings(base)
 
     def sections_of(made: Settings) -> dict:
-        return {k: v for k, v in made.model_dump().items() if isinstance(v, dict)}
+        found = {k: v for k, v in made.model_dump().items() if isinstance(v, dict)}
+        if start.retriever.document_weight:  # else a weight of 0 is left out, as in a dump
+            found["retriever"].setdefault("document_weight", 0.0)
+        return found
 
     # As a grid reads it back: what the search does not use is as in the base file.
     given = _without_unused(start.changed(**sections_of(settings)), start)

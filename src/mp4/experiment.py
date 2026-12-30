@@ -28,6 +28,7 @@ from .files import save_json
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
 from .pipeline import Pipeline
 from .questions import BroadQuestion, Half, SingleFact, is_quoted
+from .registry import has_llm_reranker
 from .relevance import DEPTH, Labels, _plain, _relevant, judged_ids
 
 if TYPE_CHECKING:  # it names the setups by `experiment_id`, so it imports this module
@@ -105,6 +106,10 @@ class ExperimentResult(BaseModel):
     # The sum over the questions. Each may be relevant after all, so the metrics may be too low.
     outside_pool: int
     single_facts: SingleFactResult | None = None
+    # How many searches, single facts included, took the order of a GPT model from a saved reply. 0
+    # if it was asked each time; None without such a model, or in a file from before this was kept.
+    # Beside `made_from`, because it may differ between a run and its repeat.
+    saved_replies: int | None = None
     made_from: dict[str, str] = {}  # what the result depends on -> its fingerprint
 
 
@@ -314,7 +319,10 @@ def run(
     if unlabelled := [q.id for q in questions if q.id not in labels or q.id not in judged]:
         raise ValueError(f"no labels for {', '.join(unlabelled)}")
     pipeline.retrieve(questions[0].question, DEPTH)  # the first query of all is slower
+    saved_before = getattr(pipeline.reranker, "replies_saved", 0)
     results = [_ask_broad(q, labels[q.id], judged[q.id], pipeline) for q in questions]
+    facts = _ask_single_facts(single_facts, pipeline) if single_facts else None
+    saved = getattr(pipeline.reranker, "replies_saved", 0) - saved_before
     times = [r.latency_ms for r in results]
     return ExperimentResult(
         experiment_id=experiment_id(settings),
@@ -326,7 +334,8 @@ def run(
         models=_models(pipeline),
         query_results=results,
         outside_pool=sum(r.outside_pool for r in results),
-        single_facts=_ask_single_facts(single_facts, pipeline) if single_facts else None,
+        single_facts=facts,
+        saved_replies=saved if has_llm_reranker(settings) else None,
         made_from=made_from or {},
     )
 
