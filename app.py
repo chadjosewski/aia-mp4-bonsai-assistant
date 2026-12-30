@@ -28,7 +28,8 @@ from mp4.config import Settings, is_hosted, load_settings
 from mp4.experiment import load_grid
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.pipeline import IndexMismatch, IngestError, Pipeline
-from mp4.registry import has_hosted_reranker
+from mp4.registry import has_hosted_reranker, has_llm_reranker
+from mp4.rerank import RerankError
 from mp4.schemas import Chunk, QAResponse
 
 ROOT = Path(__file__).resolve().parent
@@ -131,10 +132,15 @@ def default_settings() -> Settings:
         ) from error
     if len(setups) != 1:
         raise Unusable(f"{name} must describe one setup, but it describes {len(setups)}.")
-    if has_hosted_reranker(setups[0]):
+    if has_hosted_reranker(setups[0]) and not has_llm_reranker(setups[0]):
         # Its calls are not counted against the cap, and would send text to another company.
         raise Unusable(f"{name} names a paid ranking service, which this page does not use.")
     return setups[0]
+
+
+def lacks_ranking_key(settings: Settings) -> bool:
+    """Whether a GPT model should order the passages and cannot. Search works without it."""
+    return has_llm_reranker(settings) and not os.environ.get("OPENAI_API_KEY")
 
 
 def edition_of(folder: Path) -> str | None:
@@ -168,13 +174,13 @@ def open_book(
     skipped: dict[str, str] = {}
     with index_lock():
         try:
-            pipeline = Pipeline.load(Path(index), settings)
+            pipeline = Pipeline.load(Path(index), settings, usage_meter(str(USAGE_FILE)))
             indexed = {chunk.metadata["source"] for chunk in pipeline.chunks}
             late = "it was left out when the search index was built."
             skipped = {p.name: late for p in paths if p.name not in indexed}
         except (FileNotFoundError, IndexMismatch, ValueError) as error:
             log.info("building the index: %s", error)
-            pipeline, report = Pipeline.ingest(paths, settings)
+            pipeline, report = Pipeline.ingest(paths, settings, meter=usage_meter(str(USAGE_FILE)))
             pipeline.save(Path(index))
             skipped = {name: plain_reason(reason) for name, reason in report.skipped.items()}
     return Collection(pipeline, {p.name: _title(p) for p in paths}, skipped)
@@ -271,7 +277,9 @@ def upload_collection(files: Sequence, settings: Settings) -> Collection:
     if paths:
         with st.spinner("Reading your PDFs."):
             try:
-                pipeline, report = Pipeline.ingest(paths, settings)
+                pipeline, report = Pipeline.ingest(
+                    paths, settings, meter=usage_meter(str(USAGE_FILE))
+                )
                 left_out = report.skipped
             except IngestError as error:
                 left_out = error.skipped
@@ -303,6 +311,14 @@ def ask(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
             "The record of tokens used cannot be read or saved, so no paid question can be asked. "
             "Search still works: these passages are the closest to your question."
         )
+    except RerankError as error:
+        log.warning("the passages were not put in order: %s", error)
+        asked.problem = (
+            "No answer was written, because the model that puts the passages in order failed. Try "
+            "again in a moment. If it keeps failing, check the key in OPENAI_API_KEY and the "
+            "credit on its account. Search still works: these passages are the closest to your "
+            "question."
+        )
     except AnswerError as error:
         log.warning("no answer: %s", error)
         cause = error.__cause__
@@ -318,7 +334,16 @@ def ask(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
             f"check the key in {settings.llm.api_key_env} and the credit on its account. Search "
             "still works: these passages are the closest to your question."
         )
-    asked.passages = [r.chunk for r in pipeline.retrieve(asked.question)]
+    asked.passages = closest(asked.question, pipeline)
+
+
+def closest(question: str, pipeline: Pipeline) -> list[Chunk]:
+    """The passages to show without an answer. No paid model orders them: it may be what failed."""
+    if has_hosted_reranker(pipeline.settings):
+        found = pipeline.retriever.retrieve(question, pipeline.settings.top_k)
+    else:
+        found = pipeline.retrieve(question)
+    return [r.chunk for r in found]
 
 
 def ask_or_explain(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
@@ -437,8 +462,9 @@ def cost_note(settings: Settings, has_key: bool) -> None:
             f"free. To get answers, set {settings.llm.api_key_env} and start the page again."
         )
         return
-    to = receiver(settings)
-    if to is None:
+    ranks = has_llm_reranker(settings)
+    to = [name for name in (receiver(settings), "OpenAI" if ranks else None) if name]
+    if not to:
         note("Answers are written by a model on this computer or its network, at no charge.")
         return
     meter = usage_meter(str(USAGE_FILE))
@@ -452,7 +478,8 @@ def cost_note(settings: Settings, has_key: bool) -> None:
         )
         return
     note(
-        f"Each question is a paid call to {to}, or up to four if a reply cannot be used. "
+        f"Each question is {'two paid calls' if len(to) == 2 else 'a paid call'} to "
+        f"{' and '.join(dict.fromkeys(to))}, or up to {4 * len(to)} if a reply cannot be used. "
         f"Tokens sent so far: {used}. A token is a short piece of text, and the price is per token."
     )
 
@@ -518,6 +545,9 @@ def page(may_send: bool) -> None:
     if not may_send and withdraw():
         st.session_state.notice = NOT_SENT
     defaults = default_settings()
+    unranked = lacks_ranking_key(defaults)
+    if unranked:
+        defaults = defaults.changed(reranker={"model": None})
     listed = Book(**yaml.safe_load(BOOK.read_text(encoding="utf-8")))
     folder = PAPERS if any(PAPERS.glob("*.pdf")) else SAMPLE
     edition = edition_of(folder)
@@ -555,6 +585,8 @@ def page(may_send: bool) -> None:
         )
         if to := receiver(settings):
             kept += f" When you ask, passages from them are sent to {to} to write the answer."
+        if has_llm_reranker(settings):
+            kept += " Passages are also sent to OpenAI to put the best ones first."
         note(kept)
     elif folder == SAMPLE and (count := len(list(SAMPLE.glob("*.pdf")))):
         st.info(f"This copy holds {count} sample chapters, not the whole book.")
@@ -577,6 +609,11 @@ def page(may_send: bool) -> None:
             disabled=is_running() or (ready and waiting() is not None),
         )
     cost_note(settings, has_key)
+    if unranked and has_key:  # without any key, the note above says what to set
+        st.warning(
+            "The passages are not put in order by a GPT model, because OPENAI_API_KEY is not set. "
+            "The ones found may be less fitting."
+        )
 
     if where == "book":
         collection = _open_the_book(folder, opened_with)

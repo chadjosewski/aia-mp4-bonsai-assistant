@@ -173,6 +173,85 @@ def test_a_paid_reranker_is_refused(root, model):
     assert "paid" in open_page(root).error[0].value
 
 
+# --- A GPT model that puts the passages in order
+
+
+@pytest.fixture
+def ranking(root, monkeypatch) -> FakeLLM:
+    """The model of the final setup's reranker; a test puts its replies in `_replies`."""
+    final(root, **{"reranker.model": ["gpt-5.4-mini"], "reranker.pool": [30]})
+    fake = FakeLLM([])
+
+    def build(settings, meter):
+        fake.meter = meter
+        return fake
+
+    monkeypatch.setattr("mp4.registry.OpenAILLM", build)
+    return fake
+
+
+def test_a_gpt_model_orders_the_passages_and_its_calls_are_counted(root, model, ranking):
+    ranking._replies.append({"order": [2]})
+    model._replies.append(covered("A door fills it [1]."))
+    page = open_page(root)
+    said = words(page)
+    assert "two paid calls to OpenAI, or up to 8" in said
+    ask(page)
+    assert BOOK[DOORS] in plain(page) and not page.error
+    assert ranking.meter.path == root / "results" / "usage.json"
+    assert not (root / "cache" / "rerank").exists()
+    page.radio[0].set_value("uploads").run()
+    assert "to put the best ones first" in words(page)
+
+
+@pytest.mark.parametrize(
+    ("error", "said"),
+    [
+        (LLMError(f"away: {KEY}", "away"), "in order failed"),
+        (CapReached("cap"), "token limit"),
+        (MeterError("broken"), "tokens used"),
+    ],
+)
+def test_a_ranking_that_fails_is_explained_and_the_search_still_shown(
+    root, model, ranking, error, said
+):
+    ranking._replies.append(error)
+    page = ask(open_page(root))
+    assert said in page.error[0].value and KEY not in words(page)
+    assert "Passages found" in [s.value for s in page.subheader] and BOOK[WALLS] in plain(page)
+    assert len(ranking.calls) == 1 and model.calls == []
+
+
+def test_an_answer_that_fails_does_not_pay_for_the_ranking_again(root, model, ranking):
+    ranking._replies.append({"order": [1]})
+    model._replies += broken_citation()
+    page = ask(open_page(root))
+    assert "citations" in page.error[0].value and len(ranking.calls) == 1
+
+
+def test_without_a_key_search_works_without_the_ranking(root, monkeypatch, ranking):
+    monkeypatch.delenv("OPENAI_API_KEY")
+    page = open_page(root)
+    assert "free" in page.warning[0].value and len(page.warning) == 1
+    ask(page)
+    assert BOOK[WALLS] in plain(page) and not page.error and ranking.calls == []
+
+
+def test_a_model_on_this_computer_answers_without_the_ranking_and_says_so(
+    root, model, monkeypatch, ranking
+):
+    server = {"llm.model": ["local"], "llm.base_url": ["http://127.0.0.1:8080/v1"],
+              "llm.api_key_env": ["LOCAL_LLM_API_KEY"]}  # fmt: skip
+    final(root, **{"reranker.model": ["gpt-5.4-mini"], **server})
+    monkeypatch.setenv("LOCAL_LLM_API_KEY", "invented")
+    assert "a paid call to OpenAI, or up to 4" in words(open_page(root))
+    monkeypatch.delenv("OPENAI_API_KEY")
+    model._replies.append(covered())
+    page = ask(open_page(root))
+    assert "OPENAI_API_KEY is not set" in page.warning[0].value
+    assert "layer set [1]" in plain(page) and "at no charge" in words(page)
+
+
 def test_passages_to_read_stays_within_the_rerankers_pool(root, model):
     final(root, **{"reranker.model": ["hash-rerank-x"], "reranker.pool": [7]})
     assert choice(open_page(root), "Passages to read").max == 7
