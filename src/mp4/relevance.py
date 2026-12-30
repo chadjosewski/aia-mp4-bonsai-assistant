@@ -318,12 +318,18 @@ def _hash(data: object) -> str:
     return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
-def question_fingerprint(question: BroadQuestion) -> str:
+def question_data(question: BroadQuestion) -> dict:
+    """The question to take a fingerprint of. The flags of its points are left out if every one is
+    core, so that it is the same as before a point could be anything else."""
     data = question.model_dump()
-    if len(question.core) == len(question.key_points):  # as before a point could be other than core
+    if len(question.core) == len(question.key_points):
         for point in data["key_points"]:
             del point["core"]
-    return _hash(data)
+    return data
+
+
+def question_fingerprint(question: BroadQuestion) -> str:
+    return _hash(question_data(question))
 
 
 def _made_from(

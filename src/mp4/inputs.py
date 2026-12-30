@@ -35,6 +35,7 @@ from .relevance import (
     documents_fingerprint,
     load_judged,
     meets_ceiling,
+    question_data,
     question_fingerprint,
 )
 from .schemas import Chunk
@@ -50,7 +51,7 @@ def index_fingerprint(settings: Settings, documents: str, chunks: str) -> str:
 
 
 def questions_fingerprint(questions: Sequence[BroadQuestion]) -> str:
-    return _hash([q.model_dump() for q in questions])
+    return _hash([question_data(q) for q in questions])
 
 
 class Inputs:

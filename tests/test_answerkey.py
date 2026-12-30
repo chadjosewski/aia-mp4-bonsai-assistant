@@ -1,9 +1,10 @@
 import json
 
 import pytest
+from pydantic import ValidationError
 from test_questions import BOOK, question, section
 
-from mp4.answerkey import AnswerKey, Core, apply_keys, load_keys, mark_core, save
+from mp4.answerkey import AnswerKey, Core, apply_keys, load_keys, mark_core, problems, save
 from mp4.files import save_json
 from mp4.questions import FILES, RECORD, KeyPoint, load_questions
 
@@ -125,3 +126,12 @@ def test_picks_that_are_not_four_points_are_refused(long, tmp_path, numbers):
 def test_every_question_needs_a_pick(long, tmp_path):
     with pytest.raises(ValueError, match="one for each"):
         mark_core(long, [Core(id="q001", core=[1, 2, 3, 4])], tmp_path / "v7")
+
+
+def test_a_file_that_cannot_be_read_shows_none_of_its_words(tmp_path):
+    bad = [{"id": "q001", "question": "SECRET?", "key_points": [{"text": "SECRET point"}]}]
+    save_json(tmp_path / "bad.json", bad)
+    with pytest.raises(ValidationError) as caught:
+        load_keys([tmp_path / "bad.json"])
+    assert "SECRET" not in problems(caught.value)
+    assert "0.key_points.0.quote: missing" in problems(caught.value)

@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .curate import Section
 from .files import save_json
@@ -34,6 +34,13 @@ class AnswerKey(BaseModel):
     id: str
     question: str  # as it was, or changed because the book cannot answer it as it was
     key_points: list[KeyPoint]
+
+
+def problems(error: ValidationError) -> str:
+    """What is wrong with a file, without its words: they can be those of a held-out question."""
+    return "; ".join(
+        f"{'.'.join(map(str, e['loc']))}: {e['type']}" for e in error.errors(include_input=False)
+    )
 
 
 def load_keys(paths: list[Path]) -> list[AnswerKey]:
@@ -94,6 +101,7 @@ def save(questions: list[BroadQuestion], folder: Path, out: Path) -> None:
         raise ValueError(f"no new key for {len(missing)} questions, {missing[0]} the first")
     if out.exists() and any(out.iterdir()):
         raise ValueError(f"{out} is not empty: write to a new folder")
+    record.pop("core_points", None)  # they were chosen among the points that these replace
     old = {q.id: q.question for half in FILES for q in load_questions(folder, half)}
     record["answer_keys"] = {
         "rules": f"{RULES.name} {hashlib.sha256(RULES.read_bytes()).hexdigest()}",

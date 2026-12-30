@@ -12,9 +12,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
-from mp4.answerkey import Core, mark_core
+from mp4.answerkey import Core, mark_core, problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -26,6 +26,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         picks = TypeAdapter(list[Core]).validate_json(args.picks.read_bytes())
         mark_core(args.questions, picks, args.out)
+    except ValidationError as error:
+        print(f"Error: a file cannot be read: {problems(error)}", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

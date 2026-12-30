@@ -12,7 +12,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from mp4.answerkey import apply_keys, load_keys, save
+from pydantic import ValidationError
+
+from mp4.answerkey import apply_keys, load_keys, problems, save
 from mp4.render import approved, read_corpus
 
 
@@ -36,6 +38,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.out:
             save(questions, args.questions, args.out)
             print(f"Saved in {args.out}.")
+    except ValidationError as error:
+        print(f"Error: a file cannot be read: {problems(error)}", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
