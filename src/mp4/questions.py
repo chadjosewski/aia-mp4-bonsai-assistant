@@ -37,7 +37,7 @@ from .schemas import Chunk, stable_id
 log = logging.getLogger(__name__)
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v5.md"
-KEY_POINTS = range(3, 9)
+KEY_POINTS = range(3, 11)
 MIN_SECTIONS = 3  # that the key points of a question come from
 PLANNED = range(3, 6)  # sections in the plan of a question
 QUESTION_WORDS = 35  # at most; the prompt asks for 30

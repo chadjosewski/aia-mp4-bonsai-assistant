@@ -26,7 +26,7 @@ from .questions import (
     section_texts,
 )
 
-RULES = Path(__file__).resolve().parents[2] / "prompts" / "answer_key_rules_v1.md"
+RULES = Path(__file__).resolve().parents[2] / "prompts" / "answer_key_rules_v2.md"
 
 
 class AnswerKey(BaseModel):

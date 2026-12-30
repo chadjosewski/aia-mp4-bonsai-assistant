@@ -4,7 +4,7 @@ uv run python scripts/apply_answer_key.py keys/*.json --corpus <corpus>
     --questions data/questions/v5 [-o data/questions/v6]
 
 A key file is a list of {"id", "question", "key_points": [{"text", "section_id", "quote"}]}, written
-by prompts/answer_key_rules_v1.md. Without -o the keys are only checked. Nothing here shows the
+by prompts/answer_key_rules_v2.md. Without -o the keys are only checked. Nothing here shows the
 words of a question, because half of them are held out.
 """
 

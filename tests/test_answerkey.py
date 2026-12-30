@@ -70,7 +70,7 @@ def test_saving_keeps_the_record_and_says_which_questions_changed(folder, tmp_pa
     record = json.loads((out / RECORD).read_text(encoding="utf-8"))
     assert record["seeds"] == SEEDS
     assert record["answer_keys"]["questions_changed"] == ["q002"]
-    assert record["answer_keys"]["rules"].startswith("answer_key_rules_v1.md ")
+    assert record["answer_keys"]["rules"].startswith("answer_key_rules_v2.md ")
     assert [q.id for q in load_questions(out)] == ["q001"]
     assert [q.id for q in load_questions(out, "held_out")] == ["q002"]
     with pytest.raises(ValueError, match="not empty"):

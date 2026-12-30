@@ -11,6 +11,16 @@ The key points
 2. Answer every part of what the question asks. If the sections give a step, a number, a limit or a
    way to put it right that a user needs for that, there is a point for it. Name the buttons and
    fields that a user has to click. Leave out what was not asked.
+   Then go through the answer as a user who has nothing else, from the first click to being sure
+   that it worked. These are what a draft most often lacks:
+   - what to have, open or write down before the first step, because a later check compares with it;
+   - when to stop, and what must be true before going on;
+   - every step that the final result depends on. If the answer ends in an expected result, its steps
+     must be able to produce that result;
+   - what the check should show, and looking at the same thing again after a correction;
+   - each part of a list that the book gives as a whole: five things that are checked are not four;
+   - each cause that the book gives for a fault that the question describes, not just one of them;
+   - after "you need another tool", which one, and that it is the tool that gives the result.
 3. Each point is one fact, and its quote states all of it. Read the quote on its own: every noun,
    number, condition and claim in the point must be there. If the quote gives less, take a better
    quote, say less, or split the point in two.
@@ -29,8 +39,10 @@ The key points
 
 The question
 9. It stays as it is unless it assumes something the book does not say, or asks for something the
-   sections cannot answer. Then change as little as possible and say why.
+   sections cannot answer, or can be read in a second way that the answer contradicts ("without
+   missing the demolished ones" asks for them). Then change as little as possible and say why. A
+   question whose full answer does not fit in 10 points asks too much: drop one of its parts.
 
 The form
-10. 3 to 8 points, from at least 3 different sections, the seed section among them. A quote is 5 to
+10. 3 to 10 points, no more than the question needs, from at least 3 different sections, the seed section among them. A quote is 5 to
     40 words in a row, copied exactly from the section's text. No file names in the question.
