@@ -17,17 +17,18 @@ from .base import BaseLLM
 from .files import retried
 from .questions import FILES, BroadQuestion, Half
 from .relevance import (
-    PROMPT,
     Extension,
     Judgement,
     LabelMismatch,
     Labels,
     Pool,
     QuestionLabels,
+    Reviewed,
     _hash,
     _judge,
     _made_from,
     _relevant,
+    _rules,
     _save,
     chunks_fingerprint,
     documents_fingerprint,
@@ -78,7 +79,8 @@ def refuse_changed(
         "documents": documents_fingerprint(c.metadata["document_id"] for c in chunks),
         "chunks": chunks_fingerprint(chunks),
     }
-    system = PROMPT.read_text(encoding="utf-8")
+    reviewed = {q.made_from["server"] == "reviewed" for q in judged} == {True}
+    system = _rules(reviewed).read_text(encoding="utf-8")
     for labels in judged:
         for made_from, found in _rounds(labels):
             if changed := [k for k in corpus if made_from.get(k) != corpus[k]]:
@@ -94,7 +96,7 @@ def refuse_changed(
                 corpus,
                 frozenset(j.chunk_id for j in found if j.source == "earlier"),
             )
-            now = _made_from(asked[labels.id], pool, system, model, base_url)
+            now = _made_from(asked[labels.id], pool, system, model, base_url, reviewed)
             if changed := [k for k in now if made_from.get(k) != now[k]]:
                 raise LabelMismatch(
                     f"the labels of {labels.id} were made from another {' and '.join(changed)}: "
@@ -129,7 +131,8 @@ def extend(
     path = Path(out) / FILES[half]
     done = {q.id: q for q in load_judged(out, half)}
     refuse_changed(list(done.values()), questions, chunks, model=model, base_url=base_url)
-    system = PROMPT.read_text(encoding="utf-8")
+    reviewed = isinstance(llm, Reviewed)
+    system = _rules(reviewed).read_text(encoding="utf-8")
     new = unjudged(pools, done.values())
 
     def save(question: BroadQuestion, judgements: list[Judgement]) -> None:
@@ -137,7 +140,7 @@ def extend(
         extension = Extension(
             setups=list(setups),
             reason=reason.strip(),
-            made_from=_made_from(question, pool, system, model, base_url),
+            made_from=_made_from(question, pool, system, model, base_url, reviewed),
             added=[j.chunk_id for j in judgements],
         )
         done[question.id] = earlier.model_copy(

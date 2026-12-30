@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from mp4.base import BaseLLM
 from mp4.config import load_settings
 from mp4.embedding import HashEmbedder
-from mp4.extend import refuse_changed
+from mp4.extend import extend, refuse_changed, unjudged
 from mp4.llm import BadReply, CapReached, LLMError
 from mp4.metrics import precision_at_k
 from mp4.questions import BroadQuestion, KeyPoint
@@ -18,7 +18,10 @@ from mp4.relevance import (
     ATTEMPTS,
     PROMPT,
     LabelMismatch,
+    Pool,
     QuoteNotFound,
+    Reviewed,
+    Reviews,
     Unlabelled,
     _hash,
     build_pool,
@@ -31,6 +34,7 @@ from mp4.relevance import (
     load_labels,
     question_fingerprint,
     settle,
+    to_review,
 )
 from mp4.schemas import Chunk, RetrievalResult, stable_id
 
@@ -535,7 +539,7 @@ def test_the_script_only_estimates_unless_told_to_pay(inputs, no_client, tmp_pat
     assert not out.exists() and "Nothing was sent" in printed
     each = [int(re.search(rf"{kind}: .* ([\d,]+) input tokens", printed)[1].replace(",", ""))
             for kind in KINDS]  # fmt: skip
-    total = int(re.search(r"All three: about ([\d,]+) input tokens", printed)[1].replace(",", ""))
+    total = int(re.search(r"In all: about ([\d,]+) input tokens", printed)[1].replace(",", ""))
     assert all(each) and total == sum(each)
 
 
@@ -683,7 +687,7 @@ def test_a_stopped_paid_run_says_so_and_can_be_run_again(inputs, tmp_path, monke
     assert module.main(argv(inputs, out, "--paid")) == 1
     captured = capsys.readouterr()
     assert "the cap is reached" in captured.err and "same command" in captured.err
-    assert captured.out.index("All three: about") < captured.out.index("Best possible")
+    assert captured.out.index("In all: about") < captured.out.index("Best possible")
     assert module.main(argv(inputs, out, "--paid")) == 1  # done, but too few passages are relevant
     error = capsys.readouterr().err
     assert "ceiling is missed" in error and "Stopped" not in error
@@ -848,3 +852,86 @@ def test_verdicts_made_in_another_way_do_not_hold(tmp_path, change):
         before = []
     with pytest.raises(LabelMismatch, match="q001"):
         settle([asked], build_pools([asked], [], chunks), before, **made)
+
+
+# --- Verdicts of reviewers
+
+
+def reviewed(asked, pools, *words, name="two reviewers") -> Reviewed:
+    entries = to_review([asked], pools)
+    verdicts = {e.key: any(w in e.passage for w in words) for e in entries}
+    return Reviewed(Reviews(reviewers=name, verdicts=verdicts))
+
+
+def test_reviewers_get_each_text_once_with_the_core_points_and_no_hint_of_its_source():
+    asked = with_core(question(ROOF, DOOR), 2)
+    again = one_each(["Before.", TEXTS[2]])  # another chunker cut the same passage
+    pools = [
+        build_pools([asked], [Setup(CHUNKS[:3])], CHUNKS),
+        {"q001": Pool(again, set(), 0, {})},
+    ]
+    entries = to_review([asked], pools)
+    assert sorted(e.passage for e in entries) == sorted([TEXTS[0], TEXTS[2], "Before."])
+    assert {tuple(e.core_points) for e in entries} == {("Point 2.",)}
+    assert set(entries[0].model_dump()) == {"key", "question", "core_points", "passage"}
+
+
+def test_labels_are_made_from_the_verdicts_of_reviewers_and_can_be_extended(tmp_path):
+    asked = question(ROOF)
+    pools = build_pools([asked], [Setup(CHUNKS[:3])], CHUNKS)
+    made = {"model": "two reviewers", "base_url": None}
+    llm = reviewed(asked, [pools], "Stairs")
+    assert label([asked], pools, llm, out=tmp_path, **made) == {"q001": ids(CHUNKS[::2][:2])}
+    made_from = load_judged(tmp_path)[0].made_from
+    assert made_from["server"] == "reviewed" and made_from["model"] == "two reviewers"
+    assert made_from["prompt"].startswith("relevance_review_v1.md ")
+
+    refuse_changed(load_judged(tmp_path), [asked], CHUNKS, **made)
+    wider = build_pools([asked], [Setup(CHUNKS)], CHUNKS)
+    new = unjudged(wider, load_judged(tmp_path))
+    more = reviewed(asked, [new], "Beams")
+    found = extend([asked], wider, more, out=tmp_path, chunks=CHUNKS, setups=["s"], reason="r",
+                   **made)  # fmt: skip
+    assert found == {"q001": ids([CHUNKS[0], CHUNKS[2], CHUNKS[4]])}
+
+
+def test_a_passage_without_a_verdict_stops_the_labels(tmp_path):
+    asked = question(ROOF)
+    pools = build_pools([asked], [Setup(CHUNKS)], CHUNKS)
+    llm = Reviewed(Reviews(reviewers="r", verdicts={}))
+    with pytest.raises(LabelMismatch, match="5 passages were not reviewed"):
+        label([asked], pools, llm, out=tmp_path, model="r", base_url=None)
+    assert not (tmp_path / "tune.json").exists()
+
+
+def test_reviewed_and_model_verdicts_do_not_mix(tmp_path):
+    asked = question(ROOF)
+    pools = build_pools([asked], [Setup(CHUNKS)], CHUNKS)
+    label([asked], pools, reviewed(asked, [pools]), out=tmp_path, model="r", base_url=None)
+    with pytest.raises(LabelMismatch, match="prompt and server and model"):
+        label([asked], pools, Says(), out=tmp_path, **MADE)
+
+
+def test_the_script_writes_what_to_review_and_makes_the_labels_from_the_verdicts(
+    inputs, tmp_path, monkeypatch, capsys
+):
+    module, out, to_do = script(), tmp_path / "labels", tmp_path / "to-review.json"
+    monkeypatch.setattr(module, "OpenAILLM", None)  # calling it would fail
+    monkeypatch.setattr(module, "STEmbedder", lambda name: HashEmbedder())
+    monkeypatch.setattr(module, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr("mp4.chunking.count_tokens", lambda text: len(text.split()))
+    monkeypatch.setattr("mp4.registry.STEmbedder", lambda name: HashEmbedder())
+    more = ("--chunker", "fixed")
+    assert module.main(argv(inputs, out, "--to-review", str(to_do), *more)) == 0
+    assert "Nothing was sent" in capsys.readouterr().out and not out.exists()
+    entries = json.loads(to_do.read_text(encoding="utf-8"))
+    assert entries
+    done = tmp_path / "reviewed.json"
+    verdicts = {e["key"]: False for e in entries}
+    done.write_text(json.dumps({"reviewers": "two", "verdicts": verdicts}), encoding="utf-8")
+    module.main(argv(inputs, out, "--reviewed", str(done), *more))
+    assert {q.made_from["model"] for q in load_judged(out / "fixed")} == {"two"}
+    assert {j.source for q in load_judged(out / "fixed") for j in q.judgements if j.relevant} == {
+        "quote"
+    }
+    assert not (out / "recursive").exists()

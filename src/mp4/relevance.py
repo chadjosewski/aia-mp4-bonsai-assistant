@@ -1,7 +1,7 @@
 """Which chunks are relevant to each question: the pool to judge, and the labels.
 
 A chunk is relevant if it fully states a core point of the answer. One that holds a core point's
-whole quote does so by construction; a model judges the rest of the pool. The labels are made
+whole quote does so by construction; a model judges the rest of the pool, or reviewers do. The labels are made
 once for each chunker, before any setups are compared, and chunks outside the pool count as not
 relevant.
 """
@@ -42,6 +42,7 @@ from .schemas import Chunk
 log = logging.getLogger(__name__)
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "relevance_v1.md"
+REVIEW_RULES = PROMPT.with_name("relevance_review_v1.md")
 DEPTH = 10
 SEED = 41
 ASK_AGAIN = "Your previous reply was rejected: {problem}. Give every verdict again."
@@ -295,8 +296,72 @@ def _problem(verdicts: list[Verdict], count: int) -> str | None:
     return None
 
 
+# --- Verdicts of reviewers
+
+
+class ToReview(BaseModel):
+    key: str  # of the question and the passage's text: one that two chunkers cut is read once
+    question: str
+    core_points: list[str]
+    passage: str
+
+
+class Reviews(BaseModel):
+    reviewers: str  # who judged, and how
+    verdicts: dict[str, bool]  # by the key of what was reviewed
+
+
+def review_key(question: BroadQuestion, passage: Chunk) -> str:
+    return _hash([question_fingerprint(question), text_hash(passage.content)])[:24]
+
+
+def to_review(
+    questions: Sequence[BroadQuestion], pools: Iterable[Mapping[str, Pool]]
+) -> list[ToReview]:
+    """What a model would be asked about, for reviewers to judge instead, in an order that says
+    nothing about where it was found. `pools` are those of each chunker."""
+    asked = {q.id: q for q in questions}
+    found = {
+        (key := review_key(asked[ident], c)): ToReview(
+            key=key,
+            question=asked[ident].question,
+            core_points=[p.text for p in asked[ident].core],
+            passage=c.content,
+        )
+        for each in pools
+        for ident, pool in each.items()
+        for c in _to_ask(pool)
+    }
+    return [found[key] for key in sorted(found)]
+
+
+class Reviewed(BaseLLM):
+    """Stands where the model does, and answers with the verdicts of reviewers."""
+
+    def __init__(self, reviews: Reviews):
+        self.verdicts, self.name = reviews.verdicts, reviews.reviewers
+
+    def generate(self, prompt, system_prompt, temperature=None):
+        raise NotImplementedError
+
+    def structured(self, prompt, system_prompt, response_model, temperature=None):
+        raise NotImplementedError
+
+    def relevant(self, question: BroadQuestion, passages: list[Chunk]) -> set[UUID]:
+        keys = {c.id: review_key(question, c) for c in passages}
+        if without := sum(key not in self.verdicts for key in keys.values()):
+            raise LabelMismatch(f"{question.id}: {without} passages were not reviewed")
+        return {ident for ident, key in keys.items() if self.verdicts[key]}
+
+
+def _rules(reviewed: bool) -> Path:
+    return REVIEW_RULES if reviewed else PROMPT
+
+
 def _ask(question: BroadQuestion, passages: list[Chunk], llm: BaseLLM, system: str) -> set[UUID]:
     """The relevant ones among the passages; BadReply if no reply covers them all."""
+    if isinstance(llm, Reviewed):
+        return llm.relevant(question, passages)
     prompt = first = build_prompt(question, passages)
     for _ in range(ATTEMPTS):
         try:
@@ -333,7 +398,12 @@ def question_fingerprint(question: BroadQuestion) -> str:
 
 
 def _made_from(
-    question: BroadQuestion, pool: Pool, system: str, model: str, base_url: str | None
+    question: BroadQuestion,
+    pool: Pool,
+    system: str,
+    model: str,
+    base_url: str | None,
+    reviewed: bool = False,
 ) -> dict[str, str]:
     shown = [[str(c.id), c.content, c.id in pool.quoted] for c in pool.chunks]
     settled = {"settled": _hash(sorted(map(str, pool.settled)))} if pool.settled else {}
@@ -341,10 +411,10 @@ def _made_from(
         "question": question_fingerprint(question),
         "pool": _hash(shown),
         **pool.corpus,
-        "prompt": f"{PROMPT.name} {_hash(system)}",
+        "prompt": f"{_rules(reviewed).name} {_hash(system)}",
         "message": _hash([build_prompt(question, _to_ask(pool)), ASK_AGAIN]),
         "reply": _hash(Verdicts.model_json_schema()),
-        "server": base_url or "OpenAI",
+        "server": "reviewed" if reviewed else base_url or "OpenAI",
         "model": model,
         **settled,
     }
@@ -360,7 +430,8 @@ def settle(
 ) -> dict[str, Pool]:
     """The pools without what need not be asked again now that only some key points are core.
 
-    A passage that states no key point states no core one either, so its verdict holds. It has to
+    A passage that states no key point states no core one either, so its verdict holds, whoever
+    judges the rest. It has to
     come from the same model, prompt and passages, for the same question with every point.
     """
     known = {q.id: q for q in earlier}
@@ -409,8 +480,11 @@ def label(
         raise ValueError(f"not of the {half} half: {', '.join(wrong)}")
     if without := [q.id for q in questions if q.id not in pools]:
         raise ValueError(f"no pool for {', '.join(without)}")
-    system = PROMPT.read_text(encoding="utf-8")
-    inputs = {q.id: _made_from(q, pools[q.id], system, model, base_url) for q in questions}
+    reviewed = isinstance(llm, Reviewed)
+    system = _rules(reviewed).read_text(encoding="utf-8")
+    inputs = {
+        q.id: _made_from(q, pools[q.id], system, model, base_url, reviewed) for q in questions
+    }
     path = Path(out) / FILES[half]
     done = {r.id: r for r in load_judged(out, half)} if path.exists() else {}
     _refuse_changed(path, done, inputs)

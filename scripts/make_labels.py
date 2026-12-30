@@ -1,13 +1,17 @@
 """Label which chunks are relevant to each question, for all three chunkers.
 
 uv run python scripts/make_labels.py <chapter PDFs> -q data/questions/ -o data/labels/
-    [--fake | --paid] [--half held_out] [--sheet FILE | --score FILE]
+    [--fake | --paid | --to-review FILE | --reviewed FILE] [--half held_out] [--chunker KIND] [--sheet FILE | --score FILE]
     [--settled-by LABELS] [--extend GRID --reason TEXT [--setup NAME [--trials FILE]]]
 
 Without --fake or --paid nothing is made: it prints what a paid run would send. The tuning half is
 labelled unless the held-out one is asked for, and results of the held-out half are never shown.
 The exit code is 1 if a perfect search over the tuning labels would still miss the ceiling.
 --sheet also writes pairs for the author to judge blind, and --score reads the filled sheet.
+
+--to-review writes the passages that a model would be asked about to a file, for reviewers to judge by
+prompts/relevance_review_v1.md, and --reviewed makes the labels from their verdicts. Neither calls a
+hosted model. The file holds the questions, so that of the held-out half is not for opening.
 
 --settled-by takes labels made when every key point counted. What they found to state none of them
 states no core point either, and is not asked about again.
@@ -34,6 +38,7 @@ from mp4.config import Settings, load_settings
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
 from mp4.experiment import experiment_id, load_grid
 from mp4.extend import back_up, extend, refuse_changed, unjudged
+from mp4.files import save_json
 from mp4.improve import load_trials, reachable, trials_with_stand_ins
 from mp4.inputs import Inputs
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
@@ -46,6 +51,8 @@ from mp4.relevance import (
     MIN_RECALL,
     STAND_IN,
     Labels,
+    Reviewed,
+    Reviews,
     Unlabelled,
     build_pools,
     ceiling,
@@ -54,6 +61,7 @@ from mp4.relevance import (
     load_judged,
     meets_ceiling,
     settle,
+    to_review,
 )
 from mp4.schemas import Chunk
 from mp4.spotcheck import conflicts, score_sheet, write_sheet
@@ -112,7 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in labels, without a model")
     mode.add_argument("--paid", action="store_true", help="call the model in the settings")
+    mode.add_argument("--to-review", type=Path, metavar="FILE", help="write what is to be judged")
+    mode.add_argument("--reviewed", type=Path, metavar="FILE", help="take the verdicts from here")
     mode.add_argument("--score", type=Path, help="score this filled sheet against the labels")
+    parser.add_argument("--chunker", choices=CHUNKERS, help="only for this one")
     parser.add_argument("--sheet", type=Path, help="also write 30 blind pairs to this .xlsx file")
     parser.add_argument(
         "--settled-by", type=Path, metavar="LABELS", help="labels made on every key point"
@@ -133,8 +144,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--setup, --trials and --reason are for --extend")
     if args.trials and not args.setup:
         parser.error("--trials needs the --setup that is changed")
-    if args.sheet and not (args.fake or args.paid):
-        parser.error("--sheet needs labels: use it with --paid or --fake")
+    if args.sheet and not (args.fake or args.paid or args.reviewed):
+        parser.error("--sheet needs labels: use it with --paid, --reviewed or --fake")
+    if args.chunker and (args.sheet or args.score or args.extend):
+        parser.error("--chunker is for labels alone: a sheet needs all, and --extend goes by setup")
+    if args.to_review and args.to_review.exists():
+        parser.error(f"{args.to_review} exists already")
     if (args.sheet or args.score) and args.half != "tune":
         parser.error("a sheet is only made from the tuning half")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
@@ -178,27 +193,28 @@ def _run(args: argparse.Namespace) -> int:
     # By id, so that a file that is there twice is chunked once, as when it is ingested.
     documents = {d.id: d for d in map(load_pdf, paths)}.values()
 
-    if args.paid:
+    real = bool(args.paid or args.to_review or args.reviewed)
+    if real:
         # Before the models, which are slow to load: a missing key should show at once.
-        llm, model = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE)), settings.llm.model
+        llm, model = _judge_by(args, settings)
         embedders, embed = [STEmbedder(name) for name in EMBEDDERS], EmbeddingCache(CACHE).embed
     else:
         llm, model = _StandIn(), STAND_IN
         embedders, embed = [HashEmbedder(256), HashEmbedder(512)], None
 
     print(f"{len(questions)} questions of the {args.half} half, {len(documents)} PDFs.")
+    kinds = (args.chunker,) if args.chunker else CHUNKERS
     chunks, pools, total = {}, {}, 0
-    for kind in CHUNKERS:
+    for kind in kinds:
         chosen = settings.changed(chunker={"kind": kind})
-        chunker = (
-            build_chunker(chosen, embedders[0]) if args.paid else build_stand_in_chunker(chosen)
-        )
+        chunker = build_chunker(chosen, embedders[0]) if real else build_stand_in_chunker(chosen)
         chunks[kind] = [c for d in documents for c in chunker.chunk(d)]
         searches = setups(chunks[kind], embedders, chosen, embed)
         pools[kind] = build_pools(questions, searches, chunks[kind])
-        if args.settled_by and (args.paid or args.fake):  # else the chunks are only like them
+        if args.settled_by and (real or args.fake):  # else the chunks are only like them
             before = load_judged(args.settled_by / kind, args.half)
-            made_with = {"model": model, "base_url": settings.llm.base_url}
+            screen = STAND_IN if args.fake else settings.llm.model
+            made_with = {"model": screen, "base_url": settings.llm.base_url}
             pools[kind] = settle(questions, pools[kind], before, **made_with)
         sizes = [len(p.chunks) for p in pools[kind].values()]
         need = estimate(questions, pools[kind])
@@ -209,22 +225,24 @@ def _run(args: argparse.Namespace) -> int:
             f"quotes split across chunks; {need.calls} calls, about {need.tokens:,} input tokens"
         )
     print(
-        f"All three: about {total:,} input tokens to {settings.llm.model} from the start, at 4 "
+        f"In all: about {total:,} input tokens to {settings.llm.model} from the start, at 4 "
         "characters a token.\nA reply that is not complete is asked for again and adds to that. "
         "The usage cap is what limits a run."
     )
-    if not args.paid:
+    if args.to_review:
+        return _write_to_review(args, questions, pools.values())
+    if not real:
         print("(Chunks and pools are made here by stand-ins, so a real run differs.)")
-    if args.settled_by and not (args.paid or args.fake):
+    if args.settled_by and not (real or args.fake):
         print("Verdicts that hold from the earlier labels are not taken off this estimate.")
-    if not (args.fake or args.paid):
+    if not (args.fake or real):
         print("Nothing was sent. Add --paid to make the labels, or --fake to try the run.")
         return 0
 
     tuning = args.half == "tune"  # nothing about the other half's labels is shown or signalled
     failed, missed = [], []
     try:
-        for kind in CHUNKERS:
+        for kind in kinds:
             out = args.out / kind
             try:
                 labels = label(
@@ -252,7 +270,7 @@ def _run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     elif tuning:
-        judged = {kind: load_judged(args.out / kind) for kind in CHUNKERS}
+        judged = {kind: load_judged(args.out / kind) for kind in kinds}
         print(
             f"{conflicts(judged)} pairs of question and passage text were judged relevant in one "
             "place and not relevant in another."
@@ -270,6 +288,23 @@ def _run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     return 1 if failed or missed else 0
+
+
+def _judge_by(args: argparse.Namespace, settings: Settings) -> tuple[BaseLLM, str]:
+    """What gives the verdicts of a real run, and its name."""
+    if args.paid:
+        return OpenAILLM(settings.llm, UsageMeter(USAGE_FILE)), settings.llm.model
+    if args.reviewed:
+        llm = Reviewed(Reviews.model_validate_json(args.reviewed.read_bytes()))
+        return llm, llm.name
+    return _StandIn(), settings.llm.model  # it is not asked
+
+
+def _write_to_review(args: argparse.Namespace, questions, pools) -> int:
+    entries = to_review(questions, pools)
+    save_json(args.to_review, [e.model_dump() for e in entries])
+    print(f"{len(entries)} different passages to review are in {args.to_review}. Nothing was sent.")
+    return 0
 
 
 def _to_label(args: argparse.Namespace) -> list[Settings]:
@@ -291,9 +326,11 @@ def _to_label(args: argparse.Namespace) -> list[Settings]:
 def _extend(args: argparse.Namespace) -> int:
     settings, wanted = load_settings(args.config), _to_label(args)
     # Before the search's models, which are slow to load: a missing key should show at once.
-    llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE)) if args.paid else _StandIn()
+    llm, model = _StandIn(), STAND_IN if args.fake else settings.llm.model
+    if args.paid or args.to_review or args.reviewed:
+        llm, model = _judge_by(args, settings)
     made_with = {
-        "model": STAND_IN if args.fake else settings.llm.model,
+        "model": model,
         "base_url": settings.llm.base_url,
     }
     inputs = Inputs(
@@ -311,14 +348,17 @@ def _extend(args: argparse.Namespace) -> int:
         f"{len(wanted)} setups to label for, on {len(questions)} questions of the {args.half} half."
     )
 
-    pools, passages, tokens = {}, 0, 0
+    pools, new_pools, passages, tokens = {}, [], 0, 0
     for kind, labels in judged.items():
         setups = [s for s in wanted if s.chunker.kind == kind]
         chunks = inputs.chunks(setups[0])
+        if not (args.fake or args.paid or args.reviewed):  # nothing is judged now
+            made_with["model"] = labels[0].made_from["model"]
         refuse_changed(labels, questions, chunks, **made_with)
         searches = [inputs.pipeline(s, labels) for s in setups]
         pools[kind] = build_pools(questions, searches, chunks)
         new = unjudged(pools[kind], labels)
+        new_pools.append(new)
         need = estimate([q for q in questions if q.id in new], new)
         count = sum(len(p.chunks) for p in new.values())
         passages, tokens = passages + count, tokens + need.tokens
@@ -332,7 +372,9 @@ def _extend(args: argparse.Namespace) -> int:
         "at 4 characters a token.\nA reply that is not complete is asked for again and adds to "
         "that. The usage cap is what limits a run."
     )
-    if not (args.fake or args.paid):
+    if args.to_review:
+        return _write_to_review(args, questions, new_pools)
+    if not (args.fake or args.paid or args.reviewed):
         print("Nothing was sent. Add --paid to label them, or --fake to try it on stand-in labels.")
         return 0
 

@@ -136,7 +136,6 @@ def test_another_prompt_wrapper_or_schema_is_refused(tmp_path, monkeypatch, what
         path = tmp_path / relevance.PROMPT.name
         path.write_text("Judge.", encoding="utf-8")
         monkeypatch.setattr(relevance, "PROMPT", path)
-        monkeypatch.setattr(extend_module, "PROMPT", path)
     elif what == "message":
         real = relevance.build_prompt
         monkeypatch.setattr(relevance, "build_prompt", lambda q, p: real(q, p) + "!")
