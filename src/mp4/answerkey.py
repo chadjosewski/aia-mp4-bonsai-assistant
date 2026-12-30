@@ -11,11 +11,12 @@ import hashlib
 import json
 from pathlib import Path
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter
 
 from .curate import Section
 from .files import save_json
 from .questions import (
+    CORE_POINTS,
     FILES,
     RECORD,
     BroadQuestion,
@@ -101,4 +102,36 @@ def save(questions: list[BroadQuestion], folder: Path, out: Path) -> None:
     }
     for half, name in FILES.items():
         save_json(out / name, [q.model_dump() for q in questions if q.half == half])
+    save_json(out / RECORD, record)
+
+
+class Core(BaseModel):
+    id: str
+    core: list[int] = Field(min_length=CORE_POINTS, max_length=CORE_POINTS)  # numbers from 1
+
+
+def mark_core(folder: Path, picks: list[Core], out: Path) -> None:
+    """Save the questions of `folder` in `out` with these key points core and the others not.
+
+    Every question needs a pick. The points and the answers stay as they are.
+    """
+    chosen = {p.id: set(p.core) for p in picks}
+    halves = {half: load_questions(folder, half) for half in FILES}
+    ids = [q.id for questions in halves.values() for q in questions]
+    if len(chosen) != len(picks) or sorted(chosen) != sorted(ids):
+        raise ValueError("the picks are not one for each question")
+    for question in (q for questions in halves.values() for q in questions):
+        numbers = chosen[question.id]
+        if len(numbers) != CORE_POINTS or not numbers <= set(
+            range(1, len(question.key_points) + 1)
+        ):
+            raise ValueError(f"{question.id} has no such {CORE_POINTS} points")
+        for n, point in enumerate(question.key_points, 1):
+            point.core = n in numbers
+    if out.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} is not empty: write to a new folder")
+    record = json.loads((folder / RECORD).read_text(encoding="utf-8"))
+    record["core_points"] = {"each": CORE_POINTS, "from": folder.name}
+    for half, name in FILES.items():
+        save_json(out / name, [q.model_dump() for q in halves[half]])
     save_json(out / RECORD, record)

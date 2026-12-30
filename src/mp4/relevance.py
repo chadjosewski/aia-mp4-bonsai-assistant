@@ -1,6 +1,6 @@
 """Which chunks are relevant to each question: the pool to judge, and the labels.
 
-A chunk is relevant if it fully states a key point of the answer. One that holds a key point's
+A chunk is relevant if it fully states a core point of the answer. One that holds a core point's
 whole quote does so by construction; a model judges the rest of the pool. The labels are made
 once for each chunker, before any setups are compared, and chunks outside the pool count as not
 relevant.
@@ -57,7 +57,8 @@ class Judgement(BaseModel):
     chunk_id: UUID
     text: str  # `text_hash` of the passage, to know the same one again under another id
     relevant: bool
-    source: Literal["quote", "model"]
+    # "earlier": the model found that it states no key point at all, before some were made core
+    source: Literal["quote", "model", "earlier"]
 
 
 class Extension(BaseModel):
@@ -119,6 +120,7 @@ class Pool(NamedTuple):
     quoted: set[UUID]  # those that hold a full quote
     split: int  # quotes that no chunk holds whole
     corpus: dict[str, str]  # fingerprints of everything searched, not only of the pool
+    settled: frozenset[UUID] = frozenset()  # not relevant by an earlier verdict
 
 
 def _plain(text: str) -> str:
@@ -199,7 +201,7 @@ def build_pools(
         quoted: dict[UUID, Chunk] = {}
         others: dict[UUID, Chunk] = {}
         split = 0
-        for point in question.key_points:
+        for point in question.core:
             quote = _plain(point.quote)
             if holding := {c.id: c for c, text in plain if is_quoted(quote, text)}:
                 quoted |= holding
@@ -238,13 +240,13 @@ def build_pool(
 
 
 def build_prompt(question: BroadQuestion, passages: list[Chunk]) -> str:
-    """The question, its key points and the passages, between tags that none of them can contain.
+    """The question, its core points and the passages, between tags that none of them can contain.
 
     The passages carry numbers and not their ids: a model copies a short number more reliably.
     """
     parts = [
         ("question", [question.question]),
-        ("key-point", [p.text for p in question.key_points]),
+        ("key-point", [p.text for p in question.core]),
         ("passage", [c.content for c in passages]),
     ]
     code = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:12]
@@ -257,7 +259,7 @@ def build_prompt(question: BroadQuestion, passages: list[Chunk]) -> str:
 
 
 def _to_ask(pool: Pool) -> list[Chunk]:
-    return [c for c in pool.chunks if c.id not in pool.quoted]
+    return [c for c in pool.chunks if c.id not in pool.quoted | pool.settled]
 
 
 def estimate(questions: Sequence[BroadQuestion], pools: dict[str, Pool]) -> Estimate:
@@ -317,13 +319,18 @@ def _hash(data: object) -> str:
 
 
 def question_fingerprint(question: BroadQuestion) -> str:
-    return _hash(question.model_dump())
+    data = question.model_dump()
+    if len(question.core) == len(question.key_points):  # as before a point could be other than core
+        for point in data["key_points"]:
+            del point["core"]
+    return _hash(data)
 
 
 def _made_from(
     question: BroadQuestion, pool: Pool, system: str, model: str, base_url: str | None
 ) -> dict[str, str]:
     shown = [[str(c.id), c.content, c.id in pool.quoted] for c in pool.chunks]
+    settled = {"settled": _hash(sorted(map(str, pool.settled)))} if pool.settled else {}
     return {
         "question": question_fingerprint(question),
         "pool": _hash(shown),
@@ -333,7 +340,47 @@ def _made_from(
         "reply": _hash(Verdicts.model_json_schema()),
         "server": base_url or "OpenAI",
         "model": model,
+        **settled,
     }
+
+
+def settle(
+    questions: Sequence[BroadQuestion],
+    pools: Mapping[str, Pool],
+    earlier: Iterable[QuestionLabels],
+    *,
+    model: str,
+    base_url: str | None,
+) -> dict[str, Pool]:
+    """The pools without what need not be asked again now that only some key points are core.
+
+    A passage that states no key point states no core one either, so its verdict holds. It has to
+    come from the same model, prompt and passages, for the same question with every point.
+    """
+    known = {q.id: q for q in earlier}
+    now = {
+        "prompt": f"{PROMPT.name} {_hash(PROMPT.read_text(encoding='utf-8'))}",
+        "reply": _hash(Verdicts.model_json_schema()),
+        "server": base_url or "OpenAI",
+        "model": model,
+    }
+    settled = {}
+    for question in questions:
+        if question.id not in known:
+            raise LabelMismatch(f"the earlier labels have none for {question.id}")
+        points = [p.model_copy(update={"core": True}) for p in question.key_points]
+        whole = question.model_copy(update={"key_points": points})
+        pool, labels = pools[question.id], known[question.id]
+        inputs = {"question": question_fingerprint(whole), **pool.corpus, **now}
+        if changed := [k for k in inputs if labels.made_from.get(k) != inputs[k]]:
+            raise LabelMismatch(
+                f"the earlier labels of {question.id} were made from another "
+                f"{' and '.join(changed)}, so their verdicts do not hold here"
+            )
+        ruled_out = {j.chunk_id for j in labels.first if not j.relevant}
+        here = {c.id for c in pool.chunks}
+        settled[question.id] = pool._replace(settled=frozenset(ruled_out & here - pool.quoted))
+    return settled
 
 
 def label(
@@ -415,7 +462,11 @@ def _judge(
                     chunk_id=c.id,
                     text=text_hash(c.content),
                     relevant=c.id in pool.quoted or c.id in relevant,
-                    source="quote" if c.id in pool.quoted else "model",
+                    source="quote"
+                    if c.id in pool.quoted
+                    else "earlier"
+                    if c.id in pool.settled
+                    else "model",
                 )
                 for c in pool.chunks
             ],

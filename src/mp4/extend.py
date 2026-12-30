@@ -92,6 +92,7 @@ def refuse_changed(
                 {j.chunk_id for j in found if j.source == "quote"},
                 0,
                 corpus,
+                frozenset(j.chunk_id for j in found if j.source == "earlier"),
             )
             now = _made_from(asked[labels.id], pool, system, model, base_url)
             if changed := [k for k in now if made_from.get(k) != now[k]]:

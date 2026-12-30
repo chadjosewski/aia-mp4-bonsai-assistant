@@ -122,7 +122,7 @@ def _pairs(judged: Iterable[tuple[str, Sequence[Judgement]]]) -> tuple[dict[Pair
     verdicts: dict[Pair, set[bool]] = {}
     for question_id, judgements in judged:
         for j in judgements:
-            if j.source == "model":
+            if j.source != "quote":
                 key = (question_id, j.text)
                 ids[key] = min(ids.get(key, str(j.chunk_id)), str(j.chunk_id))
                 verdicts.setdefault(key, set()).add(j.relevant)
@@ -193,7 +193,7 @@ def write_sheet(
             {
                 _NUMBER: number,
                 _QUESTION: question.question,
-                _POINTS: numbered(p.text for p in question.key_points),
+                _POINTS: numbered(p.text for p in question.core),
                 _PASSAGE: texts[chunk_id],
                 ANSWER: None,
                 _QUESTION_ID: question_id,

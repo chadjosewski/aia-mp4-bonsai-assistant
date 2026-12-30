@@ -2,12 +2,15 @@
 
 uv run python scripts/make_labels.py <chapter PDFs> -q data/questions/ -o data/labels/
     [--fake | --paid] [--half held_out] [--sheet FILE | --score FILE]
-    [--extend GRID --reason TEXT [--setup NAME [--trials FILE]]]
+    [--settled-by LABELS] [--extend GRID --reason TEXT [--setup NAME [--trials FILE]]]
 
 Without --fake or --paid nothing is made: it prints what a paid run would send. The tuning half is
 labelled unless the held-out one is asked for, and results of the held-out half are never shown.
 The exit code is 1 if a perfect search over the tuning labels would still miss the ceiling.
 --sheet also writes pairs for the author to judge blind, and --score reads the filled sheet.
+
+--settled-by takes labels made when every key point counted. What they found to state none of them
+states no core point either, and is not asked about again.
 
 --extend adds to labels that exist: it asks only about passages that the setups of a grid put in
 their first places and that have no verdict. --setup takes one setup of the grid, and --trials every
@@ -50,6 +53,7 @@ from mp4.relevance import (
     label,
     load_judged,
     meets_ceiling,
+    settle,
 )
 from mp4.schemas import Chunk
 from mp4.spotcheck import conflicts, score_sheet, write_sheet
@@ -110,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--paid", action="store_true", help="call the model in the settings")
     mode.add_argument("--score", type=Path, help="score this filled sheet against the labels")
     parser.add_argument("--sheet", type=Path, help="also write 30 blind pairs to this .xlsx file")
+    parser.add_argument(
+        "--settled-by", type=Path, metavar="LABELS", help="labels made on every key point"
+    )
     parser.add_argument("--extend", type=Path, metavar="GRID", help="add what these setups find")
     parser.add_argument("--setup", metavar="NAME", help="only this one of them")
     parser.add_argument("--trials", type=Path, metavar="FILE", help="and what these changes find")
@@ -120,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--extend needs a --reason")
         if args.sheet or args.score:
             parser.error("a sheet is not made or scored while labels are extended")
+        if args.settled_by:
+            parser.error("--settled-by is for labels that are made anew")
     elif args.setup or args.trials or args.reason:
         parser.error("--setup, --trials and --reason are for --extend")
     if args.trials and not args.setup:
@@ -187,6 +196,10 @@ def _run(args: argparse.Namespace) -> int:
         chunks[kind] = [c for d in documents for c in chunker.chunk(d)]
         searches = setups(chunks[kind], embedders, chosen, embed)
         pools[kind] = build_pools(questions, searches, chunks[kind])
+        if args.settled_by and (args.paid or args.fake):  # else the chunks are only like them
+            before = load_judged(args.settled_by / kind, args.half)
+            made_with = {"model": model, "base_url": settings.llm.base_url}
+            pools[kind] = settle(questions, pools[kind], before, **made_with)
         sizes = [len(p.chunks) for p in pools[kind].values()]
         need = estimate(questions, pools[kind])
         total += need.tokens
@@ -202,6 +215,8 @@ def _run(args: argparse.Namespace) -> int:
     )
     if not args.paid:
         print("(Chunks and pools are made here by stand-ins, so a real run differs.)")
+    if args.settled_by and not (args.paid or args.fake):
+        print("Verdicts that hold from the earlier labels are not taken off this estimate.")
     if not (args.fake or args.paid):
         print("Nothing was sent. Add --paid to make the labels, or --fake to try the run.")
         return 0

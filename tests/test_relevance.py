@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from mp4.base import BaseLLM
 from mp4.config import load_settings
 from mp4.embedding import HashEmbedder
+from mp4.extend import refuse_changed
 from mp4.llm import BadReply, CapReached, LLMError
 from mp4.metrics import precision_at_k
 from mp4.questions import BroadQuestion, KeyPoint
@@ -19,6 +20,7 @@ from mp4.relevance import (
     LabelMismatch,
     QuoteNotFound,
     Unlabelled,
+    _hash,
     build_pool,
     build_pools,
     build_prompt,
@@ -27,6 +29,8 @@ from mp4.relevance import (
     label,
     load_judged,
     load_labels,
+    question_fingerprint,
+    settle,
 )
 from mp4.schemas import Chunk, RetrievalResult, stable_id
 
@@ -751,3 +755,96 @@ def test_the_script_writes_a_blind_sheet_and_scores_it(inputs, no_client, tmp_pa
     assert "labelled by a quote are not in it" in printed
     assert no_client.main(argv(inputs, out, "--fake", "--sheet", str(sheet))) == 1
     assert "may hold answers" in capsys.readouterr().err
+
+
+# --- Core points
+
+
+def with_core(asked: BroadQuestion, *numbers: int) -> BroadQuestion:
+    points = [
+        p.model_copy(update={"core": n in numbers}) for n, p in enumerate(asked.key_points, 1)
+    ]
+    return asked.model_copy(update={"key_points": points})
+
+
+class Says(BaseLLM):
+    """Calls the passages with these words relevant, and keeps what it was asked."""
+
+    def __init__(self, *words: str):
+        self.words, self.prompts = words, []
+
+    def generate(self, prompt, system_prompt, temperature=None):
+        raise NotImplementedError
+
+    def structured(self, prompt, system_prompt, response_model, temperature=None):
+        self.prompts.append(prompt)
+        passages = re.findall(r'<passage-\w+ number="(\d+)">\n(.*?)\n</passage', prompt, re.DOTALL)
+        return response_model.model_validate(
+            {
+                "verdicts": [
+                    {"passage": int(n), "relevant": any(w in text for w in self.words)}
+                    for n, text in passages
+                ]
+            }
+        )
+
+
+MADE = {"model": "m", "base_url": None}
+
+
+def test_only_core_points_are_shown_and_only_their_quotes_settle_a_passage():
+    asked = with_core(question(ROOF, DOOR), 2)
+    pool = build_pool(asked, [Setup(CHUNKS[:3])], CHUNKS)
+    assert pool.quoted == {CHUNKS[1].id}
+    prompt = build_prompt(asked, pool.chunks)
+    assert "Point 2." in prompt and "Point 1." not in prompt
+
+
+def test_a_question_with_every_point_core_keeps_its_fingerprint():
+    asked = question(ROOF, DOOR)
+    data = asked.model_dump()
+    for p in data["key_points"]:
+        del p["core"]  # as saved before a point could be other than core
+    assert BroadQuestion.model_validate(data) == asked
+    assert question_fingerprint(asked) == _hash(data)
+    assert question_fingerprint(with_core(asked, 1)) != question_fingerprint(asked)
+
+
+def test_what_stated_no_point_is_not_asked_about_again(tmp_path):
+    whole = question(ROOF, DOOR)
+    searches = [Setup(CHUNKS)]
+    label([whole], build_pools([whole], searches, CHUNKS), Says("Stairs", "Pipes"),
+          out=tmp_path / "all", **MADE)  # fmt: skip
+    before = load_judged(tmp_path / "all")
+
+    asked = with_core(whole, 2)
+    pools = settle([asked], build_pools([asked], searches, CHUNKS), before, **MADE)
+    assert pools["q001"].settled == ids(CHUNKS[4:])
+    llm = Says("Stairs")
+    labels = label([asked], pools, llm, out=tmp_path / "core", **MADE)
+    assert labels == {"q001": ids(CHUNKS[1:3])}
+    (prompt,) = llm.prompts
+    assert [t in prompt for t in TEXTS] == [True, False, True, True, False, False]
+    sources = {j.chunk_id: j.source for j in load_judged(tmp_path / "core")[0].judgements}
+    assert [sources[c.id] for c in CHUNKS] == ["model", "quote", "model", "model", *["earlier"] * 2]
+    # The same call again asks nothing, and the labels can be extended later.
+    label([asked], pools, llm, out=tmp_path / "core", **MADE)
+    assert len(llm.prompts) == 1
+    refuse_changed(load_judged(tmp_path / "core"), [asked], CHUNKS, **MADE)
+
+
+@pytest.mark.parametrize("change", ["question", "model", "chunks", "missing"])
+def test_verdicts_made_in_another_way_do_not_hold(tmp_path, change):
+    whole = question(ROOF, DOOR)
+    label([whole], build_pools([whole], [Setup(CHUNKS)], CHUNKS), Says(), out=tmp_path, **MADE)
+    before, asked, chunks, made = load_judged(tmp_path), with_core(whole, 2), CHUNKS, MADE
+    if change == "question":
+        asked = asked.model_copy(update={"question": "What else?"})
+    elif change == "model":
+        made = {**MADE, "model": "other"}
+    elif change == "chunks":
+        chunks = one_each([*TEXTS, "One more."])
+    else:
+        before = []
+    with pytest.raises(LabelMismatch, match="q001"):
+        settle([asked], build_pools([asked], [], chunks), before, **made)

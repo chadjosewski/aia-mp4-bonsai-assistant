@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v5.md"
 KEY_POINTS = range(3, 11)
+CORE_POINTS = 4  # of a question whose key points are not all core
 MIN_SECTIONS = 3  # that the key points of a question come from
 PLANNED = range(3, 6)  # sections in the plan of a question
 QUESTION_WORDS = 35  # at most; the prompt asks for 30
@@ -62,6 +63,9 @@ class KeyPoint(BaseModel):
     text: str
     section_id: str
     quote: str
+    # Without a core point the question is not answered. The others complete the answer: they count
+    # when an answer is graded, but a passage that states only those is not one to look for.
+    core: bool = True
 
 
 class BroadQuestion(BaseModel):
@@ -70,6 +74,10 @@ class BroadQuestion(BaseModel):
     answer: str
     key_points: list[KeyPoint]
     half: Half
+
+    @property
+    def core(self) -> list[KeyPoint]:
+        return [p for p in self.key_points if p.core]
 
 
 class DraftPoint(BaseModel):
@@ -259,6 +267,8 @@ def check(
         return "blank_text"
     if len(q.key_points) not in KEY_POINTS:
         return "key_point_count"
+    if len(q.core) not in (CORE_POINTS, len(q.key_points)):
+        return "core_point_count"
     if any(p.section_id not in offered for p in q.key_points):
         return "unknown_section"
     if len({p.section_id for p in q.key_points}) < MIN_SECTIONS:

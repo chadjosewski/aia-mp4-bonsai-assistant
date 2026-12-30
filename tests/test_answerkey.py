@@ -3,7 +3,7 @@ import json
 import pytest
 from test_questions import BOOK, question, section
 
-from mp4.answerkey import AnswerKey, apply_keys, load_keys, save
+from mp4.answerkey import AnswerKey, Core, apply_keys, load_keys, mark_core, save
 from mp4.files import save_json
 from mp4.questions import FILES, RECORD, KeyPoint, load_questions
 
@@ -89,3 +89,39 @@ def test_two_keys_for_one_question_are_refused(tmp_path):
         save_json(tmp_path / name, [key().model_dump()])
     with pytest.raises(ValueError, match="q001"):
         load_keys([tmp_path / "a.json", tmp_path / "b.json"])
+
+
+@pytest.fixture
+def long(folder):
+    """Questions with six key points each."""
+    keys = [key(i, BOOK[:6] if i == "q001" else BOOK[1:7]) for i in ("q001", "q002")]
+    made, wrong = apply_keys(keys, folder, BOOK)
+    assert wrong == {}
+    save(made, folder, folder.parent / "v6")
+    return folder.parent / "v6"
+
+
+def test_core_points_are_marked_and_nothing_else_changes(long, tmp_path):
+    picks = [Core(id="q002", core=[1, 2, 3, 4]), Core(id="q001", core=[1, 3, 5, 6])]
+    mark_core(long, picks, tmp_path / "v7")
+    (q,), (before,) = load_questions(tmp_path / "v7"), load_questions(long)
+    assert [p.core for p in q.key_points] == [True, False, True, False, True, True]
+    assert (q.answer, [p.text for p in q.key_points]) == (
+        before.answer,
+        [p.text for p in before.key_points],
+    )
+    record = json.loads((tmp_path / "v7" / RECORD).read_text(encoding="utf-8"))
+    assert record["core_points"] == {"each": 4, "from": "v6"} and record["seeds"] == SEEDS
+
+
+@pytest.mark.parametrize("numbers", [[1, 2, 3, 7], [1, 1, 2, 3], [0, 1, 2, 3]])
+def test_picks_that_are_not_four_points_are_refused(long, tmp_path, numbers):
+    picks = [Core(id="q001", core=numbers), Core(id="q002", core=[1, 2, 3, 4])]
+    with pytest.raises(ValueError, match="q001"):
+        mark_core(long, picks, tmp_path / "v7")
+    assert not (tmp_path / "v7").exists()
+
+
+def test_every_question_needs_a_pick(long, tmp_path):
+    with pytest.raises(ValueError, match="one for each"):
+        mark_core(long, [Core(id="q001", core=[1, 2, 3, 4])], tmp_path / "v7")
