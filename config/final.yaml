@@ -1,11 +1,17 @@
 # The setup that the improvement loop ended with, as a grid of this one setup.
 # Written by scripts/evaluate.py from a run's saved results. Do not edit.
-# Run: run-003
-# Setup: recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2
+# Run: run-004
+# Setup: recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini
 # Decisions:
-#   1. kept: retriever.document_weight 0.0 to 0.2, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
-#   2. kept: retriever.document_weight 0.2 to 0.4, on recursive-hybrid-a0.5-d0.2-all-MiniLM-L6-v2
-#   3. dropped: retriever.document_weight 0.4 to 0.8, on recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2
+#   1. dropped: retriever.kind hybrid, retriever.alpha 0.5 to 0.3, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
+#   2. dropped: retriever.kind hybrid, retriever.alpha 0.5, as it was, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
+#   3. dropped: retriever.kind hybrid, retriever.alpha 0.5 to 0.7, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
+#   4. dropped: reranker.model none to cross-encoder/ms-marco-MiniLM-L-6-v2, reranker.pool 20, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
+#   5. dropped: reranker.model none to BAAI/bge-reranker-base, reranker.pool 20, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
+#   6. kept: retriever.document_weight 0.0 to 0.2, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
+#   7. kept: retriever.document_weight 0.2 to 0.4, on recursive-hybrid-a0.5-d0.2-all-MiniLM-L6-v2
+#   8. dropped: retriever.document_weight 0.4 to 0.8, on recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2
+#   9. kept: reranker.model none to gpt-5.4-mini, reranker.pool 20 to 30, on recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2
 base: baseline.yaml
 vary:
   chunker.kind:
@@ -23,9 +29,9 @@ vary:
   retriever.document_weight:
   - 0.4
   reranker.model:
-  - null
+  - gpt-5.4-mini
   reranker.pool:
-  - 20
+  - 30
   llm.model:
   - gpt-5.4-mini
   llm.base_url:
