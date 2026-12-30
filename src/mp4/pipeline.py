@@ -12,6 +12,7 @@ import numpy as np
 
 from .base import BaseChunker, BaseEmbedder, BaseReranker
 from .config import Settings
+from .llm import UsageMeter
 from .load import PdfError, load_pdf
 from .registry import build, build_chunker, build_embedder, build_reranker
 from .schemas import Chunk, IngestReport, RetrievalResult
@@ -55,15 +56,20 @@ class Pipeline:
 
     @classmethod
     def ingest(
-        cls, paths: list[Path], settings: Settings, chunker: BaseChunker | None = None
+        cls,
+        paths: list[Path],
+        settings: Settings,
+        chunker: BaseChunker | None = None,
+        meter: UsageMeter | None = None,
     ) -> tuple["Pipeline", IngestReport]:
         """Index the PDFs. A file that cannot be used is reported and the rest carry on.
 
         `chunker` is a stand-in for the one that the settings name, for a run without models.
+        `meter` counts the calls of a reranker that is a GPT model, which needs one.
         """
         started = time.perf_counter()
         # Built first, so that a missing package or key stops the run before the slow work.
-        reranker = build_reranker(settings)
+        reranker = build_reranker(settings, meter)
         embedder = None if settings.retriever.kind == "bm25" else build_embedder(settings)
         chunker = chunker or build_chunker(settings, embedder)
 
@@ -136,8 +142,8 @@ class Pipeline:
         (dir / _PARTIAL).replace(dir / _MANIFEST)
 
     @classmethod
-    def load(cls, dir: Path, settings: Settings) -> "Pipeline":
-        """Open a saved index without embedding its text again."""
+    def load(cls, dir: Path, settings: Settings, meter: UsageMeter | None = None) -> "Pipeline":
+        """Open a saved index without embedding its text again. `meter` is as for `ingest`."""
         dir = Path(dir)
         try:
             manifest = json.loads((dir / _MANIFEST).read_text(encoding="utf-8"))
@@ -155,7 +161,7 @@ class Pipeline:
         dense = settings.retriever.kind != "bm25"
         vectors = np.load(dir / _VECTORS, allow_pickle=False) if manifest["has_vectors"] else None
         embedder = build_embedder(settings) if dense else None
-        return cls(settings, chunks, vectors, embedder, build_reranker(settings))
+        return cls(settings, chunks, vectors, embedder, build_reranker(settings, meter))
 
     def retrieve(self, query: str, top_k: int | None = None) -> list[RetrievalResult]:
         """The best `top_k` chunks, reranked from a wider pool when a reranker is set."""

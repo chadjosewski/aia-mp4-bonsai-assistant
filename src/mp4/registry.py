@@ -2,14 +2,22 @@
 
 import re
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
 
 from .base import BaseChunker, BaseEmbedder, BaseReranker, BaseRetriever
 from .chunking import TOKENIZER, FixedChunker, RecursiveChunker, SemanticChunker
-from .config import Settings
+from .config import LLMSettings, Settings
 from .embedding import HashEmbedder, STEmbedder
-from .rerank import CohereReranker, CrossEncoderReranker, HashReranker
+from .llm import OpenAILLM, UsageMeter
+from .rerank import (
+    CohereReranker,
+    CrossEncoderReranker,
+    HashReranker,
+    LLMReranker,
+    SavedReplies,
+)
 from .retrieval import BM25Retriever, DenseRetriever, HybridRetriever
 from .schemas import Chunk
 
@@ -87,17 +95,32 @@ def has_stand_in_reranker(settings: Settings) -> bool:
 
 def has_hosted_reranker(settings: Settings) -> bool:
     """Whether searching would send text to a paid service."""
-    return (settings.reranker.model or "").startswith("rerank-")
+    return (settings.reranker.model or "").startswith("rerank-") or has_llm_reranker(settings)
 
 
-def build_reranker(settings: Settings) -> BaseReranker | None:
-    """Cohere's models are named `rerank-...` and the offline stand-ins `hash-rerank-...`; any
-    other name is a cross-encoder."""
+def has_llm_reranker(settings: Settings) -> bool:
+    """Whether a model of OpenAI's orders the passages. Its calls are metered, unlike Cohere's."""
+    return (settings.reranker.model or "").startswith("gpt-")
+
+
+def build_reranker(
+    settings: Settings, meter: UsageMeter | None = None, replies: Path | None = None
+) -> BaseReranker | None:
+    """Cohere's models are named `rerank-...`, OpenAI's `gpt-...` and the offline stand-ins
+    `hash-rerank-...`; any other name is a cross-encoder.
+
+    A GPT model needs the `meter`. `replies` is the folder of its saved replies, if they are to be
+    used.
+    """
     model = settings.reranker.model
     if model is None:
         return None
     if has_stand_in_reranker(settings):
         return HashReranker(model)
+    if has_llm_reranker(settings):
+        # Always OpenAI itself, wherever the answers are written.
+        llm = OpenAILLM(LLMSettings(model=model), meter)
+        return LLMReranker(llm, model, SavedReplies(replies) if replies else None)
     if has_hosted_reranker(settings):
         return CohereReranker(model)
     return CrossEncoderReranker(model)

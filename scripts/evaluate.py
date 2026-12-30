@@ -2,11 +2,15 @@
 
 uv run python scripts/evaluate.py config/experiments/grid.yaml -p data/papers/ -q data/questions/
     -l data/labels/ -o results/run-001/ [--fake | --paid] [--single-facts RUN --corpus FOLDER]
-    [--trials config/experiments/trials.yaml | --held-out SETUP [--force REASON]]
+    [--trials config/experiments/trials.yaml | --held-out SETUP [--force REASON]] [--fresh-replies]
 
 The models run on this computer and no hosted service is called. A setup that needs one is refused
 unless --paid is given. Each setup is saved when it is done, and the same command continues a run
 that stopped.
+
+The replies of a GPT reranker are kept in cache/rerank/, so that the passages that were labelled are
+the ones that are scored, and nothing is paid for twice. --fresh-replies neither reads nor writes
+them, to see whether a second run agrees with the first.
 
 --trials then tries changes to the best setup, one at a time, and writes each decision to
 ITERATION_LOG.md. The setup that they end with is written to config/final.yaml, a grid of one that
@@ -52,18 +56,25 @@ from mp4.improve import (
     write_log,
 )
 from mp4.inputs import Inputs
+from mp4.llm import CapReached, LLMError, MeterError, UsageMeter
 from mp4.load import PdfError
 from mp4.questions import SingleFact, load_single_facts, usable_sections
 from mp4.registry import with_stand_ins
 from mp4.render import approved, read_corpus
+from mp4.rerank import RerankError
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "cache" / "embeddings"
+REPLIES = ROOT / "cache" / "rerank"  # of a GPT reranker
+USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
 GUARD = ROOT / "data" / "held-out-runs.json"
 LOG = ROOT / "ITERATION_LOG.md"
 FINAL = ROOT / "config" / "final.yaml"
 SINGLE_FACTS = 20
 SEED = 41
+
+# A paid reranker gave out, but each setup that was done is saved.
+_STOPPED = (CapReached, MeterError, RerankError)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,6 +94,9 @@ def main(argv: list[str] | None = None) -> int:
         "--replace-final", action="store_true", help="write over another run's final setup"
     )
     parser.add_argument("--force", metavar="REASON", help="score the held-out half once more")
+    parser.add_argument(
+        "--fresh-replies", action="store_true", help="ask a GPT reranker anew, and save nothing"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in models, on stand-in labels")
     mode.add_argument("--paid", action="store_true", help="allow setups that call a paid service")
@@ -95,12 +109,17 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--replace-final is for --trials")
     if args.trials and args.held_out:
         parser.error("--trials is for the tuning half")
+    if args.fresh_replies and args.held_out:
+        # Its labels are checked before it is scored, and the replies could differ in between.
+        parser.error("--fresh-replies is for the tuning half")
     if args.fake and args.held_out:
         parser.error("the held-out half is not for a run without models")
     if args.fake and args.out.resolve().is_relative_to(FINAL.parent.resolve()):
         parser.error("a run without models writes nothing among the settings")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     logging.getLogger("mp4.experiment").setLevel(logging.INFO)
+    # Instructor logs each failed call; the failure is already reported here.
+    logging.getLogger("instructor").setLevel(logging.CRITICAL)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):  # a redirected Windows stream is not UTF-8
             stream.reconfigure(errors="replace")
@@ -116,15 +135,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 1
     code = 1
+    go_on = "" if args.held_out else " The same command continues from there."
     try:
         return _run(args)
+    except _STOPPED as error:
+        print(f"Stopped: {error}.{go_on}", file=sys.stderr)
     except ModuleNotFoundError as error:
         print(f"Error: {error}. Run `uv sync --extra pdf`.", file=sys.stderr)
-    # The labels' and results' own errors are ValueErrors, and a reranker's are RuntimeErrors.
-    except (OSError, ValueError, RuntimeError, PdfError, yaml.YAMLError) as error:
+    # The labels' and results' own errors are ValueErrors, and a missing key is an LLMError.
+    except (LLMError, OSError, ValueError, RuntimeError, PdfError, yaml.YAMLError) as error:
         print(f"Error: {error}", file=sys.stderr)
     except KeyboardInterrupt:
-        go_on = "" if args.held_out else " The same command continues from there."
         print(f"Stopped.{go_on}", file=sys.stderr)
         code = 130
     if args.held_out:
@@ -173,6 +194,8 @@ def _run(args: argparse.Namespace) -> int:
         embed=None if args.fake else EmbeddingCache(CACHE).embed,
         stand_in=args.fake,
         paid=args.paid,
+        meter=UsageMeter(USAGE_FILE),
+        replies=None if args.fresh_replies else REPLIES,
     )
     if args.held_out:
         named = {experiment_id(s): s for s in grid}

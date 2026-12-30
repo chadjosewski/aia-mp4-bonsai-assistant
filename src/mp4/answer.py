@@ -8,8 +8,9 @@ from pydantic import BaseModel
 
 from .base import BaseLLM
 from .llm import LLMError
+from .passages import build_prompt
 from .pipeline import Pipeline
-from .schemas import Chunk, Citation, QAResponse, RetrievalResult
+from .schemas import Citation, QAResponse, RetrievalResult
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "answer_v1.md"
 NOTHING_FOUND = "No passage was found to answer this from."
@@ -44,17 +45,6 @@ class DraftAnswer(BaseModel):
 
 class AnswerError(Exception):
     """No answer that can be shown; the message says why."""
-
-
-def build_prompt(query: str, chunks: list[Chunk]) -> str:
-    """The passages, numbered from 1 and fenced in tags, then the question."""
-    # The text may come from anyone's PDF. With no "<" left in it, it cannot close its own tag
-    # or open another.
-    passages = "\n\n".join(
-        f'<passage number="{n}">\n{c.content.replace("<", "\u2039")}\n</passage>'
-        for n, c in enumerate(chunks, 1)
-    )
-    return f"{passages}\n\nQuestion: {query}"
 
 
 def answer(query: str, pipeline: Pipeline, llm: BaseLLM) -> QAResponse:

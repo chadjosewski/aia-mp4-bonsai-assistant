@@ -593,7 +593,7 @@ def test_a_trial_that_is_gone_from_the_file_is_missed(results, notice, tmp_path)
     trials = [t.model_dump() for t in load_trials(TRIALS)]
     save_json(fewer, {"trials": trials[:-1]})  # JSON is YAML too
     error = refused(results, tmp_path / "out", notice, trials=fewer)
-    assert list(error.refused) == [NAMES[2]] and "bge-reranker-base" in error.refused[NAMES[2]]
+    assert list(error.refused) == [NAMES[2]] and "gpt-5.4-mini" in error.refused[NAMES[2]]
 
 
 def test_only_stand_in_trials_may_be_without_a_row(tmp_path, notice, kept_log):

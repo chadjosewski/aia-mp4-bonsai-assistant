@@ -26,6 +26,7 @@ from mp4.answers import (
     estimate,
     load_uncovered,
     prompt_fingerprints,
+    search_note,
 )
 from mp4.base import BaseLLM
 from mp4.embedding import EmbeddingCache
@@ -37,6 +38,7 @@ from mp4.load import PdfError
 from mp4.questions import FILES
 from mp4.registry import with_stand_ins
 from mp4.relevance import STAND_IN
+from mp4.rerank import RerankError
 
 ROOT = Path(__file__).resolve().parents[1]
 USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
@@ -44,7 +46,7 @@ CACHE = ROOT / "cache" / "embeddings"
 GUARD = ROOT / "data" / "held-out-runs.json"
 
 # The model gave out, but what was answered is saved and the run can go on.
-_STOPPED = (CapReached, LLMError, MeterError)
+_STOPPED = (CapReached, LLMError, MeterError, RerankError)
 
 
 class _StandIn(BaseLLM):
@@ -117,14 +119,14 @@ def _run(args: argparse.Namespace) -> int:
     named = {experiment_id(s): s for s in grid}
     if args.setup not in named:
         raise ValueError(f"no setup is named {args.setup!r}: use one of {', '.join(named)}")
-    settings = named[args.setup]
+    settings, meter = named[args.setup], UsageMeter(USAGE_FILE)
     if args.half == "held_out":
         refuse_unscored(GUARD, args.setup)
     if args.fake:
         llm, model = _StandIn(), STAND_IN
     else:
         # Before the search's models, which are slow to load: a missing key should show at once.
-        llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE)) if args.paid else None
+        llm = OpenAILLM(settings.llm, meter) if args.paid else None
         model = settings.llm.model
 
     inputs = Inputs(
@@ -134,6 +136,7 @@ def _run(args: argparse.Namespace) -> int:
         embed=None if args.fake else EmbeddingCache(CACHE).embed,
         stand_in=args.fake,
         paid=args.paid,
+        meter=meter,
     )
     inputs.refuse_unrunnable([settings])
     questions = inputs.questions(args.half)
@@ -151,7 +154,7 @@ def _run(args: argparse.Namespace) -> int:
         f"{len(asked)} questions, up to {settings.top_k} passages each: {need.calls} calls, about "
         f"{need.tokens:,} input tokens to {settings.llm.model} from the start, at 4 characters a "
         "token.\nAn answer whose citations do not hold up is asked for again and adds to that. The "
-        "usage cap is what limits a run."
+        "usage cap is what limits a run." + search_note(settings)
     )
     if llm is None:
         print("Nothing was sent. Add --paid to get the answers, or --fake to try the run.")
@@ -163,7 +166,11 @@ def _run(args: argparse.Namespace) -> int:
         config=settings,
         asked=name,
         made_from={
-            **{key: found_by[key] for key in ("settings", "index", "models")},
+            **{
+                k: found_by[k]
+                for k in ("settings", "index", "models", "reranking")
+                if k in found_by
+            },
             **prompt_fingerprints(settings.llm, model),
         },
         expected=len(asked),

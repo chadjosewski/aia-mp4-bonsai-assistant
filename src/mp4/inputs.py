@@ -11,6 +11,7 @@ import numpy as np
 from .base import BaseEmbedder, BaseReranker
 from .config import Settings
 from .experiment import experiment_id
+from .llm import UsageMeter
 from .load import document_id, load_pdf
 from .pipeline import _FORMAT, Pipeline
 from .questions import FILES, BroadQuestion, Half, SingleFact, load_questions
@@ -21,6 +22,7 @@ from .registry import (
     build_reranker,
     build_stand_in_chunker,
     has_hosted_reranker,
+    has_llm_reranker,
     has_stand_in_reranker,
 )
 from .relevance import (
@@ -38,6 +40,7 @@ from .relevance import (
     question_data,
     question_fingerprint,
 )
+from .rerank import rules_fingerprint
 from .schemas import Chunk
 
 
@@ -59,6 +62,10 @@ class Inputs:
 
     `embed` stands in for the embedders' own on the passages, to use a cache. `stand_in` is for a
     run without models, on labels made without one.
+
+    `paid` allows setups that call a paid service, and `paid_flag` is what a refusal tells the
+    reader to add. `meter` and `replies` are for a reranker that is a GPT model, as in
+    `build_reranker`.
     """
 
     def __init__(
@@ -71,6 +78,9 @@ class Inputs:
         embed: Callable[[BaseEmbedder, list[str]], np.ndarray] | None = None,
         stand_in: bool = False,
         paid: bool = False,
+        paid_flag: str = "--paid",
+        meter: UsageMeter | None = None,
+        replies: Path | None = None,
     ):
         self._paths = sorted(p for p in Path(papers).iterdir() if p.suffix.lower() == ".pdf")
         if not self._paths:
@@ -78,7 +88,8 @@ class Inputs:
         self._questions, self._labels = Path(questions), Path(labels)
         self.single_facts = list(single_facts)
         self._embed = embed or (lambda embedder, texts: embedder.embed(texts))
-        self.stand_in, self.paid = stand_in, paid
+        self.stand_in, self.paid, self._paid_flag = stand_in, paid, paid_flag
+        self._meter, self._replies = meter, replies
         self._chunks: dict[str, list[Chunk]] = {}
         self._embedders: dict[str, BaseEmbedder] = {}
         self._rerankers: dict[str, BaseReranker] = {}
@@ -102,7 +113,7 @@ class Inputs:
             name, reranker = experiment_id(setup), setup.reranker.model
             if has_hosted_reranker(setup) and not self.paid:
                 raise ValueError(
-                    f"{name} calls a paid service ({reranker}): add --paid to allow it"
+                    f"{name} calls a paid service ({reranker}): add {self._paid_flag} to allow it"
                 )
             if self.stand_in and reranker and not has_stand_in_reranker(setup):
                 raise ValueError(f"{name} names a real reranker in a run without models")
@@ -185,6 +196,8 @@ class Inputs:
         The passages are those the labels were made from, which `pipeline` holds the index to.
         """
         chunks = judged[0].made_from["chunks"]
+        # Named only where it matters, so that earlier results still say all that they need to.
+        reranking = {"reranking": rules_fingerprint()} if has_llm_reranker(settings) else {}
         return {
             "settings": _hash(settings.model_dump()),
             "questions": questions_fingerprint(questions),
@@ -192,6 +205,7 @@ class Inputs:
             "index": index_fingerprint(settings, self.documents, chunks),
             "single facts": _hash([f.model_dump() for f in self.single_facts]),
             "models": STAND_IN if self.stand_in else "real",
+            **reranking,
         }
 
     def pipeline(self, settings: Settings, judged: Sequence[QuestionLabels]) -> Pipeline:
@@ -222,7 +236,7 @@ class Inputs:
         if model is None:
             return None
         if model not in self._rerankers:
-            self._rerankers[model] = build_reranker(settings)
+            self._rerankers[model] = build_reranker(settings, self._meter, self._replies)
         return self._rerankers[model]
 
     def chunks(self, settings: Settings) -> list[Chunk]:

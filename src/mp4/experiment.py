@@ -181,12 +181,17 @@ def _mean(results: Sequence[QueryResult], name: str) -> float:
     return sum(r.metrics[name] for r in results) / len(results)
 
 
+def _seconds_saved(pipeline: Pipeline) -> float:
+    return getattr(pipeline.reranker, "seconds_saved", 0.0)
+
+
 def _ask(
     ident: str, text: str, relevant: set[UUID], pipeline: Pipeline, metrics: Sequence[str]
 ) -> QueryResult:
-    started = time.perf_counter()
+    before, started = _seconds_saved(pipeline), time.perf_counter()
     found = pipeline.retrieve(text, DEPTH)
-    seconds = time.perf_counter() - started
+    # A reply that was read from a file counts as long as it took when it was asked for.
+    seconds = time.perf_counter() - started + _seconds_saved(pipeline) - before
     ranked = [r.chunk.id for r in found]
     return QueryResult(
         id=ident,

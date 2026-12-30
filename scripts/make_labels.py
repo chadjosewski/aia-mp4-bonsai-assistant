@@ -2,7 +2,7 @@
 
 uv run python scripts/make_labels.py <chapter PDFs> -q data/questions/ -o data/labels/
     [--fake | --paid | --to-review FILE | --reviewed FILE] [--half held_out] [--chunker KIND] [--sheet FILE | --score FILE]
-    [--settled-by LABELS] [--extend GRID --reason TEXT [--setup NAME [--trials FILE]]]
+    [--settled-by LABELS] [--extend GRID --reason TEXT [--setup NAME [--trials FILE]] [--paid-search]]
 
 Without --fake or --paid nothing is made: it prints what a paid run would send. The tuning half is
 labelled unless the held-out one is asked for, and results of the held-out half are never shown.
@@ -19,7 +19,8 @@ states no core point either, and is not asked about again.
 --extend adds to labels that exist: it asks only about passages that the setups of a grid put in
 their first places and that have no verdict. --setup takes one setup of the grid, and --trials every
 setup that those changes to it can lead to. The label folder is first copied to a dated one beside
-it. Every setup is then to be scored again, in a new folder.
+it. Every setup is then to be scored again, in a new folder. A setup with a paid reranker is refused
+without --paid or --paid-search. The second allows the searches alone, also where nothing is judged.
 """
 
 import argparse
@@ -45,7 +46,12 @@ from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, Usa
 from mp4.load import PdfError, load_pdf
 from mp4.pipeline import Pipeline
 from mp4.questions import FILES, load_questions
-from mp4.registry import build_chunker, build_stand_in_chunker, with_stand_ins
+from mp4.registry import (
+    build_chunker,
+    build_stand_in_chunker,
+    has_hosted_reranker,
+    with_stand_ins,
+)
 from mp4.relevance import (
     MIN_PRECISION,
     MIN_RECALL,
@@ -63,6 +69,7 @@ from mp4.relevance import (
     settle,
     to_review,
 )
+from mp4.rerank import RerankError
 from mp4.schemas import Chunk
 from mp4.spotcheck import conflicts, score_sheet, write_sheet
 
@@ -70,12 +77,13 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = ROOT / "config" / "baseline.yaml"
 USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
 CACHE = ROOT / "cache" / "embeddings"
+REPLIES = ROOT / "cache" / "rerank"  # of a GPT reranker
 CHUNKERS = ("fixed", "recursive", "semantic")
 EMBEDDERS = ("all-MiniLM-L6-v2", "all-mpnet-base-v2")
 MIN_AGREEMENT = 0.80
 
 # The model gave out, but what was labelled is saved and the run can go on.
-_STOPPED = (CapReached, LLMError, MeterError)
+_STOPPED = (CapReached, LLMError, MeterError, RerankError)
 
 
 class _StandIn(BaseLLM):
@@ -132,6 +140,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--setup", metavar="NAME", help="only this one of them")
     parser.add_argument("--trials", type=Path, metavar="FILE", help="and what these changes find")
     parser.add_argument("--reason", help="why the labels are extended, to be kept with them")
+    parser.add_argument(
+        "--paid-search", action="store_true", help="allow searches that call a paid service"
+    )
     args = parser.parse_args(argv)
     if args.extend:
         if not (args.reason or "").strip():
@@ -140,8 +151,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("a sheet is not made or scored while labels are extended")
         if args.settled_by:
             parser.error("--settled-by is for labels that are made anew")
-    elif args.setup or args.trials or args.reason:
-        parser.error("--setup, --trials and --reason are for --extend")
+    elif args.setup or args.trials or args.reason or args.paid_search:
+        parser.error("--setup, --trials, --reason and --paid-search are for --extend")
     if args.trials and not args.setup:
         parser.error("--trials needs the --setup that is changed")
     if args.sheet and not (args.fake or args.paid or args.reviewed):
@@ -300,10 +311,12 @@ def _judge_by(args: argparse.Namespace, settings: Settings) -> tuple[BaseLLM, st
     return _StandIn(), settings.llm.model  # it is not asked
 
 
-def _write_to_review(args: argparse.Namespace, questions, pools) -> int:
+def _write_to_review(
+    args: argparse.Namespace, questions, pools, sent: str = "Nothing was sent."
+) -> int:
     entries = to_review(questions, pools)
     save_json(args.to_review, [e.model_dump() for e in entries])
-    print(f"{len(entries)} different passages to review are in {args.to_review}. Nothing was sent.")
+    print(f"{len(entries)} different passages to review are in {args.to_review}. {sent}")
     return 0
 
 
@@ -339,7 +352,10 @@ def _extend(args: argparse.Namespace) -> int:
         args.out,
         embed=None if args.fake else EmbeddingCache(CACHE).embed,
         stand_in=args.fake,
-        paid=args.paid,
+        paid=args.paid or args.paid_search,
+        paid_flag="--paid-search",
+        meter=UsageMeter(USAGE_FILE),
+        replies=REPLIES,
     )
     inputs.refuse_unrunnable(wanted)
     questions = inputs.questions(args.half)
@@ -372,10 +388,12 @@ def _extend(args: argparse.Namespace) -> int:
         "at 4 characters a token.\nA reply that is not complete is asked for again and adds to "
         "that. The usage cap is what limits a run."
     )
+    searched = any(map(has_hosted_reranker, wanted))
+    sent = "Only searches were sent, and nothing to be judged." if searched else "Nothing was sent."
     if args.to_review:
-        return _write_to_review(args, questions, new_pools)
+        return _write_to_review(args, questions, new_pools, sent)
     if not (args.fake or args.paid or args.reviewed):
-        print("Nothing was sent. Add --paid to label them, or --fake to try it on stand-in labels.")
+        print(f"{sent} Add --paid to label them, or --fake to try it on stand-in labels.")
         return 0
 
     names = {kind: [experiment_id(s) for s in wanted if s.chunker.kind == kind] for kind in judged}

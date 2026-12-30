@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from mp4.answers import Asked, estimate
+from mp4.answers import Asked, estimate, search_note
 from mp4.base import BaseLLM
 from mp4.config import Settings
 from mp4.experiment import _machine, _models, experiment_id, load_grid, load_result
@@ -34,12 +34,13 @@ from mp4.questions import load_questions
 from mp4.registry import build_stand_in_chunker, has_hosted_reranker, with_stand_ins
 from mp4.relevance import chunks_fingerprint, documents_fingerprint
 from mp4.repeats import TOLERANCE, Repeat, compare_repeats
+from mp4.rerank import RerankError
 
 ROOT = Path(__file__).resolve().parents[1]
 USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
 TARGET_S = 5.0  # for one question, search and answer together
 
-_STOPPED = (CapReached, LLMError, MeterError)
+_STOPPED = (CapReached, LLMError, MeterError, RerankError)
 
 
 class _StandIn(BaseLLM):
@@ -96,12 +97,12 @@ def _run(args: argparse.Namespace) -> int:
     named = {experiment_id(s): s for s in grid}
     if args.setup not in named:
         raise ValueError(f"no setup is named {args.setup!r}: use one of {', '.join(named)}")
-    settings = named[args.setup]
+    settings, meter = named[args.setup], UsageMeter(USAGE_FILE)
     if has_hosted_reranker(settings) and not args.paid:
         raise ValueError(f"{args.setup} calls a paid service: add --paid to allow it")
     llm = _StandIn() if args.fake else None
     if args.paid:  # before the slow work: a missing key should show at once
-        llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE))
+        llm = OpenAILLM(settings.llm, meter)
     repeat, made_from = _compared(args.runs, settings)
     questions = load_questions(args.questions, "tune")
     if questions_fingerprint(questions) != made_from["questions"]:
@@ -109,7 +110,7 @@ def _run(args: argparse.Namespace) -> int:
 
     paths = sorted(p for p in args.papers.iterdir() if p.suffix.lower() == ".pdf")
     chunker = build_stand_in_chunker(settings) if args.fake else None
-    pipeline, report = Pipeline.ingest(paths, settings, chunker)
+    pipeline, report = Pipeline.ingest(paths, settings, chunker, meter)
     documents = documents_fingerprint(document_id(p.read_bytes()) for p in paths)
     index = index_fingerprint(settings, documents, chunks_fingerprint(pipeline.chunks))
     if index != made_from["index"]:
@@ -128,6 +129,7 @@ def _run(args: argparse.Namespace) -> int:
         f"{len(questions)} questions: {need.calls} calls, about {need.tokens:,} input tokens to "
         f"{settings.llm.model}, at 4 characters a token.\nAn answer whose citations do not hold up "
         "is asked for again and adds to that. The usage cap is what limits a run."
+        + search_note(settings)
     )
     if llm is None:
         print("Nothing was sent. Add --paid to measure the answers, or --fake to try the run.")

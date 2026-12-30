@@ -621,7 +621,7 @@ def test_a_grid_with_rerankers_runs_without_models(folders, tmp_path):
 
 def test_a_reranker_is_loaded_once_for_all_its_setups(folders, monkeypatch):
     built = []
-    monkeypatch.setattr(inputs, "build_reranker", lambda s: built.append(s) or object())
+    monkeypatch.setattr(inputs, "build_reranker", lambda s, *a: built.append(s) or object())
     shared = folders.inputs()
     judged = shared.labels([BASE], "tune", shared.questions("tune"))["fixed"]
     for kind in ("bm25", "dense"):

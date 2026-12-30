@@ -1,0 +1,4 @@
+# Each search is one paid call to OpenAI: evaluate.py needs --paid, and make_labels.py --paid-search.
+trials:
+  - change: {reranker.model: gpt-5.4-mini, reranker.pool: 30}
+    reason: The first 20 places hold most of the relevant passages and the first 5 do not. A language model can weigh which passages together answer every part of the question.

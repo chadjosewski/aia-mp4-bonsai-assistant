@@ -1,0 +1,8 @@
+# Tried in this order on the best setup of the grid. Only hybrid search uses the weight.
+trials:
+  - change: {retriever.document_weight: 0.2}
+    reason: The passages that answer a question often stand in one chapter, so a small gain for those of a chapter that scores well may lift them over single hits elsewhere.
+  - change: {retriever.document_weight: 0.4}
+    reason: If a small gain helps, twice as much may help more.
+  - change: {retriever.document_weight: 0.8}
+    reason: A gain nearly as large as the search score itself shows whether the chapter can count for too much.

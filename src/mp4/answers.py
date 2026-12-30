@@ -21,6 +21,7 @@ from .files import save_json
 from .llm import BadReply, LLMError, Refused, _estimate_tokens
 from .pipeline import Pipeline
 from .questions import CHARS_PER_TOKEN, Estimate
+from .registry import has_hosted_reranker
 from .relevance import BAD_QUESTIONS, _hash, text_hash
 from .schemas import Chunk, Citation, QAResponse, stable_id
 
@@ -118,17 +119,31 @@ def prompt_fingerprints(llm: LLMSettings, model: str) -> dict[str, str]:
 
 
 def estimate(asked: Sequence[Asked], pipeline: Pipeline) -> Estimate:
-    """What answering from the start would send if no answer were asked for twice. Makes no call."""
+    """What answering from the start would send if no answer were asked for twice. Makes no call,
+    so where a paid service orders the passages it counts those of the first stage instead."""
+    top_k, unpaid = None, pipeline
+    if has_hosted_reranker(pipeline.settings):
+        top_k, unpaid = pipeline.settings.top_k, pipeline.retriever
     system = PROMPT.read_text(encoding="utf-8")
     sizes = []
     for each in asked:
-        if found := pipeline.retrieve(each.question):
+        if found := unpaid.retrieve(each.question, top_k):
             request = {
                 "messages": [system, build_prompt(each.question, [r.chunk for r in found])],
                 "response_format": DraftAnswer.model_json_schema(),
             }
             sizes.append(_estimate_tokens(request))
     return Estimate(len(sizes), sum(sizes) // CHARS_PER_TOKEN)
+
+
+def search_note(settings: Settings) -> str:
+    """What the searches send beside that estimate, if anything, as a line to print."""
+    if not has_hosted_reranker(settings):
+        return ""
+    return (
+        f"\nEach search also sends up to {settings.reranker.pool} passages to "
+        f"{settings.reranker.model}, which is paid for and is not in that figure."
+    )
 
 
 # --- A run

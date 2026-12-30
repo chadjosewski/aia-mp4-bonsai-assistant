@@ -67,8 +67,9 @@ def _run(argv: list[str] | None) -> int:
     try:
         settings = load_settings(args.config)
         # Before the index, whose models are slow to load: a missing key should show at once.
-        llm = OpenAILLM(settings.llm, UsageMeter(USAGE_FILE))
-        pipeline = Pipeline.load(args.index, settings)
+        meter = UsageMeter(USAGE_FILE)
+        llm = OpenAILLM(settings.llm, meter)
+        pipeline = Pipeline.load(args.index, settings, meter)
     except _EXPECTED as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

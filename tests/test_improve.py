@@ -175,14 +175,14 @@ def test_a_trial_changes_only_the_search(tmp_path):
         with_change(HYBRID, Trial(change={"retriever.alfa": 0.3}, reason="r"))
 
 
-def test_the_trials_file_is_the_weights_and_then_the_rerankers_over_the_top_20():
+def test_the_trials_file_starts_with_the_weights_and_then_the_rerankers_over_the_top_20():
     trials = load_trials(ROOT / "config" / "experiments" / "trials.yaml")
     assert [t.change.get("retriever.alpha") for t in trials[:3]] == [0.3, 0.5, 0.7]
-    assert [t.change["reranker.model"] for t in trials[3:]] == [
+    assert [t.change["reranker.model"] for t in trials[3:5]] == [
         "cross-encoder/ms-marco-MiniLM-L-6-v2", "BAAI/bge-reranker-base",
     ]  # fmt: skip
     for kind in ("bm25", "dense", "hybrid"):
-        for setup in reachable(BASE.changed(retriever={"kind": kind}), trials):
+        for setup in reachable(BASE.changed(retriever={"kind": kind}), trials[:5]):
             assert setup.reranker.pool == 20
 
 
@@ -274,10 +274,10 @@ def test_the_script_scores_the_grid_tries_the_trials_and_logs_them_once(
     capsys.readouterr()
     assert module.main(argv) == 0
     printed = capsys.readouterr().out
-    assert len(re.findall(r"^ *(?:kept|dropped): ", printed, re.MULTILINE)) == 5
+    assert len(re.findall(r"^ *(?:kept|dropped): ", printed, re.MULTILINE)) == 9
     assert "End of the trials: " in printed
     log = out / "ITERATION_LOG.md"  # a run without models does not write in the kept one
-    assert not module.LOG.exists() and len(rows(log)) == 5 and rows(log)[0][1] == "run-9"
+    assert not module.LOG.exists() and len(rows(log)) == 9 and rows(log)[0][1] == "run-9"
     # The setup that they end with is a grid of its own, with the same name as in the results.
     ended = re.search(r"End of the trials: (\S+)", printed)[1]
     assert [experiment_id(s) for s in with_stand_ins(load_grid(out / "final.yaml"))] == [ended]

@@ -8,9 +8,12 @@ import sys
 from pathlib import Path
 
 from mp4.config import load_settings
+from mp4.llm import MissingKey, UsageMeter
 from mp4.pipeline import IngestError, Pipeline
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config" / "baseline.yaml"
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CONFIG = ROOT / "config" / "baseline.yaml"
+USAGE_FILE = ROOT / "results" / "usage.json"
 
 
 def _print_skipped(skipped: dict[str, str]) -> None:
@@ -35,10 +38,15 @@ def main(argv: list[str] | None = None) -> int:
 
     paths = sorted(p for p in args.folder.iterdir() if p.suffix.lower() == ".pdf" and p.is_file())
     try:
-        pipeline, report = Pipeline.ingest(paths, load_settings(args.config))
+        pipeline, report = Pipeline.ingest(
+            paths, load_settings(args.config), meter=UsageMeter(USAGE_FILE)
+        )
     except IngestError as error:
         print(f"Nothing was ingested from the {len(paths)} PDF files in {args.folder}.")
         _print_skipped(error.skipped)
+        return 1
+    except (MissingKey, RuntimeError) as error:  # the reranker's package or key is not there
+        print(f"Error: {error}", file=sys.stderr)
         return 1
     pipeline.save(args.output)
 

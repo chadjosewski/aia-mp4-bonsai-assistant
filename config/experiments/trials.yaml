@@ -11,3 +11,11 @@ trials:
     reason: A small cross-encoder reads the question and each passage together, over the top 20.
   - change: {reranker.model: BAAI/bge-reranker-base, reranker.pool: 20}
     reason: A larger cross-encoder may order the same 20 passages better, and takes longer.
+  - change: {retriever.document_weight: 0.2}
+    reason: The passages that answer a question often stand in one chapter, so a small gain for those of a chapter that scores well may lift them over single hits elsewhere.
+  - change: {retriever.document_weight: 0.4}
+    reason: If a small gain helps, twice as much may help more.
+  - change: {retriever.document_weight: 0.8}
+    reason: A gain nearly as large as the search score itself shows whether the chapter can count for too much.
+  - change: {reranker.model: gpt-5.4-mini, reranker.pool: 30}
+    reason: The first 20 places hold most of the relevant passages and the first 5 do not. A language model can weigh which passages together answer every part of the question.

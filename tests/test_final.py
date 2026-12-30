@@ -132,7 +132,7 @@ def test_evaluate_scores_the_setup_on_the_held_out_half(final, monkeypatch, tmp_
     monkeypatch.setattr(module, "heldout", found)
     monkeypatch.setattr(module, "Inputs", lambda *a, **k: None)
     args = Namespace(grid=final, trials=None, fake=False, paid=False, held_out=NAME, force=None,
-                     single_facts=None, corpus=None, out=tmp_path, papers=tmp_path,
+                     single_facts=None, corpus=None, fresh_replies=False, out=tmp_path, papers=tmp_path,
                      questions=tmp_path, labels=tmp_path)  # fmt: skip
     with pytest.raises(Found) as reached:
         module._run(args)
