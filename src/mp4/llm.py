@@ -86,7 +86,7 @@ class UsageMeter:
     their counts apart. The room held for calls still running is known only to its own process.
     """
 
-    def __init__(self, path: Path, max_input_tokens: int = 5_000_000):
+    def __init__(self, path: Path, max_input_tokens: int = 6_000_000):
         self.path = Path(path)
         self.max_input_tokens = max_input_tokens
         self._lock = threading.Lock()

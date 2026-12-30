@@ -107,7 +107,7 @@ def test_answer_questions_finds_the_setup(final, monkeypatch, tmp_path):
     module = script("answer_questions")
     monkeypatch.setattr(module, "Inputs", found)
     args = Namespace(grid=final, setup=NAME, fake=False, paid=False, half="tune",
-                     papers=tmp_path, questions=tmp_path, labels=tmp_path)  # fmt: skip
+                     papers=tmp_path, questions=tmp_path, labels=tmp_path, not_covered=None)  # fmt: skip
     with pytest.raises(Found):
         module._run(args)
 

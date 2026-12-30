@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict
 from .config import Settings, load_settings
 from .files import save_json
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
-from .pipeline import Pipeline
+from .pipeline import Pipeline, seconds_saved
 from .questions import BroadQuestion, Half, SingleFact, is_quoted
 from .registry import has_llm_reranker
 from .relevance import DEPTH, Labels, _plain, _relevant, judged_ids
@@ -186,17 +186,13 @@ def _mean(results: Sequence[QueryResult], name: str) -> float:
     return sum(r.metrics[name] for r in results) / len(results)
 
 
-def _seconds_saved(pipeline: Pipeline) -> float:
-    return getattr(pipeline.reranker, "seconds_saved", 0.0)
-
-
 def _ask(
     ident: str, text: str, relevant: set[UUID], pipeline: Pipeline, metrics: Sequence[str]
 ) -> QueryResult:
-    before, started = _seconds_saved(pipeline), time.perf_counter()
+    before, started = seconds_saved(pipeline), time.perf_counter()
     found = pipeline.retrieve(text, DEPTH)
     # A reply that was read from a file counts as long as it took when it was asked for.
-    seconds = time.perf_counter() - started + _seconds_saved(pipeline) - before
+    seconds = time.perf_counter() - started + seconds_saved(pipeline) - before
     ranked = [r.chunk.id for r in found]
     return QueryResult(
         id=ident,

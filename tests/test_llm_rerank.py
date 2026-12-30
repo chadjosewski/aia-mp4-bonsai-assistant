@@ -3,6 +3,7 @@
 import json
 import re
 from itertools import pairwise
+from pathlib import Path
 
 import httpx
 import pytest
@@ -10,6 +11,7 @@ from test_experiment import BASE, GRID, LABELS, TEXTS, Folders, chunk, grid_file
 from test_extend import argv as extend_argv
 
 from mp4 import experiment, registry, rerank
+from mp4.answers import load_answers
 from mp4.embedding import HashEmbedder
 from mp4.experiment import experiment_id, load_grid, run, run_grid
 from mp4.improve import load_trials
@@ -288,7 +290,7 @@ def test_the_real_client_sends_one_counted_request_to_openai(tmp_path, monkeypat
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-invented")
     meter = UsageMeter(tmp_path / "usage.json")
-    assert meter.max_input_tokens == 5_000_000
+    assert meter.max_input_tokens == 6_000_000
     assert places(build_reranker(RERANKED, meter)) == [3, 1, 2, 4]
     [request] = sent
     body = json.loads(request.content)
@@ -485,8 +487,8 @@ def writer(monkeypatch):
     return FakeLLM([{"answer": "It does [1].", "covered": True}] * 20)
 
 
-def test_answers_are_written_from_the_reranked_passages_and_no_reply_is_saved(
-    ready, gpt, writer, monkeypatch, capsys
+def test_answers_are_written_from_the_passages_that_were_scored(
+    tmp_path_factory, ready, gpt, writer, monkeypatch, capsys
 ):
     module = loaded("answer_questions", ready, monkeypatch)
     monkeypatch.setattr(module, "OpenAILLM", lambda *a: writer)
@@ -496,7 +498,24 @@ def test_answers_are_written_from_the_reranked_passages_and_no_reply_is_saved(
     printed = capsys.readouterr().out
     assert "3 answered" in printed and GPT in printed and "30 passages" in printed
     assert len(gpt.calls) == 3  # none for the estimate
-    assert not ready.saved.exists()
+    for reply in ready.saved.glob("*.json"):
+        reply.write_text(json.dumps(json.loads(reply.read_text()) | {"seconds": 50.0}))
+    again = [*answer_argv(ready, "--paid"), "-o", str(tmp_path_factory.mktemp("again"))]
+    assert module.main(again) == 0
+    assert len(gpt.calls) == 3
+    made = load_answers(Path(again[-1]) / f"{NAME}.tune.json").answers
+    assert all(50 <= a.latency_s < 60 for a in made)
+
+
+def test_questions_the_book_does_not_answer_are_searched_anew_each_time(
+    ready, gpt, writer, monkeypatch
+):
+    module = loaded("answer_questions", ready, monkeypatch)
+    monkeypatch.setattr(module, "OpenAILLM", lambda *a: writer)
+    asked = ready.root / "uncovered.json"
+    asked.write_text(json.dumps([{"id": "u1", "question": "Who won the cup?"}]))
+    assert module.main(answer_argv(ready, "--paid", "--not-covered", str(asked))) == 0
+    assert len(gpt.calls) == 3 and not ready.saved.exists()
 
 
 @pytest.mark.parametrize("failure", FAILURES, ids=lambda e: type(e).__name__)

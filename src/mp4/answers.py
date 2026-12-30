@@ -143,7 +143,8 @@ def search_note(settings: Settings) -> str:
         return ""
     return (
         f"\nEach search also sends up to {settings.reranker.pool} passages to "
-        f"{settings.reranker.model}, which is paid for and is not in that figure."
+        f"{settings.reranker.model}, which is paid for and is not in that figure, "
+        "unless its reply is saved."
     )
 
 

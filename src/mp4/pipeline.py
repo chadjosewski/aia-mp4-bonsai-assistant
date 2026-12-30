@@ -196,3 +196,8 @@ def _check_fits(dir: Path, manifest: dict, settings: Settings) -> None:
             f"the index in {dir} was built for BM25 and has no vectors, which {kind} retrieval "
             "needs: rebuild it"
         )
+
+
+def seconds_saved(pipeline: Pipeline) -> float:
+    """How long the reranker's replies took that were read from a file and not waited for."""
+    return getattr(getattr(pipeline, "reranker", None), "seconds_saved", 0.0)

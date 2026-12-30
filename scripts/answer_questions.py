@@ -6,8 +6,9 @@ uv run python scripts/answer_questions.py config/experiments/grid.yaml SETUP -p 
 
 Without --fake or --paid nothing is sent: it prints what a paid run would send. The tuning half is
 answered unless the held-out one is asked for, which only the setup that was scored on it may
-answer. --not-covered reads a JSON list of questions, each with an "id" and a "question", that the
-book does not answer, and asks each three times. The same command continues a run that stopped.
+answer. A GPT reranker's saved replies are used for both, so that an answer is written from the
+passages that were scored. --not-covered reads a JSON list of questions, each with an "id" and a "question", that the
+book does not answer, and asks each three times, search included. The same command continues a run that stopped.
 """
 
 import argparse
@@ -43,6 +44,7 @@ from mp4.rerank import RerankError
 ROOT = Path(__file__).resolve().parents[1]
 USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
 CACHE = ROOT / "cache" / "embeddings"
+REPLIES = ROOT / "cache" / "rerank"  # of a GPT reranker
 GUARD = ROOT / "data" / "held-out-runs.json"
 
 # The model gave out, but what was answered is saved and the run can go on.
@@ -137,6 +139,8 @@ def _run(args: argparse.Namespace) -> int:
         stand_in=args.fake,
         paid=args.paid,
         meter=meter,
+        # Asked three times to see whether it does the same again, so the search is made again too.
+        replies=None if args.not_covered else REPLIES,
     )
     inputs.refuse_unrunnable([settings])
     questions = inputs.questions(args.half)

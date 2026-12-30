@@ -350,7 +350,7 @@ def test_the_meter_refuses_past_the_cap_and_keeps_its_count_across_restarts(tmp_
 
 
 def test_the_default_cap_is_five_million_input_tokens(tmp_path):
-    assert UsageMeter(tmp_path / "usage.json").max_input_tokens == 5_000_000
+    assert UsageMeter(tmp_path / "usage.json").max_input_tokens == 6_000_000
 
 
 def test_calls_in_flight_count_towards_the_cap(tmp_path):

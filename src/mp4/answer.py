@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from .base import BaseLLM
 from .llm import LLMError
 from .passages import build_prompt
-from .pipeline import Pipeline
+from .pipeline import Pipeline, seconds_saved
 from .schemas import Citation, QAResponse, RetrievalResult
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "answer_v1.md"
@@ -53,6 +53,7 @@ def answer(query: str, pipeline: Pipeline, llm: BaseLLM) -> QAResponse:
     One question can cost up to four hosted calls: a second attempt when the citations do not
     hold up, and within each attempt one retry by the client for a reply in the wrong form.
     """
+    saved_before = seconds_saved(pipeline)
     started = time.perf_counter()
     results = pipeline.retrieve(query)
     draft, cited = _ask(query, results, llm) if results else (None, [])
@@ -68,7 +69,7 @@ def answer(query: str, pipeline: Pipeline, llm: BaseLLM) -> QAResponse:
         covered=covered,
         citations=[_citation(n, results[n - 1]) for n in cited],
         chunks_used=[r.chunk for r in results],
-        latency_s=time.perf_counter() - started,
+        latency_s=time.perf_counter() - started + seconds_saved(pipeline) - saved_before,
     )
 
 
