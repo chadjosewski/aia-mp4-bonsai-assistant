@@ -188,7 +188,8 @@ def test_the_trials_file_is_the_weights_and_then_the_rerankers_over_the_top_20()
 
 # --- The log
 
-LOG = (ROOT / "ITERATION_LOG.md").read_text(encoding="utf-8")
+# Its head only: the rows below that grow with every run.
+LOG = "".join((ROOT / "ITERATION_LOG.md").read_text(encoding="utf-8").splitlines(True)[:4])
 
 
 def rows(path) -> list[list[str]]:
@@ -196,7 +197,7 @@ def rows(path) -> list[list[str]]:
     return [[c.strip() for c in line.strip("|").split(" | ")] for line in lines[4:]]
 
 
-def test_the_kept_log_has_no_entries_yet_and_is_the_table_the_script_writes(tmp_path):
+def test_the_kept_log_is_the_table_that_the_script_writes(tmp_path):
     path = tmp_path / "log.md"
     write_log(path, "run-1", [], "2026-01-02")
     assert path.read_text(encoding="utf-8").splitlines()[:4] == LOG.splitlines()[:4]
