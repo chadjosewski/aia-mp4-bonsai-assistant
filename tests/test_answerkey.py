@@ -103,21 +103,21 @@ def long(folder):
 
 
 def test_core_points_are_marked_and_nothing_else_changes(long, tmp_path):
-    picks = [Core(id="q002", core=[1, 2, 3, 4]), Core(id="q001", core=[1, 3, 5, 6])]
+    picks = [Core(id="q002", core=[1, 2, 3, 4, 5]), Core(id="q001", core=[1, 3, 4, 5, 6])]
     mark_core(long, picks, tmp_path / "v7")
     (q,), (before,) = load_questions(tmp_path / "v7"), load_questions(long)
-    assert [p.core for p in q.key_points] == [True, False, True, False, True, True]
+    assert [p.core for p in q.key_points] == [True, False, True, True, True, True]
     assert (q.answer, [p.text for p in q.key_points]) == (
         before.answer,
         [p.text for p in before.key_points],
     )
     record = json.loads((tmp_path / "v7" / RECORD).read_text(encoding="utf-8"))
-    assert record["core_points"] == {"each": 4, "from": "v6"} and record["seeds"] == SEEDS
+    assert record["core_points"] == {"each": 5, "from": "v6"} and record["seeds"] == SEEDS
 
 
-@pytest.mark.parametrize("numbers", [[1, 2, 3, 7], [1, 1, 2, 3], [0, 1, 2, 3]])
-def test_picks_that_are_not_four_points_are_refused(long, tmp_path, numbers):
-    picks = [Core(id="q001", core=numbers), Core(id="q002", core=[1, 2, 3, 4])]
+@pytest.mark.parametrize("numbers", [[1, 2, 3, 4, 7], [1, 1, 2, 3, 4], [0, 1, 2, 3, 4]])
+def test_picks_that_are_not_five_points_are_refused(long, tmp_path, numbers):
+    picks = [Core(id="q001", core=numbers), Core(id="q002", core=[1, 2, 3, 4, 5])]
     with pytest.raises(ValueError, match="q001"):
         mark_core(long, picks, tmp_path / "v7")
     assert not (tmp_path / "v7").exists()
@@ -125,7 +125,7 @@ def test_picks_that_are_not_four_points_are_refused(long, tmp_path, numbers):
 
 def test_every_question_needs_a_pick(long, tmp_path):
     with pytest.raises(ValueError, match="one for each"):
-        mark_core(long, [Core(id="q001", core=[1, 2, 3, 4])], tmp_path / "v7")
+        mark_core(long, [Core(id="q001", core=[1, 2, 3, 4, 5])], tmp_path / "v7")
 
 
 def test_a_file_that_cannot_be_read_shows_none_of_its_words(tmp_path):

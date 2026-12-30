@@ -3,7 +3,7 @@
 uv run python scripts/set_core_points.py picks.json --questions data/questions/v8
     -o data/questions/v9
 
-The picks are a list of {"id", "core": [four numbers of key points, from 1]}. They are made from the
+The picks are a list of {"id", "core": [five numbers of key points, from 1]}. They are made from the
 questions and their key points alone, before any search is scored. Nothing here shows the words of a
 question, because half of them are held out.
 """

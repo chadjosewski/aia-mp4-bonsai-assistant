@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "questions_v5.md"
 KEY_POINTS = range(3, 11)
-CORE_POINTS = 4  # of a question whose key points are not all core
+CORE_POINTS = 5  # of a question whose key points are not all core
 MIN_SECTIONS = 3  # that the key points of a question come from
 PLANNED = range(3, 6)  # sections in the plan of a question
 QUESTION_WORDS = 35  # at most; the prompt asks for 30
