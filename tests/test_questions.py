@@ -89,9 +89,10 @@ def test_a_question_with_three_to_six_grounded_points_is_accepted(count):
     assert check(question([point(s) for s in BOOK[:count]]), BOOK) is None
 
 
-@pytest.mark.parametrize("count", [0, 2, 7])
+@pytest.mark.parametrize("count", [0, 2, 9])
 def test_too_few_or_too_many_key_points_are_rejected(count):
-    assert check(question([point(s) for s in BOOK[:count]]), BOOK) == "key_point_count"
+    book = [section(i) for i in range(count)]
+    assert check(question([point(s) for s in book]), book) == "key_point_count"
 
 
 WORDS = section(20, " ".join(f"w{i}" for i in range(60)))
