@@ -8,7 +8,15 @@ from typing import Literal, Self
 from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from .schemas import RetrieverKind
 
@@ -37,6 +45,17 @@ class EmbedderSettings(_Strict):
 class RetrieverSettings(_Strict):
     kind: RetrieverKind
     alpha: float = Field(0.5, ge=0, le=1)  # weight of the dense score in hybrid retrieval
+    # What a passage gains in hybrid retrieval when its whole document scores well.
+    document_weight: float = Field(0.0, ge=0, le=5)
+
+    @model_serializer(mode="wrap")
+    def _without_an_unused_weight(self, write: SerializerFunctionWrapHandler) -> dict:
+        """Settings without the weight are written as before there was one. Their fingerprints
+        stay the same then, so that results made earlier still count as made with them."""
+        data = write(self)
+        if not self.document_weight:
+            data.pop("document_weight", None)
+        return data
 
 
 class RerankerSettings(_Strict):

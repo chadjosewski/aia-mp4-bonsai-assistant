@@ -123,6 +123,8 @@ def experiment_id(settings: Settings) -> str:
     parts = [settings.chunker.kind, settings.retriever.kind]
     if settings.retriever.kind == "hybrid":
         parts.append(f"a{settings.retriever.alpha:g}")
+        if settings.retriever.document_weight:
+            parts.append(f"d{settings.retriever.document_weight:g}")
     if settings.retriever.kind != "bm25":
         parts.append(settings.embedder.model.split("/")[-1])
     if settings.reranker.model:
@@ -133,7 +135,8 @@ def experiment_id(settings: Settings) -> str:
 def _without_unused(setup: Settings, base: Settings) -> Settings:
     """The setup with what its search does not use as in `base`, so that equal setups are equal."""
     if setup.retriever.kind != "hybrid":
-        setup = setup.changed(retriever={"alpha": base.retriever.alpha})
+        unused = {name: getattr(base.retriever, name) for name in ("alpha", "document_weight")}
+        setup = setup.changed(retriever=unused)
     if setup.retriever.kind == "bm25":
         setup = setup.changed(embedder={"model": base.embedder.model})
     if setup.reranker.model is None:

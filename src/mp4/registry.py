@@ -121,4 +121,5 @@ def build(
     dense = DenseRetriever(chunks, vectors, embedder or build_embedder(settings))
     if kind == "dense":
         return dense
-    return HybridRetriever(dense, BM25Retriever(chunks), settings.retriever.alpha)
+    mix = settings.retriever
+    return HybridRetriever(dense, BM25Retriever(chunks), mix.alpha, mix.document_weight)

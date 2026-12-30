@@ -8,6 +8,7 @@ cosine similarities. Equal scores keep the chunks' own order.
 import re
 import unicodedata
 from abc import abstractmethod
+from collections import defaultdict
 
 import numpy as np
 from rank_bm25 import BM25Okapi
@@ -18,6 +19,7 @@ from .store import FaissStore
 
 # Letters and digits of any script; dots, hyphens and underscores join them, as in "v1.4".
 _TOKEN = re.compile(r"[^\W_]+(?:[._-][^\W_]+)*")
+_BEST_OF_DOCUMENT = 3  # how many of its passages a document is judged by
 _STOPWORDS = frozenset(
     """
     a an and are as at be but by can do does for from how i if in into is it its of on or so
@@ -101,18 +103,43 @@ class BM25Retriever(_ScoringRetriever):
 
 
 class HybridRetriever(_ScoringRetriever):
-    """alpha * dense + (1 - alpha) * BM25, each min-max normalised first."""
+    """alpha * dense + (1 - alpha) * BM25, each min-max normalised first.
+
+    With a `document_weight`, each passage also gains that much of its document's score, which is
+    the mean of the document's best passages, normalised over the documents.
+    """
 
     kind = "hybrid"
 
-    def __init__(self, dense: DenseRetriever, bm25: BM25Retriever, alpha: float):
+    def __init__(
+        self, dense: DenseRetriever, bm25: BM25Retriever, alpha: float, document_weight: float = 0.0
+    ):
         if [c.id for c in dense.chunks] != [c.id for c in bm25.chunks]:
             raise ValueError("dense and BM25 must hold the same chunks in the same order")
         if not 0 <= alpha <= 1:
             raise ValueError("alpha must be between 0 and 1")
+        if not 0 <= document_weight <= 5:
+            raise ValueError("document_weight must be between 0 and 5")
         super().__init__(dense.chunks)
         self.dense, self.bm25, self.alpha = dense, bm25, alpha
+        self.document_weight = document_weight
+        self._documents = _rows_by_document(self.chunks)
 
     def scores(self, query: str) -> np.ndarray:
         dense, bm25 = minmax(self.dense.scores(query)), minmax(self.bm25.scores(query))
-        return self.alpha * dense + (1 - self.alpha) * bm25
+        mixed = self.alpha * dense + (1 - self.alpha) * bm25
+        if not self.document_weight:
+            return mixed
+        best = [np.sort(mixed[rows])[-_BEST_OF_DOCUMENT:].mean() for rows in self._documents]
+        gain = np.zeros_like(mixed)
+        for rows, score in zip(self._documents, minmax(best), strict=True):
+            gain[rows] = score
+        return mixed + self.document_weight * gain
+
+
+def _rows_by_document(chunks: list[Chunk]) -> list[list[int]]:
+    """The places of each document's chunks. A chunk that names none is a document of its own."""
+    rows = defaultdict(list)
+    for row, chunk in enumerate(chunks):
+        rows[chunk.metadata.get("document_id") or chunk.id].append(row)
+    return list(rows.values())

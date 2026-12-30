@@ -407,9 +407,9 @@ class _Source:
 def _flat(settings: Settings) -> dict[str, object]:
     """Each value of the settings under its name, as in "retriever.alpha"."""
     flat = {}
-    for section, values in settings.model_dump().items():
-        if isinstance(values, dict):
-            flat |= {f"{section}.{name}": value for name, value in values.items()}
+    for section, values in settings:  # not a dump, which leaves out a document weight of 0
+        if isinstance(values, BaseModel):
+            flat |= {f"{section}.{name}": value for name, value in values}
         else:
             flat[section] = values
     return flat
@@ -631,6 +631,7 @@ def _limits(values: Sequence[float]) -> tuple[float, float]:
 _SHORT = {
     "retriever.kind": "search",
     "retriever.alpha": "alpha",
+    "retriever.document_weight": "document weight",
     "reranker.model": "reranker",
     "reranker.pool": "pool",
 }
