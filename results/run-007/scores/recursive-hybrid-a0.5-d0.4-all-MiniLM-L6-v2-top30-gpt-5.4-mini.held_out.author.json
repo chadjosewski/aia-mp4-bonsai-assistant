@@ -1,0 +1,307 @@
+{
+  "setup": "recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini",
+  "asked": "held_out",
+  "judge": "gpt-5.4, reasoning effort medium",
+  "scores": [
+    {
+      "id": "q009",
+      "author": {
+        "relevance": 5,
+        "accuracy": 2,
+        "completeness": 2,
+        "citation_quality": 3
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 2,
+        "completeness": 2,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q012",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q020",
+      "author": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 3,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 3
+      }
+    },
+    {
+      "id": "q021",
+      "author": {
+        "relevance": 4,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 4,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q023",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 4
+      }
+    },
+    {
+      "id": "q025",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q028",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q032",
+      "author": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q035",
+      "author": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 3,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q044",
+      "author": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4
+      }
+    },
+    {
+      "id": "q051",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q061",
+      "author": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 4
+      }
+    },
+    {
+      "id": "q069",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 3
+      }
+    },
+    {
+      "id": "q071",
+      "author": {
+        "relevance": 4,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 4,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 4
+      }
+    },
+    {
+      "id": "q073",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 4
+      }
+    },
+    {
+      "id": "q078",
+      "author": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 4
+      }
+    },
+    {
+      "id": "q082",
+      "author": {
+        "relevance": 4,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q090",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q097",
+      "author": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 2,
+        "citation_quality": 5
+      }
+    },
+    {
+      "id": "q099",
+      "author": {
+        "relevance": 3,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4
+      },
+      "judge": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4
+      }
+    }
+  ]
+}
