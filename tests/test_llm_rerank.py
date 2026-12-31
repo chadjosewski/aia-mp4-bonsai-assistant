@@ -290,7 +290,7 @@ def test_the_real_client_sends_one_counted_request_to_openai(tmp_path, monkeypat
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-invented")
     meter = UsageMeter(tmp_path / "usage.json")
-    assert meter.max_input_tokens == 6_000_000
+    assert meter.max_input_tokens == 7_000_000
     assert places(build_reranker(RERANKED, meter)) == [3, 1, 2, 4]
     [request] = sent
     body = json.loads(request.content)

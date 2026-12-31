@@ -718,7 +718,7 @@ def test_the_cost_and_the_tokens_used_are_shown(root, model):
     usage = {"input_tokens": 12_345, "output_tokens": 6, "calls": []}
     (root / "results" / "usage.json").write_text(json.dumps(usage), encoding="utf-8")
     said = words(open_page(root))
-    assert "paid" in said and "12,345 of 6,000,000" in said
+    assert "paid" in said and "12,345 of 7,000,000" in said
 
 
 def test_a_usage_file_that_cannot_be_read_is_explained_without_its_path(root, model):

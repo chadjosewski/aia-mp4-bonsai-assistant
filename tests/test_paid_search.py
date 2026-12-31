@@ -166,7 +166,7 @@ def test_evaluate_says_what_it_may_pay_for_before_the_first_search(ready, gpt, m
     trials.write_text(json.dumps({"trials": [{"change": change, "reason": "r"}]}), encoding="utf-8")
     assert module.main(evaluate_argv(ready, "--paid", "--trials", str(trials))) == 1
     said = capsys.readouterr().out
-    assert "At most 6 paid searches" in said and "3,000,000 input tokens left" in said
+    assert "At most 6 paid searches" in said and "4,000,000 input tokens left" in said
     assert module.main(evaluate_argv(ready, "--paid", "--fresh-replies")) == 1
     assert "At most 4 paid searches" in capsys.readouterr().out
 
@@ -179,7 +179,7 @@ def test_an_extension_says_what_it_may_pay_for_before_the_first_search(
     module = loaded("make_labels", ready, monkeypatch)
     assert module.main(extending(ready, "--paid-search")) == 1
     said = capsys.readouterr().out
-    assert "At most 3 paid searches" in said and "3,000,000 input tokens left" in said
+    assert "At most 3 paid searches" in said and "4,000,000 input tokens left" in said
 
 
 def test_the_held_out_half_says_what_it_may_pay_for(ready, gpt, monkeypatch, caplog):

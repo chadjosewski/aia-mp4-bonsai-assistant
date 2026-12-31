@@ -620,7 +620,7 @@ def test_a_paid_judge_reasons_as_told_and_its_scores_say_so(ready, judging, monk
     monkeypatch.setattr(judging, "OpenAILLM", client)
     path = settings_file(ready, "model: gpt-test\nbase_url: null\nreasoning_effort: medium\n")
     assert judging.main([*argv(ready, "--judge", path), "--paid"]) == 0
-    assert made == [(None, 6_000_000, "medium")]
+    assert made == [(None, 7_000_000, "medium")]
     saved = ready.root / "scores" / "fixed-bm25.tune.scores.json"
     assert load_scores(saved).judge == "gpt-test, reasoning effort medium"
 
