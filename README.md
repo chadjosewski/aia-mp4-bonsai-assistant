@@ -10,8 +10,21 @@ and its evaluation is finished. **It misses three of its four search targets.** 
 their target, by a margin that may be chance, and they leave out steps. The final figures come from 50
 held-out questions, which were kept aside while the settings were chosen and were then run once.
 
-- [`docs/REPORT.md`](docs/REPORT.md): why each setting was chosen, what failed, and what to try next
-- [`docs/REQUIREMENTS-CHECK.md`](docs/REQUIREMENTS-CHECK.md): the project's checklist, item by item
+It follows two earlier projects on the same book: [Bonsai help Q&A](https://github.com/chadjosewski/aia-mp1-bonsai-qa),
+which made and checked help questions, and the [Bonsai retrieval benchmark](https://github.com/chadjosewski/aia-mp3-bonsai-rag),
+which compared search settings.
+
+## At a glance
+
+| | |
+| --- | --- |
+| **Problem** | Answer questions about a technical book with sources that a reader can check, and find out which search settings do it best |
+| **Status** | Complete (31 December 2026). It runs on your own computer, as a web page and on the command line. It is not a deployed service |
+| **Data** | *Bonsai for Blender: In Practice* v1.7.1 as 195 PDFs with 1,472 pages, and 100 questions with answer keys |
+| **Stack** | Python, PyMuPDF, sentence-transformers, FAISS, BM25, GPT-5.4 mini, Instructor, Pydantic, Streamlit |
+| **Evaluation** | 15 search setups and 8 changes compared on 50 questions; the final one run once on 50 held-out questions; 20 of those answers scored blind by the author |
+| **Result** | Held-out MRR 0.806 meets its target. NDCG@5 0.659, Recall@5 0.613 and Precision@5 0.556 miss theirs. The author's scores for the answers average 4.04 of 5, with 2.80 for completeness. A question takes 3.6 s on average |
+| **More** | [Report](docs/REPORT.md): why each setting was chosen, what failed, what to try next · [Requirements check](docs/REQUIREMENTS-CHECK.md): the checklist, item by item |
 
 ## Results
 
@@ -73,7 +86,7 @@ All with the final setup. The times and the repeat run are from the tuning half.
 | Questions the book does not cover, each asked three times | 9 of 10 declined every time (29 of 30 replies) | 9 of 10 | met |
 | Time for a question, search and answer | mean 3.6 s, median 3.5 s, worst 6.4 s | 5 s | mean met, worst missed |
 | The same setup run twice, with fresh model replies | largest change 3.6% | within 5% | met |
-| 20 questions about a single fact, from an earlier project | Recall@5 0.85, MRR 0.57 | none | tuning figure, not held out |
+| 20 questions about a single fact, from the retrieval benchmark | Recall@5 0.85, MRR 0.57 | none | tuning figure, not held out |
 | Building the index | 195 PDFs in 55 s, 12.2 MB on disk | none | |
 | Peak memory, building the index included | 0.95 GB | none | |
 
