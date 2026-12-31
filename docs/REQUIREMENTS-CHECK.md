@@ -92,6 +92,4 @@ Drawn with Matplotlib, saved as PNG in `results/charts/`, with titles and the ta
 
 ## Open
 
-| Item | Status |
-| --- | --- |
-| Whether a demo video is required | Not settled |
+Nothing. A demo video is not required.
