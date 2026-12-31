@@ -15,7 +15,6 @@ dependencies = [
   "instructor>=1.17,<2",
   "streamlit>=1.56,<2",
   "matplotlib>=3.10,<4",
-  "seaborn>=0.13,<1",
 ]
 
 [project.optional-dependencies]

@@ -3,7 +3,7 @@
 > **A record of the plan, not of the result.** What was built differs in places, among them the book edition, the
 > labels, two additions to the search and the judge. See "Differences from the plan" in [the report](../../REPORT.md#differences-from-the-plan).
 
-Date: 2026-12-28. Project: Mini Project 4 (P2-03, aia-plan issue #11).
+Date: 2026-12-28.
 
 **Approved by Chad on 2026-12-28:** broad multi-passage questions, and the design as presented in chat.
 **Changed since that approval, awaiting his decision:** the book edition (see "Corpus").
@@ -12,7 +12,7 @@ Date: 2026-12-28. Project: Mini Project 4 (P2-03, aia-plan issue #11).
 
 Answer a Bonsai user's question from Chad's book, *Bonsai BIM for Blender*, with sources the user can
 check. This is the working core of the Bonsai chatbot, one deliberately finite component of the AEC
-platform. It follows the curated corpus (MP1) and the retrieval benchmark (MP3).
+platform. It follows the curated corpus and the retrieval benchmark that came before it.
 
 ## Goals
 
@@ -53,7 +53,7 @@ Measured on December 28, that does not hold:
 | Pages unchanged from v1.4 | | 3 |
 
 Moving to v1.6.0 means curating and reviewing almost a whole new book first. v1.4 also keeps results
-comparable with MP3. The pipeline reads any folder of PDFs, so a later edition is a data change.
+comparable with the retrieval benchmark. The pipeline reads any folder of PDFs, so a later edition is a data change.
 
 The 674-page v1.4 PDF is split at its chapter and Reference-page titles into one PDF each (about 78), so
 a citation names a chapter file and a page. The book's licence notice travels with the files.
@@ -66,7 +66,7 @@ a citation names a chapter file and a page. The book's licence notice travels wi
 | B. Whole section counts as relevant, chunks of about 128 tokens | No new labels; Precision@5 cannot exceed about 0.61 even with perfect search | |
 | C. The supplied arXiv benchmark | Labels supplied; leaves the Bonsai path | |
 
-Why MP3's questions cannot be reused as the main set: they average 1.3 to 1.6 relevant passages, which
+Why the benchmark's questions cannot be reused as the main set: they average 1.3 to 1.6 relevant passages, which
 caps Precision@5 at about 0.31.
 
 ## Questions and relevance
@@ -78,7 +78,7 @@ caps Precision@5 at about 0.31.
 - **Ceiling check before any comparison:** from the labels alone, compute the best Precision@5 and
   Recall@5 a perfect search could reach. If the tuning half falls below 0.75 or 0.90, the question
   prompt is revised and the whole set regenerated. Single questions are never removed.
-- 20 single-fact questions from MP3 are reported separately (Recall@5 and MRR), so the choice of broad
+- 20 single-fact questions from the benchmark are reported separately (Recall@5 and MRR), so the choice of broad
   questions stays visible.
 - 10 questions the book does not answer, each asked three times.
 
@@ -96,7 +96,7 @@ caps Precision@5 at about 0.31.
 
 ## Constraints
 
-- Only the book, which is public, is sent to the hosted API. No former-employer material.
+- Only the book, which is public, is sent to the hosted API.
 - Model runs, pushes and publication each need Chad's go. Every step is a commit, run outputs included.
 - Code is all rights reserved; the book's text stays CC BY-SA 4.0 and its code samples GPL-3.0.
 
@@ -115,4 +115,3 @@ caps Precision@5 at about 0.31.
    workstation asks for a key, so its model was not identified.
 3. Whether a demo video is required (Chad is asking on December 30).
 4. Current GPT-5.4 mini prices, to be looked up before the first paid run.
-5. New dates for MP4 and for P2-05.
