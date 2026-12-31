@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from mp4.embedding import EmbeddingCache, HashEmbedder, STEmbedder
-from mp4.rerank import CohereReranker, CrossEncoderReranker
+from mp4.rerank import CrossEncoderReranker
 from mp4.retrieval import BM25Retriever, DenseRetriever, HybridRetriever, minmax
 from mp4.schemas import Chunk, RetrievalResult, stable_id
 from mp4.store import FaissStore
@@ -322,36 +322,10 @@ class FakeCrossEncoder:
         return np.array([len(text) for _, text in pairs], dtype="float32")
 
 
-class FakeCohereClient:
-    def __init__(self, api_key):
-        assert api_key == "test-key"
-
-    def rerank(self, model, query, documents, top_n):
-        order = sorted(range(len(documents)), key=lambda i: -len(documents[i]))[:top_n]
-        results = [types.SimpleNamespace(index=i, relevance_score=len(documents[i])) for i in order]
-        return types.SimpleNamespace(results=results)
-
-
 @pytest.fixture
-def cross_encoder(fake_models):
+def reranker(fake_models):
     fake_models.CrossEncoder = FakeCrossEncoder
     return CrossEncoderReranker("some-cross-encoder")
-
-
-@pytest.fixture
-def cohere_module(monkeypatch):
-    module = types.ModuleType("cohere")
-    module.ClientV2 = FakeCohereClient
-    monkeypatch.setitem(sys.modules, "cohere", module)
-    monkeypatch.setenv("COHERE_API_KEY", "test-key")
-
-
-@pytest.fixture(params=["cross_encoder", "cohere"])
-def reranker(request):
-    if request.param == "cross_encoder":
-        return request.getfixturevalue("cross_encoder")
-    request.getfixturevalue("cohere_module")
-    return CohereReranker("rerank-v3.5")
 
 
 def test_reranker_orders_by_its_own_score_and_keeps_the_first_rank(reranker):
@@ -372,23 +346,6 @@ def test_reranker_with_no_candidates_returns_nothing(reranker):
 def test_reranker_refuses_a_blank_query(reranker):
     with pytest.raises(ValueError, match="^empty question$"):
         reranker.rerank("  ", first_stage(), 2)
-
-
-def test_cohere_without_the_package_says_what_to_install(monkeypatch):
-    monkeypatch.setitem(sys.modules, "cohere", None)  # makes the import fail
-    monkeypatch.setenv("COHERE_API_KEY", "test-key")
-    with pytest.raises(RuntimeError, match="uv sync --extra cohere"):
-        CohereReranker("rerank-v3.5")
-
-
-@pytest.mark.parametrize("key", [None, ""])
-def test_cohere_without_a_key_names_the_variable(cohere_module, monkeypatch, key):
-    if key is None:
-        monkeypatch.delenv("COHERE_API_KEY")
-    else:
-        monkeypatch.setenv("COHERE_API_KEY", key)
-    with pytest.raises(RuntimeError, match="COHERE_API_KEY"):
-        CohereReranker("rerank-v3.5")
 
 
 @pytest.mark.parametrize("query, text", [("m2", "An area of 12 m²."), ("CO2", "Less CO₂ here.")])

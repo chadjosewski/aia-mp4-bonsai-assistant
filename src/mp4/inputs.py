@@ -125,7 +125,7 @@ class Inputs:
                 raise ValueError(f"{name} names a real model in a run without models")
 
     def connect(self, setups: Sequence[Settings]) -> None:
-        """Make the clients of paid rerankers, so that a missing key or package shows at once."""
+        """Make the clients of paid rerankers, so that a missing key shows at once."""
         for setup in filter(has_hosted_reranker, setups):
             self._reranker(setup)
 
@@ -137,10 +137,7 @@ class Inputs:
         left = (
             ""
             if self._meter is None
-            else (
-                f" The usage meter, which counts OpenAI's calls only, has {self._meter.tokens_left:,} "
-                "input tokens left."
-            )
+            else f" The usage meter has {self._meter.tokens_left:,} input tokens left."
         )
         return (
             f"At most {scored * each:,} paid searches; what is saved is not paid for again.{left}"

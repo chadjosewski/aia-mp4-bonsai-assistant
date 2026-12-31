@@ -6,7 +6,6 @@ import subprocess
 import sys
 import threading
 import time
-import types
 from functools import partial
 from pathlib import Path
 
@@ -1136,17 +1135,6 @@ def test_serve_names_the_missing_key_variable(monkeypatch, script, index, config
     assert "OPENAI_API_KEY" in capsys.readouterr().err
 
 
-def test_serve_reports_a_reranker_it_cannot_set_up(monkeypatch, script, index, tmp_path, capsys):
-    fake_model(monkeypatch, script)
-    monkeypatch.delenv("COHERE_API_KEY", raising=False)
-    other = tmp_path / "rerank.yaml"
-    data = settings().model_dump()
-    data["reranker"]["model"] = "rerank-some"
-    other.write_text(yaml.safe_dump(data), encoding="utf-8")
-    assert run(script, index, other, "-q", QUERY) == 1
-    assert "Cohere" in capsys.readouterr().err.title()
-
-
 @pytest.mark.parametrize("where", ["question", "load"])
 def test_serve_stops_quietly_on_ctrl_c(monkeypatch, script, index, config, capsys, where):
     fake_model(monkeypatch, script, KeyboardInterrupt())
@@ -1185,76 +1173,6 @@ def test_serve_reports_a_corrupt_usage_file(monkeypatch, script, index, config, 
     assert run(script, index, config, "-q", QUERY) == 1
     error = capsys.readouterr().err
     assert "usage.json" in error and len(error.strip().splitlines()) == 1
-
-
-class TooManyRequests(Exception):
-    status_code = 429
-
-
-def stub_cohere(monkeypatch, *replies):
-    queue = list(replies)
-
-    class Client:
-        def __init__(self, api_key):
-            pass
-
-        def rerank(self, documents, **kwargs):
-            if isinstance(reply := queue.pop(0), Exception):
-                raise reply
-            results = [types.SimpleNamespace(index=i, relevance_score=1.0) for i in range(5)]
-            return types.SimpleNamespace(results=results)
-
-    monkeypatch.setitem(sys.modules, "cohere", types.SimpleNamespace(ClientV2=Client))
-    monkeypatch.setenv("COHERE_API_KEY", "co-test")
-
-
-@pytest.fixture
-def rerank_config(tmp_path) -> Path:
-    data = settings().model_dump()
-    data["reranker"]["model"] = "rerank-some"
-    path = tmp_path / "rerank.yaml"
-    path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    return path
-
-
-def test_serve_reports_a_cohere_error(monkeypatch, script, index, rerank_config, capsys):
-    stub_cohere(monkeypatch, TooManyRequests("headers: {...}\nbody: slow down"))
-    fake_model(monkeypatch, script)
-    assert run(script, index, rerank_config, "-q", QUERY) == 1
-    error = capsys.readouterr().err
-    assert "Cohere" in error and "429" in error and len(error.strip().splitlines()) == 1
-
-
-@pytest.mark.parametrize("status", [401, 403])
-def test_a_refused_cohere_key_is_said_to_be_refused(
-    monkeypatch, script, index, rerank_config, capsys, status
-):
-    refused = type("Refused", (Exception,), {"status_code": status})("headers: {...}")
-    stub_cohere(monkeypatch, refused)
-    fake_model(monkeypatch, script)
-    assert run(script, index, rerank_config, "-q", QUERY) == 1
-    error = capsys.readouterr().err
-    assert "key was refused" in error and "COHERE_API_KEY" in error and str(status) in error
-    assert "try again" not in error
-
-
-def test_a_cohere_rate_limit_does_not_end_the_session(
-    monkeypatch, script, index, rerank_config, capsys
-):
-    stub_cohere(monkeypatch, TooManyRequests("slow down"), "ok")
-    fake_model(monkeypatch, script, draft("Later [1]."))
-    lines = iter([QUERY, QUERY])
-
-    def read(prompt):
-        try:
-            return next(lines)
-        except StopIteration:
-            raise EOFError from None
-
-    monkeypatch.setattr("builtins.input", read)
-    assert run(script, index, rerank_config) == 0
-    captured = capsys.readouterr()
-    assert "429" in captured.err and "Later [1]." in captured.out
 
 
 def test_serve_reports_a_missing_config(script, index, tmp_path, capsys):

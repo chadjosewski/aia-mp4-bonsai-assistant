@@ -68,7 +68,7 @@ class Pipeline:
         `meter` counts the calls of a reranker that is a GPT model, which needs one.
         """
         started = time.perf_counter()
-        # Built first, so that a missing package or key stops the run before the slow work.
+        # Built first, so that a missing key stops the run before the slow work.
         reranker = build_reranker(settings, meter)
         embedder = None if settings.retriever.kind == "bm25" else build_embedder(settings)
         chunker = chunker or build_chunker(settings, embedder)

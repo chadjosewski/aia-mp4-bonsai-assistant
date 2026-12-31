@@ -12,7 +12,7 @@ from mp4.chunking import FixedChunker, RecursiveChunker, SemanticChunker
 from mp4.config import ChunkerSettings, Settings, load_settings
 from mp4.embedding import HashEmbedder, STEmbedder
 from mp4.registry import build, build_chunker, build_embedder, build_reranker
-from mp4.rerank import CohereReranker, CrossEncoderReranker
+from mp4.rerank import CrossEncoderReranker
 from mp4.retrieval import BM25Retriever, DenseRetriever, HybridRetriever
 from mp4.schemas import Chunk, RetrieverKind, stable_id
 
@@ -41,11 +41,7 @@ class FakeModel:
 def fake_libraries(monkeypatch):
     models = types.ModuleType("sentence_transformers")
     models.SentenceTransformer = models.CrossEncoder = FakeModel
-    cohere = types.ModuleType("cohere")
-    cohere.ClientV2 = lambda api_key: None
     monkeypatch.setitem(sys.modules, "sentence_transformers", models)
-    monkeypatch.setitem(sys.modules, "cohere", cohere)
-    monkeypatch.setenv("COHERE_API_KEY", "test-key")
     FakeModel.loaded = []
 
 
@@ -149,16 +145,11 @@ def test_other_chunkers_load_no_model(kind):
 
 
 @pytest.mark.parametrize(
-    ("model", "cls"),
-    [
-        ("cross-encoder/ms-marco-MiniLM-L-6-v2", CrossEncoderReranker),
-        ("BAAI/bge-reranker-base", CrossEncoderReranker),
-        ("rerank-v3.5", CohereReranker),
-    ],
+    "model", ["cross-encoder/ms-marco-MiniLM-L-6-v2", "BAAI/bge-reranker-base"]
 )
-def test_build_reranker(model, cls):
+def test_build_reranker(model):
     reranker = build_reranker(settings(reranker={"model": model}))
-    assert type(reranker) is cls and isinstance(reranker, BaseReranker)
+    assert type(reranker) is CrossEncoderReranker and isinstance(reranker, BaseReranker)
 
 
 def test_no_reranker_by_default():
@@ -168,7 +159,7 @@ def test_no_reranker_by_default():
 def test_importing_the_package_loads_no_model_library():
     code = (
         "import sys, mp4.registry; "
-        "print([m for m in ('sentence_transformers', 'transformers', 'torch', 'cohere') "
+        "print([m for m in ('sentence_transformers', 'transformers', 'torch') "
         "if m in sys.modules])"
     )
     result = subprocess.run(

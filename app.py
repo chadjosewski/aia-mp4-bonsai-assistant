@@ -132,9 +132,6 @@ def default_settings() -> Settings:
         ) from error
     if len(setups) != 1:
         raise Unusable(f"{name} must describe one setup, but it describes {len(setups)}.")
-    if has_hosted_reranker(setups[0]) and not has_llm_reranker(setups[0]):
-        # Its calls are not counted against the cap, and would send text to another company.
-        raise Unusable(f"{name} names a paid ranking service, which this page does not use.")
     return setups[0]
 
 

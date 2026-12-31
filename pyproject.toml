@@ -19,9 +19,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-cohere = [
-    "cohere>=7,<8",
-]
 # Building the chapter PDFs. WeasyPrint needs Pango on the host, which Windows does not ship.
 pdf = [
   "weasyprint>=66,<70",

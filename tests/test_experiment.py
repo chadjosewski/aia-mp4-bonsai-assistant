@@ -613,7 +613,7 @@ def test_results_scored_with_other_labels_are_never_mixed_in_a_folder(
 
 
 def test_a_grid_with_rerankers_runs_without_models(folders, tmp_path):
-    path = grid_file(tmp_path / "g", reranker__model=[None, "org/one", "two", "rerank-v3.5"])
+    path = grid_file(tmp_path / "g", reranker__model=[None, "org/one", "two", "gpt-5.4-mini"])
     made = run_grid(with_stand_ins(load_grid(path)), inputs=folders.inputs(), out=tmp_path / "o")
     orders = [[r.chunk_id for r in m.query_results[0].retrieved] for m in made]
     assert len(made) == 4 and all(a != b for i, a in enumerate(orders) for b in orders[:i])
@@ -717,13 +717,13 @@ def test_stand_in_labels_do_not_serve_a_real_run(folders, tmp_path, no_building)
 # --- What a setup costs
 
 
-COHERE = {"model": "rerank-v3.5"}
+HOSTED = {"model": "gpt-5.4-mini"}
 
 
 def test_a_hosted_reranker_needs_leave_to_be_paid_for(folders, tmp_path, no_building):
     no_building()
-    grid = [BASE, BASE.changed(reranker=COHERE)]
-    with pytest.raises(ValueError, match=r"rerank-v3\.5.*--paid"):
+    grid = [BASE, BASE.changed(reranker=HOSTED)]
+    with pytest.raises(ValueError, match=r"gpt-5\.4-mini.*--paid"):
         run_grid(grid, inputs=folders.inputs(stand_in=False), out=tmp_path / "out")
     folders.inputs(stand_in=False, paid=True).refuse_unrunnable(grid)
 
@@ -836,7 +836,7 @@ def test_a_run_that_is_refused_does_not_count(ready):
     with pytest.raises(LabelsUnusable, match="fixed, held_out half: there are none"):
         score_held_out(ready)
     with pytest.raises(ValueError, match="--paid"):
-        score_held_out(ready, settings=BASE.changed(reranker=COHERE))
+        score_held_out(ready, settings=BASE.changed(reranker=HOSTED))
     assert runs(ready) == []
 
 

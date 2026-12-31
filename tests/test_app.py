@@ -168,11 +168,6 @@ def test_a_broken_settings_file_is_named_without_a_traceback(root, model):
     assert str(root) not in words(page)
 
 
-def test_a_paid_reranker_is_refused(root, model):
-    final(root, **{"reranker.model": ["rerank-v9"]})
-    assert "paid" in open_page(root).error[0].value
-
-
 # --- A GPT model that puts the passages in order
 
 

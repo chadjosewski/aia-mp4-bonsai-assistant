@@ -11,13 +11,7 @@ from .chunking import TOKENIZER, FixedChunker, RecursiveChunker, SemanticChunker
 from .config import LLMSettings, Settings
 from .embedding import HashEmbedder, STEmbedder
 from .llm import OpenAILLM, UsageMeter
-from .rerank import (
-    CohereReranker,
-    CrossEncoderReranker,
-    HashReranker,
-    LLMReranker,
-    SavedReplies,
-)
+from .rerank import CrossEncoderReranker, HashReranker, LLMReranker, SavedReplies
 from .retrieval import BM25Retriever, DenseRetriever, HybridRetriever
 from .schemas import Chunk
 
@@ -95,19 +89,19 @@ def has_stand_in_reranker(settings: Settings) -> bool:
 
 def has_hosted_reranker(settings: Settings) -> bool:
     """Whether searching would send text to a paid service."""
-    return (settings.reranker.model or "").startswith("rerank-") or has_llm_reranker(settings)
+    return has_llm_reranker(settings)
 
 
 def has_llm_reranker(settings: Settings) -> bool:
-    """Whether a model of OpenAI's orders the passages. Its calls are metered, unlike Cohere's."""
+    """Whether a model of OpenAI's orders the passages. Its calls are metered."""
     return (settings.reranker.model or "").startswith("gpt-")
 
 
 def build_reranker(
     settings: Settings, meter: UsageMeter | None = None, replies: Path | None = None
 ) -> BaseReranker | None:
-    """Cohere's models are named `rerank-...`, OpenAI's `gpt-...` and the offline stand-ins
-    `hash-rerank-...`; any other name is a cross-encoder.
+    """OpenAI's models are named `gpt-...` and the offline stand-ins `hash-rerank-...`; any other
+    name is a cross-encoder.
 
     A GPT model needs the `meter`. `replies` is the folder of its saved replies, if they are to be
     used.
@@ -121,8 +115,6 @@ def build_reranker(
         # Always OpenAI itself, wherever the answers are written.
         llm = OpenAILLM(LLMSettings(model=model), meter)
         return LLMReranker(llm, model, SavedReplies(replies) if replies else None)
-    if has_hosted_reranker(settings):
-        return CohereReranker(model)
     return CrossEncoderReranker(model)
 
 
