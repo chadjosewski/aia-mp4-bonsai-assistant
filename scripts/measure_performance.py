@@ -9,7 +9,8 @@ timing the search and the rest apart. Without --fake or --paid nothing is sent: 
 paid run would send. A measurement that stops is not saved and starts again from the beginning,
 since times taken on two occasions do not make one measurement. --runs are two saved results of the
 setup, from evaluate.py. The exit code is 1 if they differ by more than 5% in a metric, or if any
-question takes longer than the target. The charts read the file from the folder of the first run.
+question takes longer than the target or gets no answer. The charts read the file from the folder of
+the first run.
 """
 
 import argparse
@@ -28,7 +29,7 @@ from mp4.files import save_json
 from mp4.inputs import index_fingerprint, questions_fingerprint
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.load import PdfError, document_id
-from mp4.performance import Spread, ask_all, gpu_peaks, index_bytes, process_peak
+from mp4.performance import Spread, Times, ask_all, gpu_peaks, index_bytes, process_peak
 from mp4.pipeline import IngestError, Pipeline
 from mp4.questions import load_questions
 from mp4.registry import build_stand_in_chunker, has_hosted_reranker, with_stand_ins
@@ -160,15 +161,16 @@ def _run(args: argparse.Namespace) -> int:
             "repeat": {
                 "tolerance": TOLERANCE,
                 "passed": repeat.passed,
+                "outside_pool": repeat.outside_pool,
                 "changes": [c._asdict() for c in repeat.changes],
             },
         },
     )
-    in_time = _show(spreads, memory, times.failed, repeat)
+    in_time = _show(spreads, memory, times, repeat)
     print(f"Saved in {args.out}")
     if args.fake:
         print("These come from stand-in models: they mean nothing.")
-    return 0 if repeat.passed and in_time else 1
+    return 0 if repeat.passed and in_time and not times.failed else 1
 
 
 def _compared(runs: list[Path], settings: Settings) -> tuple[Repeat, dict[str, str]]:
@@ -187,15 +189,20 @@ def _compared(runs: list[Path], settings: Settings) -> tuple[Repeat, dict[str, s
     return compare_repeats(*runs), first.made_from
 
 
-def _show(spreads: dict[str, Spread], memory: dict, failed: int, repeat: Repeat) -> bool:
+def _show(spreads: dict[str, Spread], memory: dict, times: Times, repeat: Repeat) -> bool:
     print("\nSeconds for one question      mean  median   worst")
     for part, s in spreads.items():
         print(f"  {part:24}  {s.mean:6.2f}  {s.median:6.2f}  {s.worst:6.2f}")
     mean_in_time, in_time = (t <= TARGET_S for t in (spreads["total"].mean, spreads["total"].worst))
+    unanswered = (
+        f"{times.failed} of the {len(times.total)} questions got no answer; their time is counted."
+        if times.failed
+        else "Every question got an answer."
+    )
     print(
         f"At most {TARGET_S:g} s on average: {'pass' if mean_in_time else 'MISS'}, and for the worst "
         f"question: {'pass' if in_time else 'MISS'}\n"
-        f"{failed} questions got no answer; their time is counted.\n"
+        f"{unanswered}\n"
         f"Peak memory of this process: {memory['process'] / 1e9:.2f} GB. A model server that runs "
         "apart from it is not in that."
     )
@@ -207,7 +214,15 @@ def _show(spreads: dict[str, Spread], memory: dict, failed: int, repeat: Repeat)
             f"  {c.metric:26}  {c.first:.4f}  {c.second:.4f}  {c.relative:6.1%}  "
             f"{'pass' if c.passed else 'MISS'}"
         )
-    print(f"Within {TOLERANCE:.0%}: {'pass' if repeat.passed else 'MISS'}\n")
+    print(f"Within {TOLERANCE:.0%}: {'pass' if repeat.passed else 'MISS'}")
+    if n := repeat.outside_pool:
+        print(
+            f"{n} {'passage' if n == 1 else 'passages'} in the first 5 places of the second run, over "
+            "all questions, had no label and counted as not relevant, so its figures may be too low."
+        )
+    else:
+        print("All passages in the first 5 places of the second run have a label.")
+    print()
     return in_time
 
 

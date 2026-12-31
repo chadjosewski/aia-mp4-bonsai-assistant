@@ -350,6 +350,14 @@ def test_latency_draws_the_5_second_target(results, notice, tmp_path, drawn):
     make_all(results, tmp_path / "out", notice=notice)
     said = words(drawn, NAMES[4])
     assert "target: at most 5 s" in said and "4.26" in said
+    assert f"All {QUESTIONS} measured questions got an answer." in said
+
+
+def test_latency_says_how_many_questions_got_no_answer(results, final, notice, tmp_path, drawn):
+    made = load_result(results / f"{KEPT}.json").made_from
+    performance_file(results, final, made_from=made, failed=2)
+    make_all(results, tmp_path / "out", notice=notice)
+    assert f"2 of the {QUESTIONS} measured questions got no answer" in words(drawn, NAMES[4])
 
 
 def test_the_sweep_has_the_three_weights_and_the_targets(results, notice, tmp_path, drawn):

@@ -816,6 +816,8 @@ def _latency(source: _Source) -> tuple[Figure, str]:
         (
             f"{measured.failed} of the {measured.questions} measured questions got no answer; their "
             "time is counted."
+            if measured.failed
+            else f"All {measured.questions} measured questions got an answer."
         ),
     ]
     if len(machines) > 1:

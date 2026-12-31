@@ -276,7 +276,7 @@ def test_a_question_without_an_order_is_timed_and_counted_as_failed(
     Faulty(gpt, monkeypatch, name, order(99))
     module = loaded("measure_performance", ready, monkeypatch)
     monkeypatch.setattr(module, "OpenAILLM", lambda *a: writer)
-    assert module.main([*argv, "--paid"]) == 0
+    assert module.main([*argv, "--paid"]) == 1  # not every question got an answer
     data = json.loads((ready.root / "performance.json").read_text(encoding="utf-8"))
     assert data["failed"] == 1
 

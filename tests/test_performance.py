@@ -142,6 +142,7 @@ def test_the_script_measures_the_setup_and_compares_its_two_runs(folders, measur
     assert measuring.main(argv(folders, "--fake")) == 0
     printed = capsys.readouterr().out
     assert "mean nothing" in printed and "Within 5%: pass" in printed
+    assert "Every question got an answer" in printed
     text = folders.saved.read_text(encoding="utf-8")
     data = json.loads(text)
     assert data["setup"] == NAME and data["stand_in"] is True
@@ -174,6 +175,29 @@ def test_runs_that_differ_too_much_are_a_failure_that_is_saved(folders, measurin
     assert measuring.main(argv(folders, "--fake")) == 1
     assert re.search(r"mrr.*MISS", capsys.readouterr().out)
     assert json.loads(folders.saved.read_text(encoding="utf-8"))["repeat"]["passed"] is False
+
+
+@pytest.mark.parametrize(
+    ("outside", "said"), [(8, "8 passages"), (1, "1 passage "), (0, "All passages")]
+)
+def test_what_nobody_labelled_in_the_second_run_is_told_beside_the_repeat(
+    folders, measuring, capsys, outside, said
+):
+    edited(folders.runs[1], outside_pool=outside)
+    assert measuring.main(argv(folders, "--fake")) == 0
+    repeat = capsys.readouterr().out.split("The two runs of this setup:")[1]
+    assert said in repeat and ("too low" in repeat) is bool(outside)
+    assert json.loads(folders.saved.read_text("utf-8"))["repeat"]["outside_pool"] == outside
+
+
+def test_a_question_without_an_answer_is_a_failure_that_is_saved(
+    folders, measuring, monkeypatch, capsys
+):
+    quick = performance.Times([0.1, 0.1, 0.1], [0.1, 0.1, 0.1], 1)
+    monkeypatch.setattr(measuring, "ask_all", lambda *a: quick)
+    assert measuring.main(argv(folders, "--fake")) == 1
+    assert "1 of the 3 questions got no answer" in capsys.readouterr().out
+    assert json.loads(folders.saved.read_text("utf-8"))["failed"] == 1
 
 
 def test_one_slow_question_misses_the_target(folders, measuring, monkeypatch, capsys):

@@ -22,6 +22,9 @@ class Change(NamedTuple):
 class Repeat(NamedTuple):
     passed: bool
     changes: list[Change]
+    # Passages in the second run's first 5 places that nobody labelled. They count as not relevant,
+    # so its figures may be too low.
+    outside_pool: int
 
 
 def _figures(path: Path, result: ExperimentResult, with_facts: bool) -> dict[str, float]:
@@ -66,4 +69,4 @@ def compare_repeats(first: Path, second: Path, tolerance: float = TOLERANCE) -> 
         relative = abs(b - a) / a if a else (float("inf") if b else 0.0)
         # The margin is for rounding: 0.80 to 0.84 is 5%, and not a hair more.
         changes.append(Change(name, a, b, relative, relative <= tolerance + 1e-9))
-    return Repeat(all(c.passed for c in changes), changes)
+    return Repeat(all(c.passed for c in changes), changes, two.outside_pool)
