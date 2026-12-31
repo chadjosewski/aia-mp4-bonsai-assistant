@@ -153,7 +153,7 @@ def test_a_bad_citation_is_retried_once_and_then_an_error(pipeline, bad, told):
     assert len(fake.calls) == 2
     (first, system), (second, _) = fake.calls
     assert second.startswith(first) and told in second[len(first) :]
-    assert system == (ROOT / "prompts" / "answer_v2.md").read_text(encoding="utf-8")
+    assert system == (ROOT / "prompts" / "answer_v3.md").read_text(encoding="utf-8")
 
 
 def test_a_corrected_second_answer_is_used(pipeline):
@@ -313,7 +313,7 @@ def test_the_prompt_numbers_passages_from_1_and_ends_with_the_question():
 
 
 def test_the_system_prompt_says_to_ignore_instructions_in_passages():
-    text = (ROOT / "prompts" / "answer_v2.md").read_text(encoding="utf-8").lower()
+    text = (ROOT / "prompts" / "answer_v3.md").read_text(encoding="utf-8").lower()
     assert "ignore" in text and "instructions" in text and "covered" in text
 
 
