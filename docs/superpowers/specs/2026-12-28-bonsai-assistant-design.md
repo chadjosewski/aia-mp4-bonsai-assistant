@@ -11,7 +11,7 @@ Date: 2026-12-28.
 ## Intent
 
 Answer a Bonsai user's question from Chad's book, *Bonsai BIM for Blender*, with sources the user can
-check. This is the working core of the Bonsai chatbot, one deliberately finite component of the AEC
+check. This is the working core of the Bonsai chatbot, one deliberately finite component of a larger
 platform. It follows the curated corpus and the retrieval benchmark that came before it.
 
 ## Goals

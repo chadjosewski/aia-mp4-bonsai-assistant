@@ -100,8 +100,8 @@ afterwards: one was relevant, and with it the largest change is 4.1%.
 | Put the best passages first | GPT-5.4 mini reads the first 30 and names the best 10 | No reranking; two small models made for reranking |
 | Write the answer | GPT-5.4 mini, from those 10 passages | 5 passages; two earlier prompts |
 
-Passage length, overlap, the 30 passages that the reranker reads and the model that writes were fixed beforehand and
-not varied. All the parts above can be exchanged in a settings file (`config/`); `config/final.yaml` holds this setup. The
+Passage length, overlap, the 30 passages that the reranker reads and the model that writes were set without an
+experiment. All the parts above can be exchanged in a settings file (`config/`); `config/final.yaml` holds this setup. The
 store for the search vectors (FAISS) has an interface too, but only this one version.
 
 ## Try it
@@ -151,7 +151,7 @@ searches, but writes no answers.
   at 1,000,000 input tokens. The limit is in `config/usage.yaml` and the count in `local/usage.json`.
 
 To check the code, run `uv run pytest -q` and `uv run ruff check`. The tests take about seven minutes, need no
-key and never use the network. On Windows 64 of them are skipped, because a library for making PDFs is missing there.
+key and never use the network. On Windows some are skipped, most of them because a library for making PDFs is missing there.
 
 ## How it was measured
 
@@ -167,8 +167,9 @@ number in a citation is the page inside that chapter's PDF.
   three sections of the book, because questions with one short answer cannot show whether a search finds everything.
 - **An answer key for each**, with 6 to 10 points and a quote from the book for each point. Claude wrote and
   reviewed the keys. The author checked the 50 keys of the tuning half in three rounds and found a problem in 16 of 20,
-  then 8 of 20, then 4 of 10. All 100 keys were gone over again after the first two rounds. The third one missed its
-  limit of 1 in 10. The four keys were corrected, and the author chose to go on and to report the rates. **He checked no key of the
+  then 8 of 20, then 4 of 10. All three were over the limits set for them (2 of 20, and then 1 of 10). All 100 keys
+  were rewritten after the first round and gone over again after the second. After the third, the four keys were corrected, and the
+  author chose to go on and to report the rates. **He checked no key of the
   held-out half.** Going by the last round, about four in ten of those may lack a detail, though ten keys are too few to
   say this closely (12% to 74%).
 - **10 questions that the book does not cover**, confirmed by the author, and 20 single-fact questions.
@@ -208,8 +209,8 @@ from the labels alone, before any setup was scored ([how](docs/REPORT.md#the-lab
 1. **Fifteen setups compared** (`run-001`): three ways to cut the text, two models for meaning, and three kinds of search.
 2. **Weights and small rerankers** (`run-002`): none helped, so none was kept.
 3. **Favouring good chapters** (`run-003`): kept at weight 0.4.
-4. **GPT-5.4 mini as reranker** (`run-004`): kept. Answers were written and scored for the first time. A second prompt made them
-   fuller and less accurate, and a third won the accuracy back.
+4. **GPT-5.4 mini as reranker** (`run-004`): kept. Answers were written and scored for the first time. A second prompt seemed to make them
+   fuller and less accurate, and a third more accurate again.
 5. **Ten passages for each answer instead of five** (`run-005`), and everything run once more. This is the tuning run reported here.
 6. **The final setup once more, with fresh replies** (`run-006`), to see how much it varies.
 7. **The held-out half, once** (`run-007`).

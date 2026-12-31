@@ -38,7 +38,7 @@ changes one part of the setup kept so far, and has its row in [`ITERATION_LOG.md
 was, for comparison.
 
 **Not compared with anything:** passages of 200 tokens (the smaller model reads no more than 256), an overlap of 40, 30 passages
-for the GPT reranker, and GPT-5.4 mini as the model that writes. These were fixed beforehand.
+for the GPT reranker, and GPT-5.4 mini as the model that writes. They were set without an experiment. The 30 passages were chosen after a look at the tuning half, the other three beforehand.
 
 ## Which choice mattered most
 
@@ -51,7 +51,8 @@ a likely reason, but it was not tested. In the best setup, hybrid is ahead of BM
 meaning alone by 0.187 (0.123 to 0.251).
 
 **Why recursive cutting may win.** It is clearly ahead of cutting where the topic changes (+0.102, 0.059 to 0.146). Against equal lengths
-it is clearly ahead only in the setup that won (+0.063, 0.013 to 0.114). With meaning alone, equal lengths did slightly better.
+it is clearly ahead in the setup that won (+0.063, 0.013 to 0.114) and with exact words alone (+0.057, 0.006 to 0.107). With meaning alone, equal
+lengths did slightly better.
 All three ways keep a passage to 200 tokens, since `all-MiniLM-L6-v2` reads no
 more than 256. What differs is where they cut (`results/checks/passage-sizes.json`):
 
@@ -118,10 +119,11 @@ has 8.6 points on average, from 4.0 sections on 3.8 pages (`results/checks/answe
 more closely with the share of the points that the passages held (0.69). For about 15 of the 50 questions no choice of five passages could
 hold every point. So the limit was raised to ten, which hold 80% of the points instead of 65%.
 
-**With ten passages little of that is left** outside the three questions that reach over six pages or more. Yet completeness as a whole
-rose only from 2.84 to 2.92, which may be chance. So neither the spread nor the number of passages explains most of what is missing.
-The model seems to leave out points that it has in front of it. Length is not the reason: its answers have a median of 188 words, and the full
-reference answers 187.
+**With ten passages the number of pages hardly matters any more,** outside the three questions that reach over six pages or more. How many
+points the passages hold still does (correlation 0.47). Yet completeness as a whole rose only from 2.84 to 2.92, which may be chance. For 18
+questions the ten passages held every point, and their answers still averaged only 3.17. So the model leaves out points that it has in front of
+it. A complete answer would fit in the length it writes: its answers have a median of 188 words, and the full reference answers 187 (counted
+from the unpublished keys).
 
 ## Where it fails
 
@@ -184,8 +186,10 @@ answer is scored.
 
 - **Book edition.** The design named v1.4. The author chose the current edition, v1.7.1.
 - **Answer keys** have 6 to 10 points. Planned were 3 to 6.
-- **Missed limits.** The plan for labels under which the targets could not be reached was to write the whole question set anew. Instead, what counts
-  as relevant was narrowed from any point of the key to five core points, with the author's approval.
+- **Two limits were missed, and handled in another way than planned.** The plan was to write all the questions anew if the author found more than 2 of
+  20 wrong, or if a perfect search could not reach the targets. Instead the answer keys were rewritten and the questions kept, 15 of them
+  reworded. And what counts as relevant was narrowed from any point of a key to five core points. The author approved the narrower rule, and going
+  on after the last check of the keys.
 - **Labels.** Planned as a language model's work alone. Two reviewers were added when the model proved too generous.
 - **Two additions to the search** (favouring chapters, the GPT reranker) were not in the plan. The author approved them after
   the planned trials had all been dropped.

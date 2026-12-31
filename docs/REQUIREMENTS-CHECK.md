@@ -29,7 +29,7 @@ margin that may be chance, and not for completeness on its own. A few items are 
 | --- | --- | --- |
 | At least 12 setups compared | Met | 15 in the grid (3 ways to cut × BM25, and 2 models × dense and hybrid), and 8 more in the trials after it (`results/run-005/`) |
 | At least 10 different questions for each | Met | 50 tuning questions for every setup, 50 held-out for the final one |
-| Precision@5, Recall@5, MRR and NDCG@5 from labelled passages | Met | `src/mp4/metrics.py`, checked against examples worked by hand (`tests/test_metrics.py`). The labels are the project's own, made by models and checked in part by the author |
+| Precision@5, Recall@5, MRR and NDCG@5 from labelled passages | Met | `src/mp4/metrics.py`, checked against examples worked by hand (`tests/test_metrics.py`). The labels are the project's own, from text matching and models, and checked in part by the author |
 | Best setup: MRR above 0.70 | **Met** | 0.806 |
 | Best setup: NDCG@5 above 0.75 | **Not met** | 0.659 |
 | Best setup: Recall@5 above 0.80 | **Not met** | 0.613 |
@@ -56,7 +56,7 @@ Drawn with Matplotlib, saved as PNG in `results/charts/`, with titles and the ta
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Every change with its reason, before, after and difference | Met | [`ITERATION_LOG.md`](../ITERATION_LOG.md) for the search, [`ANSWER-LOG.md`](ANSWER-LOG.md) for the answers. Changes that made things worse are in both |
-| Each final choice traces to an experiment | **Met for everything that was varied** | the decision table in [`REPORT.md`](REPORT.md#every-decision-and-its-evidence); `config/final.yaml` lists the trials that led to it. Passage length, overlap, the 30 passages for the reranker and the writing model were fixed beforehand |
+| Each final choice traces to an experiment | **Met for everything that was varied** | the decision table in [`REPORT.md`](REPORT.md#every-decision-and-its-evidence); `config/final.yaml` lists the trials that led to it. Passage length, overlap, the 30 passages for the reranker and the writing model were set without an experiment |
 | A clear winner, explained from the data | **Met in part** | The best setup, recursive cutting with hybrid search, is clearly ahead of meaning alone and narrowly ahead of BM25. Its lead over the next two setups may be chance. The reasons given fit the figures but were not tested |
 
 ## Interfaces
