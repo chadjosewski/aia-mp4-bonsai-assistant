@@ -306,5 +306,6 @@ def test_a_refused_trial_says_how_to_label_it_and_logs_nothing(tmp_path, monkeyp
     assert module.main(argv) == 1
     error = capsys.readouterr().err
     assert "never labelled" in error and "make_labels.py" in error
-    assert re.search(rf"--extend {GRID} --setup \S+ --trials {trials} --reason TEXT", error)
+    grid, tried = re.escape(str(GRID)), re.escape(str(trials))  # a Windows path has backslashes
+    assert re.search(rf"--extend {grid} --setup \S+ --trials {tried} --reason TEXT", error)
     assert not (out / "ITERATION_LOG.md").exists()
