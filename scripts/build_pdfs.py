@@ -31,7 +31,7 @@ from mp4.render import (
 NOTICE = """# Notice
 
 These PDFs are made from *Bonsai for Blender: In Practice* by {author},
-https://github.com/chadjosewski/bonsai-book, version {version}, commit `{commit}`.
+https://bonsai-book.cjosewski.workers.dev/, version {version}, commit `{commit}`.
 
 **Licences.** The book's text is licensed CC BY-NC-SA 4.0. Its code samples, and the
 Reference's settings tables that quote Bonsai's source, are GPL-3.0-or-later. These PDFs are a derivative of

@@ -1,7 +1,7 @@
 # Notice
 
 These PDFs are made from *Bonsai for Blender: In Practice* by Chad Josewski and contributors,
-https://github.com/chadjosewski/bonsai-book, version v1.7.1, commit `3934fc0bed8fc29bc390af438305140b64483c5d`.
+https://bonsai-book.cjosewski.workers.dev/, version v1.7.1, commit `3934fc0bed8fc29bc390af438305140b64483c5d`.
 
 **Licences.** The book's text is licensed CC BY-NC-SA 4.0. Its code samples, and the
 Reference's settings tables that quote Bonsai's source, are GPL-3.0-or-later. These PDFs are a derivative of
