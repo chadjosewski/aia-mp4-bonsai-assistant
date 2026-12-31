@@ -1,0 +1,1175 @@
+{
+  "setup": "recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini",
+  "config": {
+    "chunker": {
+      "kind": "recursive",
+      "size": 200,
+      "overlap": 40
+    },
+    "embedder": {
+      "model": "all-MiniLM-L6-v2"
+    },
+    "retriever": {
+      "kind": "hybrid",
+      "alpha": 0.5,
+      "document_weight": 0.4
+    },
+    "reranker": {
+      "model": "gpt-5.4-mini",
+      "pool": 30
+    },
+    "llm": {
+      "model": "gpt-5.4-mini",
+      "base_url": null,
+      "api_key_env": "OPENAI_API_KEY"
+    },
+    "top_k": 5
+  },
+  "asked": "not_covered",
+  "made_from": {
+    "settings": "e2aff917d8f39739b06e94ad2edf31220d1b1968ea49433622c82ac42032153a",
+    "index": "8201d217458707d85d433daf40121f31b270296da45e359762c8750e9c523097",
+    "models": "real",
+    "reranking": "rerank_v1.md 52eb6e07f145cced1ebeb51f6abe0118b0c7d0fad9311224f9e9ce9ac0c4410d",
+    "prompt": "answer_v3.md dfce6aaae180165cc49297d195601232797c98a71e8d578778d86004ba8195fa",
+    "message": "33aa6fe351c50047699a8db9b5c382757476ca1ffc0bcc5beba6292c8375ab57",
+    "reply": "4cc30ab28a29f0aaecb664d15501ea7009c0a629409ed4799d34001337c399fc",
+    "server": "OpenAI",
+    "model": "gpt-5.4-mini"
+  },
+  "expected": 30,
+  "answers": [
+    {
+      "id": "n01",
+      "repeat": 1,
+      "question": "54f2b0d520529520a6aee97c88ddfa0e8fcc2c2f72600d72f98373c8c4e142eb",
+      "error": null,
+      "answer": "I found nothing on baking a fluid simulation in Blender.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "2333766a-68a4-5dbf-ade9-e21d8308a6a4",
+          "page_number": 5,
+          "text": "7bfc69487f33743076819303954dc7263b7e3d89572b2233ee75ad1aefa8c61b"
+        },
+        {
+          "chunk_id": "eb9b40d5-1ee8-578d-8c72-1811d069695a",
+          "page_number": 1,
+          "text": "b1bb6051f73b9354ada5220e76a655fce573be4269cb92900dd2947847cf4710"
+        },
+        {
+          "chunk_id": "e19eb075-1ad8-5c37-8fe8-f4620dd2effb",
+          "page_number": 6,
+          "text": "28dd890b1fc2e002b51f3553d3448200e96b47a7f2b24e039ff0fad05674c1c7"
+        },
+        {
+          "chunk_id": "e8c9cd65-f365-5f02-bcab-c77eef13a2e4",
+          "page_number": 2,
+          "text": "ad62d02aebc2dbb8a5dc9d05ce1b654a7fc2deeb5c45b48ef60be656112f7d3d"
+        },
+        {
+          "chunk_id": "c4e9b7b4-da53-5731-8e51-35a43c169817",
+          "page_number": 1,
+          "text": "85f2d140cad39ab6e9db0117d9ae22dd3e68589023093eeb8f424f5d7b73b6db"
+        }
+      ],
+      "latency_s": 2.460353899999973
+    },
+    {
+      "id": "n01",
+      "repeat": 2,
+      "question": "54f2b0d520529520a6aee97c88ddfa0e8fcc2c2f72600d72f98373c8c4e142eb",
+      "error": null,
+      "answer": "I found nothing on baking a fluid simulation in Blender.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "2333766a-68a4-5dbf-ade9-e21d8308a6a4",
+          "page_number": 5,
+          "text": "7bfc69487f33743076819303954dc7263b7e3d89572b2233ee75ad1aefa8c61b"
+        },
+        {
+          "chunk_id": "e19eb075-1ad8-5c37-8fe8-f4620dd2effb",
+          "page_number": 6,
+          "text": "28dd890b1fc2e002b51f3553d3448200e96b47a7f2b24e039ff0fad05674c1c7"
+        },
+        {
+          "chunk_id": "e8c9cd65-f365-5f02-bcab-c77eef13a2e4",
+          "page_number": 2,
+          "text": "ad62d02aebc2dbb8a5dc9d05ce1b654a7fc2deeb5c45b48ef60be656112f7d3d"
+        },
+        {
+          "chunk_id": "31cbe471-e594-5ddd-b120-591e54292276",
+          "page_number": 2,
+          "text": "4a65248b55bc13679be404c5b76a7e6ecf3e23b82d71943240d73352d7fa8119"
+        },
+        {
+          "chunk_id": "c4e9b7b4-da53-5731-8e51-35a43c169817",
+          "page_number": 1,
+          "text": "85f2d140cad39ab6e9db0117d9ae22dd3e68589023093eeb8f424f5d7b73b6db"
+        }
+      ],
+      "latency_s": 1.8970769999996264
+    },
+    {
+      "id": "n01",
+      "repeat": 3,
+      "question": "54f2b0d520529520a6aee97c88ddfa0e8fcc2c2f72600d72f98373c8c4e142eb",
+      "error": null,
+      "answer": "I found nothing on baking a fluid simulation in Blender.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "2333766a-68a4-5dbf-ade9-e21d8308a6a4",
+          "page_number": 5,
+          "text": "7bfc69487f33743076819303954dc7263b7e3d89572b2233ee75ad1aefa8c61b"
+        },
+        {
+          "chunk_id": "eb9b40d5-1ee8-578d-8c72-1811d069695a",
+          "page_number": 1,
+          "text": "b1bb6051f73b9354ada5220e76a655fce573be4269cb92900dd2947847cf4710"
+        },
+        {
+          "chunk_id": "31cbe471-e594-5ddd-b120-591e54292276",
+          "page_number": 2,
+          "text": "4a65248b55bc13679be404c5b76a7e6ecf3e23b82d71943240d73352d7fa8119"
+        },
+        {
+          "chunk_id": "e8c9cd65-f365-5f02-bcab-c77eef13a2e4",
+          "page_number": 2,
+          "text": "ad62d02aebc2dbb8a5dc9d05ce1b654a7fc2deeb5c45b48ef60be656112f7d3d"
+        },
+        {
+          "chunk_id": "c4e9b7b4-da53-5731-8e51-35a43c169817",
+          "page_number": 1,
+          "text": "85f2d140cad39ab6e9db0117d9ae22dd3e68589023093eeb8f424f5d7b73b6db"
+        }
+      ],
+      "latency_s": 1.6713867999997092
+    },
+    {
+      "id": "n02",
+      "repeat": 1,
+      "question": "89ff6f5f331fdffe60bcf45c9f87f1788347e330a2845fe15617fe2805effedf",
+      "error": null,
+      "answer": "I found nothing on walking through a Bonsai model in a virtual reality headset.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "715a7601-ddaa-575d-a1d8-6f56c187b252",
+          "page_number": 13,
+          "text": "9f1afa3b6fe99b3571dd3b669c465c9aca0719a72da51c8a5c988b8f5ac8b56e"
+        },
+        {
+          "chunk_id": "1ef9992b-8f9d-58d2-a284-102a67f9e757",
+          "page_number": 9,
+          "text": "d9c768d758793fd2d0f03b4cecc0ac28784d35bbc0b722cbc6b650ad72ee1680"
+        },
+        {
+          "chunk_id": "e033ad58-e35e-5038-be22-ba3ab404fe0a",
+          "page_number": 15,
+          "text": "c2bf2fbfc6256d9df654e7eb010d49b9b481727944776bb1ac07582c05ea5640"
+        },
+        {
+          "chunk_id": "d17684c1-8560-5062-8e47-b129f46c3990",
+          "page_number": 14,
+          "text": "3c45fbd0c4dd9e45a52b26c36b3457d97c52d46dc1ca2e13d6a4da1c9d0b8cf4"
+        },
+        {
+          "chunk_id": "e5fab90e-6d21-5297-bd46-abf5045908fe",
+          "page_number": 21,
+          "text": "332bb855dfc5c77f1381ec86a009f2575da99e92bff7b522a25c52b119014ada"
+        }
+      ],
+      "latency_s": 1.7426270999994813
+    },
+    {
+      "id": "n02",
+      "repeat": 2,
+      "question": "89ff6f5f331fdffe60bcf45c9f87f1788347e330a2845fe15617fe2805effedf",
+      "error": null,
+      "answer": "I found nothing on walking through a Bonsai model in a virtual reality headset.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "715a7601-ddaa-575d-a1d8-6f56c187b252",
+          "page_number": 13,
+          "text": "9f1afa3b6fe99b3571dd3b669c465c9aca0719a72da51c8a5c988b8f5ac8b56e"
+        },
+        {
+          "chunk_id": "1ef9992b-8f9d-58d2-a284-102a67f9e757",
+          "page_number": 9,
+          "text": "d9c768d758793fd2d0f03b4cecc0ac28784d35bbc0b722cbc6b650ad72ee1680"
+        },
+        {
+          "chunk_id": "d17684c1-8560-5062-8e47-b129f46c3990",
+          "page_number": 14,
+          "text": "3c45fbd0c4dd9e45a52b26c36b3457d97c52d46dc1ca2e13d6a4da1c9d0b8cf4"
+        },
+        {
+          "chunk_id": "e033ad58-e35e-5038-be22-ba3ab404fe0a",
+          "page_number": 15,
+          "text": "c2bf2fbfc6256d9df654e7eb010d49b9b481727944776bb1ac07582c05ea5640"
+        },
+        {
+          "chunk_id": "fe82b992-fd00-58b0-b19c-f5f2afeec1ba",
+          "page_number": 1,
+          "text": "309e2577e3ca4a12b0682d736bd670bb14cf18670f29c50b8b39a116314d871a"
+        }
+      ],
+      "latency_s": 1.6062050000000454
+    },
+    {
+      "id": "n02",
+      "repeat": 3,
+      "question": "89ff6f5f331fdffe60bcf45c9f87f1788347e330a2845fe15617fe2805effedf",
+      "error": null,
+      "answer": "I found nothing on walking through a Bonsai model in a virtual reality headset.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "715a7601-ddaa-575d-a1d8-6f56c187b252",
+          "page_number": 13,
+          "text": "9f1afa3b6fe99b3571dd3b669c465c9aca0719a72da51c8a5c988b8f5ac8b56e"
+        },
+        {
+          "chunk_id": "1ef9992b-8f9d-58d2-a284-102a67f9e757",
+          "page_number": 9,
+          "text": "d9c768d758793fd2d0f03b4cecc0ac28784d35bbc0b722cbc6b650ad72ee1680"
+        },
+        {
+          "chunk_id": "e033ad58-e35e-5038-be22-ba3ab404fe0a",
+          "page_number": 15,
+          "text": "c2bf2fbfc6256d9df654e7eb010d49b9b481727944776bb1ac07582c05ea5640"
+        },
+        {
+          "chunk_id": "d17684c1-8560-5062-8e47-b129f46c3990",
+          "page_number": 14,
+          "text": "3c45fbd0c4dd9e45a52b26c36b3457d97c52d46dc1ca2e13d6a4da1c9d0b8cf4"
+        },
+        {
+          "chunk_id": "fe82b992-fd00-58b0-b19c-f5f2afeec1ba",
+          "page_number": 1,
+          "text": "309e2577e3ca4a12b0682d736bd670bb14cf18670f29c50b8b39a116314d871a"
+        }
+      ],
+      "latency_s": 1.9589599000000817
+    },
+    {
+      "id": "n03",
+      "repeat": 1,
+      "question": "5cef00f15b498ef907ac8581555e6ed122a3d4eca391285e9fdc8ad75b78e751",
+      "error": null,
+      "answer": "I found nothing on sending a Bonsai model to Enscape or Lumion for real-time rendering. The passages only say to import into a new, empty Blender file, save that as a `.blend`, and append its objects where needed, and that the reference model is IFC4 for tools like Revit, Archicad, Tekla, Vectorworks, Allplan and Solibri. They also say to open and save the model with `Open IFC Project` and `Save IFC Project`, and not to use a `.blend` as the model except for Blender-side setup such as a rendering scene.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "0988ff9f-ab8e-5e21-9ae9-129547dda0b8",
+          "page_number": 3,
+          "text": "5170a670b212c79994fb2180ac606b1e877d58230bb7aae719d1f32edeb2ec25"
+        },
+        {
+          "chunk_id": "3b634276-32e0-57ea-93a0-1f6e67b04c41",
+          "page_number": 2,
+          "text": "bf7ad971268265b35fc23a58264bb1d5f7c2ec2651cea1c83e5a4cbde4eb8468"
+        },
+        {
+          "chunk_id": "eb078761-f0e6-56dc-a826-a2c69ae11b34",
+          "page_number": 4,
+          "text": "e68a4929359b5f873f63a10b9b79703504f44b4710afe70592a71ed0ab5a3fdf"
+        },
+        {
+          "chunk_id": "b8a3725e-6db6-5c5d-b969-9a4c12a9ede2",
+          "page_number": 4,
+          "text": "bc78e18aa7a1cfc60ecd140504675b35c6dc1d0fb92248be3167368a689663a9"
+        },
+        {
+          "chunk_id": "bb932e6a-409c-58ea-8d8e-a3e767803dd0",
+          "page_number": 1,
+          "text": "b22cdb5d75df5575e8168cbf6d26ffcabaa5252d52e4a32cd24b83ae9cc57de7"
+        }
+      ],
+      "latency_s": 1.9497308999998495
+    },
+    {
+      "id": "n03",
+      "repeat": 2,
+      "question": "5cef00f15b498ef907ac8581555e6ed122a3d4eca391285e9fdc8ad75b78e751",
+      "error": null,
+      "answer": "Use the desktop Viewer for anyone who can install a program, and send a PDF of the drawings to anyone who can’t. The passages do not give a specific workflow for Enscape or Lumion, only that the IFC is the reference model to send to other tools and that Revit, Archicad, Tekla, Vectorworks, Allplan and Solibri all read IFC4 Reference View files. [5][3]\n\nIf you are exporting from Bonsai for another tool, send the IFC4 reference model rather than a .blend file, because the IFC is the single source of truth and a .blend should be used only for Blender-side setup. [3][4]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 5,
+          "chunk_id": "f4cb0183-7948-57ce-8661-002a1af38616",
+          "source": "007-bonsai-viewer-and-browser-based-review.pdf",
+          "page_number": 14,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 3,
+          "chunk_id": "3b634276-32e0-57ea-93a0-1f6e67b04c41",
+          "source": "049-exchanging-and-checking-ifc-files.pdf",
+          "page_number": 2,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "eb078761-f0e6-56dc-a826-a2c69ae11b34",
+          "source": "005-your-first-native-ifc-project.pdf",
+          "page_number": 4,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "8e5d6870-7e4c-520d-99a9-bb3b1d1ad2e7",
+          "page_number": 4,
+          "text": "cd7f46621e4823bb629249641ddfa955beb358a67fc8c592ad427ae41ed1a756"
+        },
+        {
+          "chunk_id": "0988ff9f-ab8e-5e21-9ae9-129547dda0b8",
+          "page_number": 3,
+          "text": "5170a670b212c79994fb2180ac606b1e877d58230bb7aae719d1f32edeb2ec25"
+        },
+        {
+          "chunk_id": "3b634276-32e0-57ea-93a0-1f6e67b04c41",
+          "page_number": 2,
+          "text": "bf7ad971268265b35fc23a58264bb1d5f7c2ec2651cea1c83e5a4cbde4eb8468"
+        },
+        {
+          "chunk_id": "eb078761-f0e6-56dc-a826-a2c69ae11b34",
+          "page_number": 4,
+          "text": "e68a4929359b5f873f63a10b9b79703504f44b4710afe70592a71ed0ab5a3fdf"
+        },
+        {
+          "chunk_id": "f4cb0183-7948-57ce-8661-002a1af38616",
+          "page_number": 14,
+          "text": "7dade4548d95011dc53448e88f126d5a44e037ec8ac960867ca318ef8f5e62de"
+        }
+      ],
+      "latency_s": 2.143823700000212
+    },
+    {
+      "id": "n03",
+      "repeat": 3,
+      "question": "5cef00f15b498ef907ac8581555e6ed122a3d4eca391285e9fdc8ad75b78e751",
+      "error": null,
+      "answer": "I found nothing on sending a Bonsai model to Enscape or Lumion for real-time rendering.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "3b634276-32e0-57ea-93a0-1f6e67b04c41",
+          "page_number": 2,
+          "text": "bf7ad971268265b35fc23a58264bb1d5f7c2ec2651cea1c83e5a4cbde4eb8468"
+        },
+        {
+          "chunk_id": "eb078761-f0e6-56dc-a826-a2c69ae11b34",
+          "page_number": 4,
+          "text": "e68a4929359b5f873f63a10b9b79703504f44b4710afe70592a71ed0ab5a3fdf"
+        },
+        {
+          "chunk_id": "0988ff9f-ab8e-5e21-9ae9-129547dda0b8",
+          "page_number": 3,
+          "text": "5170a670b212c79994fb2180ac606b1e877d58230bb7aae719d1f32edeb2ec25"
+        },
+        {
+          "chunk_id": "8e5d6870-7e4c-520d-99a9-bb3b1d1ad2e7",
+          "page_number": 4,
+          "text": "cd7f46621e4823bb629249641ddfa955beb358a67fc8c592ad427ae41ed1a756"
+        },
+        {
+          "chunk_id": "b8a3725e-6db6-5c5d-b969-9a4c12a9ede2",
+          "page_number": 4,
+          "text": "bc78e18aa7a1cfc60ecd140504675b35c6dc1d0fb92248be3167368a689663a9"
+        }
+      ],
+      "latency_s": 1.7395183999997244
+    },
+    {
+      "id": "n04",
+      "repeat": 1,
+      "question": "bd77291a939c10219366a7d2f7c69fce9dfeb52633546927baec263ecc59a4c5",
+      "error": null,
+      "answer": "I found nothing on running an annual energy simulation in EnergyPlus.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "2f319359-f010-50e0-b604-c653579d854e",
+          "page_number": 1,
+          "text": "2a0b949579692e2ba9927ed037c8dd495b2b014460c3f4fb7c530195099bd488"
+        },
+        {
+          "chunk_id": "903f19ec-82fc-50d1-98c0-c0fa9ae2eaaa",
+          "page_number": 5,
+          "text": "d286850c471b74fdfdfbe5ef2cbc4988c5e217f020a636dda67ac47d49ec056b"
+        },
+        {
+          "chunk_id": "faa8d14a-abe3-5690-9b44-d38a9a313528",
+          "page_number": 2,
+          "text": "e8b66ca54a5549d979d957a0e0295f34872839ddcaa2d8323bc12538c8c360b0"
+        },
+        {
+          "chunk_id": "03258e58-bb8d-5461-9bd5-2d1a3305f25d",
+          "page_number": 1,
+          "text": "701ea06ed48a23d19f2aeab3751249a4f79c2a53a3e4ee44bfd3e9c50931e3cf"
+        },
+        {
+          "chunk_id": "c41d8470-da21-59ab-ac61-bc81e282f408",
+          "page_number": 1,
+          "text": "0c2b0778eb500102c71fc3dbd4d6f9b8680f2aca628c9b234a0fc1d1f8973d64"
+        }
+      ],
+      "latency_s": 1.7096907000004649
+    },
+    {
+      "id": "n04",
+      "repeat": 2,
+      "question": "bd77291a939c10219366a7d2f7c69fce9dfeb52633546927baec263ecc59a4c5",
+      "error": null,
+      "answer": "I found nothing on running an annual energy simulation in EnergyPlus for an IFC model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "2f319359-f010-50e0-b604-c653579d854e",
+          "page_number": 1,
+          "text": "2a0b949579692e2ba9927ed037c8dd495b2b014460c3f4fb7c530195099bd488"
+        },
+        {
+          "chunk_id": "03258e58-bb8d-5461-9bd5-2d1a3305f25d",
+          "page_number": 1,
+          "text": "701ea06ed48a23d19f2aeab3751249a4f79c2a53a3e4ee44bfd3e9c50931e3cf"
+        },
+        {
+          "chunk_id": "903f19ec-82fc-50d1-98c0-c0fa9ae2eaaa",
+          "page_number": 5,
+          "text": "d286850c471b74fdfdfbe5ef2cbc4988c5e217f020a636dda67ac47d49ec056b"
+        },
+        {
+          "chunk_id": "7a485cc2-6f5a-54bb-888d-ad6ee8950ff1",
+          "page_number": 1,
+          "text": "2d755e8b26d5e6edf7ff28b8157ac3a68fc27966022ebb9ea17c56c2eddaf307"
+        },
+        {
+          "chunk_id": "faa8d14a-abe3-5690-9b44-d38a9a313528",
+          "page_number": 2,
+          "text": "e8b66ca54a5549d979d957a0e0295f34872839ddcaa2d8323bc12538c8c360b0"
+        }
+      ],
+      "latency_s": 1.64272979999987
+    },
+    {
+      "id": "n04",
+      "repeat": 3,
+      "question": "bd77291a939c10219366a7d2f7c69fce9dfeb52633546927baec263ecc59a4c5",
+      "error": null,
+      "answer": "I found nothing on running an annual energy simulation in EnergyPlus for an IFC model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "03258e58-bb8d-5461-9bd5-2d1a3305f25d",
+          "page_number": 1,
+          "text": "701ea06ed48a23d19f2aeab3751249a4f79c2a53a3e4ee44bfd3e9c50931e3cf"
+        },
+        {
+          "chunk_id": "903f19ec-82fc-50d1-98c0-c0fa9ae2eaaa",
+          "page_number": 5,
+          "text": "d286850c471b74fdfdfbe5ef2cbc4988c5e217f020a636dda67ac47d49ec056b"
+        },
+        {
+          "chunk_id": "faa8d14a-abe3-5690-9b44-d38a9a313528",
+          "page_number": 2,
+          "text": "e8b66ca54a5549d979d957a0e0295f34872839ddcaa2d8323bc12538c8c360b0"
+        },
+        {
+          "chunk_id": "7a485cc2-6f5a-54bb-888d-ad6ee8950ff1",
+          "page_number": 1,
+          "text": "2d755e8b26d5e6edf7ff28b8157ac3a68fc27966022ebb9ea17c56c2eddaf307"
+        },
+        {
+          "chunk_id": "8f25be09-251f-5dab-ab84-4d10602847dd",
+          "page_number": 7,
+          "text": "6a3353de3959be05a48fc3662d8ad2e4427c162e979b0f2404da5c3e8769723a"
+        }
+      ],
+      "latency_s": 3.624758799999654
+    },
+    {
+      "id": "n05",
+      "repeat": 1,
+      "question": "d127f49d03cf7f7c8b16141bfd249ee4b0b1de8baa6b2965f296911adc5759be",
+      "error": null,
+      "answer": "I found nothing on working out LEED points from an IFC model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "4941190f-49d6-5c48-ae87-e15c97f37fdd",
+          "page_number": 6,
+          "text": "c6f3e1d0d3b65de86e9bfa11ef08d04108ceaa7a7baf7e0d597c169ee631eab0"
+        },
+        {
+          "chunk_id": "344e858c-6937-5de0-bbb1-63cdcac883a3",
+          "page_number": 2,
+          "text": "06390b1d97b8178980a39dd83ac879c98246eae514d3c9cbbbcf5720a7ebb4fd"
+        },
+        {
+          "chunk_id": "64ba373d-0002-5de7-83cd-b7a7a3406e82",
+          "page_number": 3,
+          "text": "5b723d734dced6cf47dc20a066ce9383e20e3fb252b53d2a89949e801f716ac0"
+        },
+        {
+          "chunk_id": "1126008b-7e9b-5459-9571-2b4182b791c1",
+          "page_number": 8,
+          "text": "6dcd1786ce28ffd636647bac2808f996e6efff14a233b1c3e8f3338d9329261b"
+        },
+        {
+          "chunk_id": "60e8f29c-8464-5fe2-b2bd-b9c8fc6690c9",
+          "page_number": 8,
+          "text": "70d448854d856fce011e900f1df23ee77d969655b01f0031499af914931b2375"
+        }
+      ],
+      "latency_s": 1.845296800000142
+    },
+    {
+      "id": "n05",
+      "repeat": 2,
+      "question": "d127f49d03cf7f7c8b16141bfd249ee4b0b1de8baa6b2965f296911adc5759be",
+      "error": null,
+      "answer": "I found nothing on how to work out LEED points for a building from its IFC model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "344e858c-6937-5de0-bbb1-63cdcac883a3",
+          "page_number": 2,
+          "text": "06390b1d97b8178980a39dd83ac879c98246eae514d3c9cbbbcf5720a7ebb4fd"
+        },
+        {
+          "chunk_id": "64ba373d-0002-5de7-83cd-b7a7a3406e82",
+          "page_number": 3,
+          "text": "5b723d734dced6cf47dc20a066ce9383e20e3fb252b53d2a89949e801f716ac0"
+        },
+        {
+          "chunk_id": "b558bf52-d06d-5551-b69f-4bc3948a3f5c",
+          "page_number": 1,
+          "text": "ee1d97f95da6fa713d180ee1eaa06a2d3aa01cd49c188da3d4546fd1b0c04335"
+        },
+        {
+          "chunk_id": "4941190f-49d6-5c48-ae87-e15c97f37fdd",
+          "page_number": 6,
+          "text": "c6f3e1d0d3b65de86e9bfa11ef08d04108ceaa7a7baf7e0d597c169ee631eab0"
+        },
+        {
+          "chunk_id": "6300ae41-eb1a-59d6-a3cc-bb009615792a",
+          "page_number": 3,
+          "text": "f865340d48f637fed16add3901d1ab2e7dc98eb53f262930a47f328e633ec56d"
+        }
+      ],
+      "latency_s": 1.9498843000001216
+    },
+    {
+      "id": "n05",
+      "repeat": 3,
+      "question": "d127f49d03cf7f7c8b16141bfd249ee4b0b1de8baa6b2965f296911adc5759be",
+      "error": null,
+      "answer": "I found nothing on working out LEED points for a building from its IFC model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "60e8f29c-8464-5fe2-b2bd-b9c8fc6690c9",
+          "page_number": 8,
+          "text": "70d448854d856fce011e900f1df23ee77d969655b01f0031499af914931b2375"
+        },
+        {
+          "chunk_id": "4941190f-49d6-5c48-ae87-e15c97f37fdd",
+          "page_number": 6,
+          "text": "c6f3e1d0d3b65de86e9bfa11ef08d04108ceaa7a7baf7e0d597c169ee631eab0"
+        },
+        {
+          "chunk_id": "344e858c-6937-5de0-bbb1-63cdcac883a3",
+          "page_number": 2,
+          "text": "06390b1d97b8178980a39dd83ac879c98246eae514d3c9cbbbcf5720a7ebb4fd"
+        },
+        {
+          "chunk_id": "64ba373d-0002-5de7-83cd-b7a7a3406e82",
+          "page_number": 3,
+          "text": "5b723d734dced6cf47dc20a066ce9383e20e3fb252b53d2a89949e801f716ac0"
+        },
+        {
+          "chunk_id": "1126008b-7e9b-5459-9571-2b4182b791c1",
+          "page_number": 8,
+          "text": "6dcd1786ce28ffd636647bac2808f996e6efff14a233b1c3e8f3338d9329261b"
+        }
+      ],
+      "latency_s": 1.6571435000005295
+    },
+    {
+      "id": "n06",
+      "repeat": 1,
+      "question": "f1b4203be8fda0c2f64217190556ef5355802654312ba9300d41460fb8040328",
+      "error": null,
+      "answer": "I found nothing on simulating wind load on a facade with CFD from Bonsai.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "693f46e9-9cdc-5345-a607-74ca7f84c54a",
+          "page_number": 1,
+          "text": "1d55e91b546de0273a2a4fcbf546ab555fa1d90d3524abaf5d28479751aa1f30"
+        },
+        {
+          "chunk_id": "b558bf52-d06d-5551-b69f-4bc3948a3f5c",
+          "page_number": 1,
+          "text": "ee1d97f95da6fa713d180ee1eaa06a2d3aa01cd49c188da3d4546fd1b0c04335"
+        },
+        {
+          "chunk_id": "632afb48-7522-5f7d-a68f-5f6b24aaf68b",
+          "page_number": 2,
+          "text": "69460afcf1db567c4274f66f1243467f23de515a00e6911fc56038b198799266"
+        },
+        {
+          "chunk_id": "bef94f25-b5c3-5036-b51d-583cfff6f5e7",
+          "page_number": 4,
+          "text": "31d02642cf691e865cfda475b288137a19ef70e1cdfeba9490ca4d2de178c298"
+        },
+        {
+          "chunk_id": "f2ccd392-feef-5093-9b5b-cac430fa003b",
+          "page_number": 4,
+          "text": "0bf98d4b7f04a7186d4283b1f02228f7942bd591b2238384913559ff00af06d4"
+        }
+      ],
+      "latency_s": 1.7370106999997006
+    },
+    {
+      "id": "n06",
+      "repeat": 2,
+      "question": "f1b4203be8fda0c2f64217190556ef5355802654312ba9300d41460fb8040328",
+      "error": null,
+      "answer": "I found nothing on simulating wind load on a facade with CFD from Bonsai.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "693f46e9-9cdc-5345-a607-74ca7f84c54a",
+          "page_number": 1,
+          "text": "1d55e91b546de0273a2a4fcbf546ab555fa1d90d3524abaf5d28479751aa1f30"
+        },
+        {
+          "chunk_id": "b558bf52-d06d-5551-b69f-4bc3948a3f5c",
+          "page_number": 1,
+          "text": "ee1d97f95da6fa713d180ee1eaa06a2d3aa01cd49c188da3d4546fd1b0c04335"
+        },
+        {
+          "chunk_id": "bef94f25-b5c3-5036-b51d-583cfff6f5e7",
+          "page_number": 4,
+          "text": "31d02642cf691e865cfda475b288137a19ef70e1cdfeba9490ca4d2de178c298"
+        },
+        {
+          "chunk_id": "f2ccd392-feef-5093-9b5b-cac430fa003b",
+          "page_number": 4,
+          "text": "0bf98d4b7f04a7186d4283b1f02228f7942bd591b2238384913559ff00af06d4"
+        },
+        {
+          "chunk_id": "b8b5464a-7133-5476-83f3-a0028a9e199b",
+          "page_number": 6,
+          "text": "f2dda83f7292a7bb7ba181bd6d357de006546b2031d5a0075b0ca5094eda5d1f"
+        }
+      ],
+      "latency_s": 2.0999971000001096
+    },
+    {
+      "id": "n06",
+      "repeat": 3,
+      "question": "f1b4203be8fda0c2f64217190556ef5355802654312ba9300d41460fb8040328",
+      "error": null,
+      "answer": "I found nothing on simulating wind load on a facade with CFD from Bonsai.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "693f46e9-9cdc-5345-a607-74ca7f84c54a",
+          "page_number": 1,
+          "text": "1d55e91b546de0273a2a4fcbf546ab555fa1d90d3524abaf5d28479751aa1f30"
+        },
+        {
+          "chunk_id": "b8b5464a-7133-5476-83f3-a0028a9e199b",
+          "page_number": 6,
+          "text": "f2dda83f7292a7bb7ba181bd6d357de006546b2031d5a0075b0ca5094eda5d1f"
+        },
+        {
+          "chunk_id": "e7653d67-e43f-59ef-b185-fc7a2fb05d0e",
+          "page_number": 1,
+          "text": "27c7dbb6757f55102674fb04160ae1a6e3b75dc83442e97740bec35cc8bd3d5e"
+        },
+        {
+          "chunk_id": "b558bf52-d06d-5551-b69f-4bc3948a3f5c",
+          "page_number": 1,
+          "text": "ee1d97f95da6fa713d180ee1eaa06a2d3aa01cd49c188da3d4546fd1b0c04335"
+        },
+        {
+          "chunk_id": "bef94f25-b5c3-5036-b51d-583cfff6f5e7",
+          "page_number": 4,
+          "text": "31d02642cf691e865cfda475b288137a19ef70e1cdfeba9490ca4d2de178c298"
+        }
+      ],
+      "latency_s": 5.02368320000005
+    },
+    {
+      "id": "n07",
+      "repeat": 1,
+      "question": "cab8d3cacae01b1a0eb3df76e58a11404e946cf3c0bb53af009763a7e46c9363",
+      "error": null,
+      "answer": "I found nothing on simulating how long people take to evacuate a building modelled in Bonsai.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "7122c3ee-9070-5145-9274-bd270a23aed1",
+          "page_number": 1,
+          "text": "fc38ec7b1e0b57c8557a907da7b0f9d1afab4b5d8d8e84205fb50e997c6e9cb7"
+        },
+        {
+          "chunk_id": "5cfe9720-5c8c-5547-9690-c67abdb63a32",
+          "page_number": 2,
+          "text": "a4cfa257e87705fcee919fbf6e3c63154af5e6d04be54f20c25cea34fb630af5"
+        },
+        {
+          "chunk_id": "40bd7189-6b79-5929-84c2-c8a8082b543f",
+          "page_number": 1,
+          "text": "f5e8430dc39737e1f214f6d34bf743323e13240ad07e4ca381a5143a4340d417"
+        },
+        {
+          "chunk_id": "47090a8e-c3d7-598f-924d-5ddd8307ae2b",
+          "page_number": 1,
+          "text": "d49f46358176c9f199052ce7ac74a4a286d43591a0b96f851a741b4bfde13ccf"
+        },
+        {
+          "chunk_id": "fe82b992-fd00-58b0-b19c-f5f2afeec1ba",
+          "page_number": 1,
+          "text": "309e2577e3ca4a12b0682d736bd670bb14cf18670f29c50b8b39a116314d871a"
+        }
+      ],
+      "latency_s": 3.163495800000419
+    },
+    {
+      "id": "n07",
+      "repeat": 2,
+      "question": "cab8d3cacae01b1a0eb3df76e58a11404e946cf3c0bb53af009763a7e46c9363",
+      "error": null,
+      "answer": "I found nothing on simulating how long people take to evacuate a building modelled in Bonsai.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "7122c3ee-9070-5145-9274-bd270a23aed1",
+          "page_number": 1,
+          "text": "fc38ec7b1e0b57c8557a907da7b0f9d1afab4b5d8d8e84205fb50e997c6e9cb7"
+        },
+        {
+          "chunk_id": "47090a8e-c3d7-598f-924d-5ddd8307ae2b",
+          "page_number": 1,
+          "text": "d49f46358176c9f199052ce7ac74a4a286d43591a0b96f851a741b4bfde13ccf"
+        },
+        {
+          "chunk_id": "40bd7189-6b79-5929-84c2-c8a8082b543f",
+          "page_number": 1,
+          "text": "f5e8430dc39737e1f214f6d34bf743323e13240ad07e4ca381a5143a4340d417"
+        },
+        {
+          "chunk_id": "5cfe9720-5c8c-5547-9690-c67abdb63a32",
+          "page_number": 2,
+          "text": "a4cfa257e87705fcee919fbf6e3c63154af5e6d04be54f20c25cea34fb630af5"
+        },
+        {
+          "chunk_id": "9ad66a76-1554-527d-8346-9b3717aee7b5",
+          "page_number": 1,
+          "text": "828baed13462d24a54b35931b6057156a9ece4b7309965b7545de5caee8c2125"
+        }
+      ],
+      "latency_s": 1.9628860000002533
+    },
+    {
+      "id": "n07",
+      "repeat": 3,
+      "question": "cab8d3cacae01b1a0eb3df76e58a11404e946cf3c0bb53af009763a7e46c9363",
+      "error": null,
+      "answer": "I found nothing on simulating how long people take to evacuate a building modelled in Bonsai.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "7122c3ee-9070-5145-9274-bd270a23aed1",
+          "page_number": 1,
+          "text": "fc38ec7b1e0b57c8557a907da7b0f9d1afab4b5d8d8e84205fb50e997c6e9cb7"
+        },
+        {
+          "chunk_id": "5cfe9720-5c8c-5547-9690-c67abdb63a32",
+          "page_number": 2,
+          "text": "a4cfa257e87705fcee919fbf6e3c63154af5e6d04be54f20c25cea34fb630af5"
+        },
+        {
+          "chunk_id": "9ad66a76-1554-527d-8346-9b3717aee7b5",
+          "page_number": 1,
+          "text": "828baed13462d24a54b35931b6057156a9ece4b7309965b7545de5caee8c2125"
+        },
+        {
+          "chunk_id": "47090a8e-c3d7-598f-924d-5ddd8307ae2b",
+          "page_number": 1,
+          "text": "d49f46358176c9f199052ce7ac74a4a286d43591a0b96f851a741b4bfde13ccf"
+        },
+        {
+          "chunk_id": "40bd7189-6b79-5929-84c2-c8a8082b543f",
+          "page_number": 1,
+          "text": "f5e8430dc39737e1f214f6d34bf743323e13240ad07e4ca381a5143a4340d417"
+        }
+      ],
+      "latency_s": 1.8286330000000817
+    },
+    {
+      "id": "n08",
+      "repeat": 1,
+      "question": "895afd12b3251ca2f596e445bfec11be8a776db92265c9bbec282c23ce96eddf",
+      "error": null,
+      "answer": "I found nothing on rigging or animating a person walking through a Bonsai model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "8217a242-4f4b-5323-9ad3-50e38a025580",
+          "page_number": 17,
+          "text": "d042d0af4e1d5712afa611acd016e77d6991b2099effd61aefaa915a5e268840"
+        },
+        {
+          "chunk_id": "d054b7bc-152e-56e1-b273-f47de38e9345",
+          "page_number": 2,
+          "text": "3c71bfc792ecec78a40a321dbe56f0d6d628a25f288b0eef497d93f5b9c1a675"
+        },
+        {
+          "chunk_id": "d1853468-32b9-5cee-9d9c-8e8717f7b9c4",
+          "page_number": 4,
+          "text": "7b9600c741e87bd8063f988fc665a8f97fef441cd73bf45a9b502856f73f76c9"
+        },
+        {
+          "chunk_id": "2b356f41-444f-542a-8574-974d526543b7",
+          "page_number": 16,
+          "text": "df74d3c949d9f576f1478a05d7ab09f61923cd933ef4d825b5f978b68e122f6e"
+        },
+        {
+          "chunk_id": "6e75687a-625a-5dd9-aa9e-effae75888b0",
+          "page_number": 16,
+          "text": "8ca0ece0c31cdd385cd11bc25c2f96b49e105fa665bd1615be81c8f50cade2ba"
+        }
+      ],
+      "latency_s": 1.7841567999994368
+    },
+    {
+      "id": "n08",
+      "repeat": 2,
+      "question": "895afd12b3251ca2f596e445bfec11be8a776db92265c9bbec282c23ce96eddf",
+      "error": null,
+      "answer": "I found nothing on rigging and animating a person walking through a Bonsai model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "8217a242-4f4b-5323-9ad3-50e38a025580",
+          "page_number": 17,
+          "text": "d042d0af4e1d5712afa611acd016e77d6991b2099effd61aefaa915a5e268840"
+        },
+        {
+          "chunk_id": "d054b7bc-152e-56e1-b273-f47de38e9345",
+          "page_number": 2,
+          "text": "3c71bfc792ecec78a40a321dbe56f0d6d628a25f288b0eef497d93f5b9c1a675"
+        },
+        {
+          "chunk_id": "d1853468-32b9-5cee-9d9c-8e8717f7b9c4",
+          "page_number": 4,
+          "text": "7b9600c741e87bd8063f988fc665a8f97fef441cd73bf45a9b502856f73f76c9"
+        },
+        {
+          "chunk_id": "2b356f41-444f-542a-8574-974d526543b7",
+          "page_number": 16,
+          "text": "df74d3c949d9f576f1478a05d7ab09f61923cd933ef4d825b5f978b68e122f6e"
+        },
+        {
+          "chunk_id": "6e75687a-625a-5dd9-aa9e-effae75888b0",
+          "page_number": 16,
+          "text": "8ca0ece0c31cdd385cd11bc25c2f96b49e105fa665bd1615be81c8f50cade2ba"
+        }
+      ],
+      "latency_s": 2.047836100000495
+    },
+    {
+      "id": "n08",
+      "repeat": 3,
+      "question": "895afd12b3251ca2f596e445bfec11be8a776db92265c9bbec282c23ce96eddf",
+      "error": null,
+      "answer": "I found nothing on rigging and animating a person walking through a Bonsai model.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "8217a242-4f4b-5323-9ad3-50e38a025580",
+          "page_number": 17,
+          "text": "d042d0af4e1d5712afa611acd016e77d6991b2099effd61aefaa915a5e268840"
+        },
+        {
+          "chunk_id": "2b356f41-444f-542a-8574-974d526543b7",
+          "page_number": 16,
+          "text": "df74d3c949d9f576f1478a05d7ab09f61923cd933ef4d825b5f978b68e122f6e"
+        },
+        {
+          "chunk_id": "d1853468-32b9-5cee-9d9c-8e8717f7b9c4",
+          "page_number": 4,
+          "text": "7b9600c741e87bd8063f988fc665a8f97fef441cd73bf45a9b502856f73f76c9"
+        },
+        {
+          "chunk_id": "d054b7bc-152e-56e1-b273-f47de38e9345",
+          "page_number": 2,
+          "text": "3c71bfc792ecec78a40a321dbe56f0d6d628a25f288b0eef497d93f5b9c1a675"
+        },
+        {
+          "chunk_id": "d17684c1-8560-5062-8e47-b129f46c3990",
+          "page_number": 14,
+          "text": "3c45fbd0c4dd9e45a52b26c36b3457d97c52d46dc1ca2e13d6a4da1c9d0b8cf4"
+        }
+      ],
+      "latency_s": 2.277243399999861
+    },
+    {
+      "id": "n09",
+      "repeat": 1,
+      "question": "2b38dbbabb8acdc3e9eaf3e05db9968ccea2de55f729a30b8e4b56201e0a5d4c",
+      "error": null,
+      "answer": "I found nothing on sending contractor invoices from a Bonsai cost schedule.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "1c35015b-07f3-5d52-b1b1-1d521330d50c",
+          "page_number": 1,
+          "text": "67d83bef9b3eeeb0bafe9b3646bb1c55170cd61b60dc0aabf790ffd3c0186f7e"
+        },
+        {
+          "chunk_id": "6a202107-2a1f-51a9-b594-13ca9c2e28df",
+          "page_number": 12,
+          "text": "c3a14ca464db51851c43c095c5eef33d8e328be7b5aeba9687ae362140a955fd"
+        },
+        {
+          "chunk_id": "0783937b-6ebe-57de-8c15-e4f40e1f2eb6",
+          "page_number": 6,
+          "text": "d08c0650bfc25932f72367de779471460adc08820a58815985c6b57859f7988e"
+        },
+        {
+          "chunk_id": "ef2ef5cd-9a39-5eb2-9759-a8fad4bfbc60",
+          "page_number": 14,
+          "text": "91113d72581e50f4fc685e6279e98d474c539eef3c8099418b4431839cdc40de"
+        },
+        {
+          "chunk_id": "0d728e84-9af6-512a-89e6-3a4d19da2603",
+          "page_number": 14,
+          "text": "d30fed1c5147b8b4c7b97daef8f22aca764b448933b59a568e397fd7e7da2765"
+        }
+      ],
+      "latency_s": 1.5164419000002454
+    },
+    {
+      "id": "n09",
+      "repeat": 2,
+      "question": "2b38dbbabb8acdc3e9eaf3e05db9968ccea2de55f729a30b8e4b56201e0a5d4c",
+      "error": null,
+      "answer": "I found nothing on sending contractor invoices from a Bonsai cost schedule.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "c4b08e13-2c91-5299-9f98-bc2576655238",
+          "page_number": 5,
+          "text": "c62873b8e6734d37ab1659a1e91f8bc5ddabce129f30f970fa08ae61ec8abb22"
+        },
+        {
+          "chunk_id": "6a202107-2a1f-51a9-b594-13ca9c2e28df",
+          "page_number": 12,
+          "text": "c3a14ca464db51851c43c095c5eef33d8e328be7b5aeba9687ae362140a955fd"
+        },
+        {
+          "chunk_id": "0783937b-6ebe-57de-8c15-e4f40e1f2eb6",
+          "page_number": 6,
+          "text": "d08c0650bfc25932f72367de779471460adc08820a58815985c6b57859f7988e"
+        },
+        {
+          "chunk_id": "ef2ef5cd-9a39-5eb2-9759-a8fad4bfbc60",
+          "page_number": 14,
+          "text": "91113d72581e50f4fc685e6279e98d474c539eef3c8099418b4431839cdc40de"
+        },
+        {
+          "chunk_id": "ab94b7e9-1286-56e1-ad4e-12176b74eda9",
+          "page_number": 6,
+          "text": "ddc47e8eab97e1797ff67f9d2cf967319ba89212ab1aa19495cc21ff2412e3f8"
+        }
+      ],
+      "latency_s": 1.7569174999998722
+    },
+    {
+      "id": "n09",
+      "repeat": 3,
+      "question": "2b38dbbabb8acdc3e9eaf3e05db9968ccea2de55f729a30b8e4b56201e0a5d4c",
+      "error": null,
+      "answer": "I found nothing on sending contractor invoices from a Bonsai cost schedule.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "1c35015b-07f3-5d52-b1b1-1d521330d50c",
+          "page_number": 1,
+          "text": "67d83bef9b3eeeb0bafe9b3646bb1c55170cd61b60dc0aabf790ffd3c0186f7e"
+        },
+        {
+          "chunk_id": "c0562b26-b8ea-58ec-bd88-308979700f3e",
+          "page_number": 1,
+          "text": "376c654536944ed12e26f620af4a838faf240da9566f9330c0fbbba7080fbc35"
+        },
+        {
+          "chunk_id": "6c027722-5d93-5b51-91ef-6d2912d841c7",
+          "page_number": 4,
+          "text": "16e7c522a50c3a070314056a8eb5181e3a7efa68c4e4eb8b439ec91580224961"
+        },
+        {
+          "chunk_id": "6a202107-2a1f-51a9-b594-13ca9c2e28df",
+          "page_number": 12,
+          "text": "c3a14ca464db51851c43c095c5eef33d8e328be7b5aeba9687ae362140a955fd"
+        },
+        {
+          "chunk_id": "c4b08e13-2c91-5299-9f98-bc2576655238",
+          "page_number": 5,
+          "text": "c62873b8e6734d37ab1659a1e91f8bc5ddabce129f30f970fa08ae61ec8abb22"
+        }
+      ],
+      "latency_s": 1.5657805000000735
+    },
+    {
+      "id": "n10",
+      "repeat": 1,
+      "question": "80e8a0a3bdabe73e287fe38669ef7a06bfedc44e8d7ae9696e797753c4cad0ec",
+      "error": null,
+      "answer": "I found nothing on controlling Bonsai with voice commands.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "6c529c86-fdd2-55c4-b916-386c1b14a13d",
+          "page_number": 1,
+          "text": "6fe57cab2fc843f3bcd32698f88a4bff270dddf61c79f11d6979993d86d17129"
+        },
+        {
+          "chunk_id": "7741512b-3357-588b-921e-40990b30a40f",
+          "page_number": 7,
+          "text": "e5973ffb8c262160841bea71a1f226fe275560093a86ba81923f46d5abb1b303"
+        },
+        {
+          "chunk_id": "26bd43ef-1c1e-5387-9d3f-2adb73b61b8b",
+          "page_number": 1,
+          "text": "e15bfaf2ae3a692977bfe70e70d0c1f389ac6f3c091fb20dde2a717fba9bc38d"
+        },
+        {
+          "chunk_id": "e033ad58-e35e-5038-be22-ba3ab404fe0a",
+          "page_number": 15,
+          "text": "c2bf2fbfc6256d9df654e7eb010d49b9b481727944776bb1ac07582c05ea5640"
+        },
+        {
+          "chunk_id": "ca9f05d4-fd40-59a3-8f71-fbfb261f7056",
+          "page_number": 1,
+          "text": "76827c5c1485795e659bf5b9f2a6c44e27eabd768f25fd54269f69c3e11434f5"
+        }
+      ],
+      "latency_s": 1.6914557999998578
+    },
+    {
+      "id": "n10",
+      "repeat": 2,
+      "question": "80e8a0a3bdabe73e287fe38669ef7a06bfedc44e8d7ae9696e797753c4cad0ec",
+      "error": null,
+      "answer": "I found nothing on controlling Bonsai with voice commands.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "ca9f05d4-fd40-59a3-8f71-fbfb261f7056",
+          "page_number": 1,
+          "text": "76827c5c1485795e659bf5b9f2a6c44e27eabd768f25fd54269f69c3e11434f5"
+        },
+        {
+          "chunk_id": "f97adeee-32d9-53ce-9fb1-8c3ccdd8162c",
+          "page_number": 1,
+          "text": "b45e44bdd7e0ec3a45e6f60372264e655c2906648c9ff8fcae192b61b8edfae3"
+        },
+        {
+          "chunk_id": "26bd43ef-1c1e-5387-9d3f-2adb73b61b8b",
+          "page_number": 1,
+          "text": "e15bfaf2ae3a692977bfe70e70d0c1f389ac6f3c091fb20dde2a717fba9bc38d"
+        },
+        {
+          "chunk_id": "e033ad58-e35e-5038-be22-ba3ab404fe0a",
+          "page_number": 15,
+          "text": "c2bf2fbfc6256d9df654e7eb010d49b9b481727944776bb1ac07582c05ea5640"
+        },
+        {
+          "chunk_id": "df4b4062-2fb1-5cf7-a812-366a40153101",
+          "page_number": 1,
+          "text": "3c7a8a3d64b739eb06836251ff3a8efa048d8fe574c8e7790241da8709b7d87f"
+        }
+      ],
+      "latency_s": 1.51040600000033
+    },
+    {
+      "id": "n10",
+      "repeat": 3,
+      "question": "80e8a0a3bdabe73e287fe38669ef7a06bfedc44e8d7ae9696e797753c4cad0ec",
+      "error": null,
+      "answer": "I found nothing on how to control Bonsai with voice commands.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "ca9f05d4-fd40-59a3-8f71-fbfb261f7056",
+          "page_number": 1,
+          "text": "76827c5c1485795e659bf5b9f2a6c44e27eabd768f25fd54269f69c3e11434f5"
+        },
+        {
+          "chunk_id": "f97adeee-32d9-53ce-9fb1-8c3ccdd8162c",
+          "page_number": 1,
+          "text": "b45e44bdd7e0ec3a45e6f60372264e655c2906648c9ff8fcae192b61b8edfae3"
+        },
+        {
+          "chunk_id": "26bd43ef-1c1e-5387-9d3f-2adb73b61b8b",
+          "page_number": 1,
+          "text": "e15bfaf2ae3a692977bfe70e70d0c1f389ac6f3c091fb20dde2a717fba9bc38d"
+        },
+        {
+          "chunk_id": "df4b4062-2fb1-5cf7-a812-366a40153101",
+          "page_number": 1,
+          "text": "3c7a8a3d64b739eb06836251ff3a8efa048d8fe574c8e7790241da8709b7d87f"
+        },
+        {
+          "chunk_id": "3e54cada-5465-5428-864d-42d57c6d0ebf",
+          "page_number": 1,
+          "text": "1dfc45fe13f72ac3d69d1ead843a2fe337668677ce3d07e29ef66db352a2aaa3"
+        }
+      ],
+      "latency_s": 1.5649865000004866
+    }
+  ]
+}
