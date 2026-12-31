@@ -230,13 +230,6 @@ def build_pools(
     return pools
 
 
-def build_pool(
-    question: BroadQuestion, setups: Sequence[Pipeline], chunks: list[Chunk], depth: int = DEPTH
-) -> Pool:
-    """The pool of one question. For many, `build_pools` reads the chunks only once."""
-    return build_pools([question], setups, chunks, depth)[question.id]
-
-
 # --- Asking the model
 
 
@@ -340,9 +333,6 @@ class Reviewed(BaseLLM):
 
     def __init__(self, reviews: Reviews):
         self.verdicts, self.name = reviews.verdicts, reviews.reviewers
-
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
 
     def structured(self, prompt, system_prompt, response_model, temperature=None):
         raise NotImplementedError
@@ -579,11 +569,6 @@ def load_judged(dir: Path, half: Half = "tune") -> list[QuestionLabels]:
     if any(q.half != half for q in judged):
         raise ValueError(f"{path} holds labels that are not of the {half} half")
     return judged
-
-
-def load_labels(dir: Path, half: Half = "tune") -> Labels:
-    """The relevant chunks of each question, of the held-out half only when asked for by name."""
-    return _relevant(load_judged(dir, half))
 
 
 def judged_ids(judged: Iterable[QuestionLabels]) -> dict[str, set[UUID]]:

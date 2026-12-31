@@ -156,36 +156,6 @@ def test_damaged_cache_is_rebuilt(tmp_path, damage):
 # --- store ---
 
 
-def test_store_save_and_load_return_the_same_results(tmp_path):
-    vectors = HashEmbedder().embed(TEXTS)
-    chunk_ids = [c.id for c in make_chunks()]
-    store = FaissStore(256)
-    store.add(chunk_ids, vectors)
-    store.save(tmp_path / "index")
-    loaded = FaissStore(256)
-    loaded.load(tmp_path / "index")
-    for vector in vectors:
-        assert loaded.search(vector, 5) == store.search(vector, 5)
-    assert store.search(vectors[2], 1)[0][0] == chunk_ids[2]
-    assert store.search(vectors[2], 1)[0][1] == pytest.approx(1.0)
-
-
-def test_store_works_in_a_folder_with_a_non_ascii_name(tmp_path):
-    vectors = HashEmbedder().embed(TEXTS)
-    store = FaissStore(256)
-    store.add([c.id for c in make_chunks()], vectors)
-    store.save(tmp_path / "índice-本")
-    loaded = FaissStore(256)
-    loaded.load(tmp_path / "índice-本")
-    assert loaded.search(vectors[0], 8) == store.search(vectors[0], 8)
-
-
-def test_store_of_the_wrong_size_refuses_to_load(tmp_path):
-    FaissStore(8).save(tmp_path)
-    with pytest.raises(ValueError, match="dimension"):
-        FaissStore(16).load(tmp_path)
-
-
 def test_store_rejects_bad_vectors_and_repeated_ids():
     store = FaissStore(4)
     one = stable_id(1)

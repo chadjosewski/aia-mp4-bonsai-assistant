@@ -79,9 +79,6 @@ _STOPPED = (CapReached, LLMError, MeterError)
 class _StandIn(BaseLLM):
     """Gives scores that depend on nothing but the message, to try a run without a model."""
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def structured(self, prompt, system_prompt, response_model, temperature=None):
         digest = hashlib.sha256(prompt.encode()).digest()
         level = digest[0] % 5

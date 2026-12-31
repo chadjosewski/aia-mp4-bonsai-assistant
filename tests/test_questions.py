@@ -685,9 +685,6 @@ class Writer(BaseLLM):
     def __init__(self, faults: dict[int, object] | None = None):
         self.faults, self.prompts = faults or {}, []
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def structured(self, prompt, system_prompt, response_model):
         self.prompts.append(prompt)
         fault = self.faults.get(len(self.prompts))

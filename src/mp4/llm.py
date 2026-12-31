@@ -246,23 +246,7 @@ class OpenAILLM(BaseLLM):
         client.chat.completions.create = self._create
         # OpenAI enforces the schema itself; JSON mode is what local servers commonly support.
         mode = instructor.Mode.JSON_SCHEMA if openai else instructor.Mode.JSON
-        self._client = client
         self._instructor = instructor.from_openai(client, mode=mode)
-
-    def generate(self, prompt: str, system_prompt: str, temperature: float | None = None) -> str:
-        with self._readable_errors():
-            response = self._client.chat.completions.create(
-                model=self.settings.model,
-                messages=_messages(prompt, system_prompt),
-                **self._options(temperature),
-            )
-        try:
-            content = response.choices[0].message.content
-        except (AttributeError, IndexError, TypeError) as error:
-            raise BadReply("the model's reply did not have the expected form") from error
-        if not isinstance(content, str) or not content:
-            raise BadReply("the model's reply was empty")
-        return content
 
     def structured[T: BaseModel](
         self,
@@ -377,9 +361,6 @@ class FakeLLM(BaseLLM):
         self.calls: list[tuple[str, str]] = []  # (prompt, system prompt)
         self.temperatures: list[float | None] = []  # of each call
 
-    def generate(self, prompt: str, system_prompt: str, temperature: float | None = None) -> str:
-        return self._next(prompt, system_prompt, temperature)
-
     def structured[T: BaseModel](
         self,
         prompt: str,
@@ -387,9 +368,6 @@ class FakeLLM(BaseLLM):
         response_model: type[T],
         temperature: float | None = None,
     ) -> T:
-        return response_model.model_validate(self._next(prompt, system_prompt, temperature))
-
-    def _next(self, prompt: str, system_prompt: str, temperature: float | None):
         self.calls.append((prompt, system_prompt))
         self.temperatures.append(temperature)
         if not self._replies:
@@ -397,4 +375,4 @@ class FakeLLM(BaseLLM):
         reply = self._replies.popleft()
         if isinstance(reply, BaseException):
             raise reply
-        return reply
+        return response_model.model_validate(reply)

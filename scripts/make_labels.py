@@ -89,9 +89,6 @@ _STOPPED = (CapReached, LLMError, MeterError, RerankError)
 class _StandIn(BaseLLM):
     """Calls every third passage relevant, to try a run without a model."""
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def structured(self, prompt, system_prompt, response_model, temperature=None):
         count = int(re.search(r"passage, 1 to (\d+)\.", prompt)[1])
         return response_model.model_validate(

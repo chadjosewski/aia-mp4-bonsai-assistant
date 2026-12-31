@@ -59,9 +59,6 @@ class _StandIn(BaseLLM):
     def __init__(self):
         self._calls = 0
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def structured(self, prompt, system_prompt, response_model, temperature=None):
         self._calls += 1
         passages = len(re.findall(r"^<passage number=", prompt, re.MULTILINE))

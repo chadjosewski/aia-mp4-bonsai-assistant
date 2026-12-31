@@ -1,7 +1,6 @@
 """The interfaces each swappable component implements."""
 
 from abc import ABC, abstractmethod
-from pathlib import Path
 from uuid import UUID
 
 import numpy as np
@@ -31,12 +30,6 @@ class BaseVectorStore(ABC):
     @abstractmethod
     def search(self, vector: np.ndarray, k: int) -> list[tuple[UUID, float]]: ...
 
-    @abstractmethod
-    def save(self, dir: Path) -> None: ...
-
-    @abstractmethod
-    def load(self, dir: Path) -> None: ...
-
 
 class BaseRetriever(ABC):
     @abstractmethod
@@ -56,11 +49,6 @@ class BaseReranker(ABC):
 
 
 class BaseLLM(ABC):
-    @abstractmethod
-    def generate(
-        self, prompt: str, system_prompt: str, temperature: float | None = None
-    ) -> str: ...
-
     @abstractmethod
     def structured[T: BaseModel](
         self,

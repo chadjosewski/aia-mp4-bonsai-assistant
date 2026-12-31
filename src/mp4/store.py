@@ -1,7 +1,5 @@
 """Exact cosine search over unit-length vectors, using a flat FAISS inner-product index."""
 
-import json
-from pathlib import Path
 from uuid import UUID
 
 import faiss
@@ -34,22 +32,3 @@ class FaissStore(BaseVectorStore):
         return [
             (self.ids[row], float(score)) for row, score in zip(rows[0], scores[0], strict=True)
         ]
-
-    def save(self, dir: Path) -> None:
-        dir = Path(dir)
-        dir.mkdir(parents=True, exist_ok=True)
-        # Python writes the bytes because FAISS's own file functions fail on Windows when the
-        # path has characters outside the system code page.
-        (dir / "index.faiss").write_bytes(faiss.serialize_index(self.index).tobytes())
-        (dir / "ids.json").write_text(json.dumps([str(i) for i in self.ids]), encoding="utf-8")
-
-    def load(self, dir: Path) -> None:
-        dir = Path(dir)
-        data = np.frombuffer((dir / "index.faiss").read_bytes(), dtype="uint8")
-        index = faiss.deserialize_index(data)
-        ids = [UUID(i) for i in json.loads((dir / "ids.json").read_text(encoding="utf-8"))]
-        if index.d != self.dim:
-            raise ValueError(f"the saved index has dimension {index.d}, not {self.dim}")
-        if index.ntotal != len(ids):
-            raise ValueError(f"the saved index has {index.ntotal} vectors for {len(ids)} ids")
-        self.index, self.ids = index, ids

@@ -16,6 +16,7 @@ from mp4.metrics import precision_at_k
 from mp4.questions import BroadQuestion, KeyPoint
 from mp4.relevance import (
     ATTEMPTS,
+    DEPTH,
     PROMPT,
     LabelMismatch,
     Pool,
@@ -24,14 +25,12 @@ from mp4.relevance import (
     Reviews,
     Unlabelled,
     _hash,
-    build_pool,
     build_pools,
     build_prompt,
     ceiling,
     estimate,
     label,
     load_judged,
-    load_labels,
     question_fingerprint,
     settle,
     to_review,
@@ -98,6 +97,17 @@ DOOR = "swings to the side that its type sets"
 
 def ids(chunks) -> set:
     return {c.id for c in chunks}
+
+
+def build_pool(asked: BroadQuestion, setups, chunks: list[Chunk], depth: int = DEPTH) -> Pool:
+    return build_pools([asked], setups, chunks, depth)[asked.id]
+
+
+def load_labels(folder: Path, half="tune") -> dict:
+    """The relevant passages of each question."""
+    return {
+        q.id: {j.chunk_id for j in q.judgements if j.relevant} for q in load_judged(folder, half)
+    }
 
 
 # --- The pool
@@ -232,9 +242,6 @@ class Judge(BaseLLM):
 
     def __init__(self, faults: dict[int, object] | None = None):
         self.faults, self.prompts = faults or {}, []
-
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
 
     def structured(self, prompt, system_prompt, response_model):
         self.prompts.append(prompt)
@@ -549,9 +556,6 @@ class Fixed(BaseLLM):
     def __init__(self, *counts: int):
         self.counts, self.calls = counts, 0
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def structured(self, prompt, system_prompt, response_model):
         count = self.counts[min(self.calls, len(self.counts) - 1)]
         self.calls += 1
@@ -776,9 +780,6 @@ class Says(BaseLLM):
 
     def __init__(self, *words: str):
         self.words, self.prompts = words, []
-
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
 
     def structured(self, prompt, system_prompt, response_model, temperature=None):
         self.prompts.append(prompt)

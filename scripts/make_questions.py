@@ -66,9 +66,6 @@ class _StandIn(BaseLLM):
     def __init__(self, texts: dict[str, str]):
         self._texts = texts.values()
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def _quote(self, text: str) -> str:
         """The first 8 words in a row that few enough sections hold, or else the first 8."""
         words = text.split()

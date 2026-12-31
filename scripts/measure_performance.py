@@ -46,9 +46,6 @@ _STOPPED = (CapReached, LLMError, MeterError, RerankError)
 class _StandIn(BaseLLM):
     """Cites the first passage, at once."""
 
-    def generate(self, prompt, system_prompt, temperature=None):
-        raise NotImplementedError
-
     def structured(self, prompt, system_prompt, response_model, temperature=None):
         return response_model.model_validate({"answer": "A stand-in answer [1].", "covered": True})
 

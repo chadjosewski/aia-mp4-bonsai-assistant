@@ -320,12 +320,12 @@ def test_the_system_prompt_says_to_ignore_instructions_in_passages():
 
 
 def test_fake_llm_replays_its_replies_and_records_the_calls():
-    fake = FakeLLM(["text", {"answer": "a [1]", "covered": True}])
-    assert fake.generate("p1", "s") == "text"
+    fake = FakeLLM([draft("a [2]"), {"answer": "a [1]", "covered": True}])
+    assert fake.structured("p1", "s", DraftAnswer) == draft("a [2]")
     assert fake.structured("p2", "s", DraftAnswer) == draft("a [1]")
     assert fake.calls == [("p1", "s"), ("p2", "s")]
     with pytest.raises(AssertionError, match="no reply"):
-        fake.generate("p3", "s")
+        fake.structured("p3", "s", DraftAnswer)
 
 
 # --- UsageMeter ---
@@ -532,8 +532,7 @@ def test_the_openai_key_under_the_local_name_is_not_sent(monkeypatch):
     assert "sk-test-key" not in str(error.value)
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
-def test_a_local_server_gets_nothing_of_openais_from_the_environment(monkeypatch, method):
+def test_a_local_server_gets_nothing_of_openais_from_the_environment(monkeypatch):
     monkeypatch.setenv("OPENAI_ORG_ID", "org-secret")
     monkeypatch.setenv("OPENAI_PROJECT_ID", "proj-secret")
     monkeypatch.setenv("OPENAI_ADMIN_KEY", "sk-admin-secret")
@@ -543,8 +542,7 @@ def test_a_local_server_gets_nothing_of_openais_from_the_environment(monkeypatch
         "api-key: sk-other-secret\nUser-Agent: sk-agent-secret\nHost: elsewhere.example",
     )
     server = Server(monkeypatch, completion())
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
-    getattr(OpenAILLM(LOCAL, None), method)(*args)
+    OpenAILLM(LOCAL, None).structured("p", "s", DraftAnswer)
     raw = [(k.lower(), v) for k, v in server.requests[0].headers.raw]
     assert sorted(k for k, _ in raw) == [
         b"accept",
@@ -562,7 +560,7 @@ def test_a_local_server_cannot_redirect_the_request_elsewhere(monkeypatch):
     away = httpx.Response(307, headers={"location": "http://elsewhere.example/v1/x"})
     server = Server(monkeypatch, away, completion(), away, completion())
     with pytest.raises(LLMError):
-        OpenAILLM(LOCAL, None).generate("p", "s")
+        OpenAILLM(LOCAL, None).structured("p", "s", DraftAnswer)
     assert {request.url.host for request in server.requests} == {"localhost"}
 
 
@@ -616,7 +614,7 @@ def test_spaces_around_a_base_url_are_stripped_and_the_result_is_used(monkeypatc
     config = LLMSettings(model="m", base_url="  http://localhost:8080/v1 \n")
     assert config.base_url == "http://localhost:8080/v1"
     server = Server(monkeypatch, completion())
-    OpenAILLM(config, None).generate("p", "s")
+    OpenAILLM(config, None).structured("p", "s", DraftAnswer)
     assert str(server.requests[0].url) == "http://localhost:8080/v1/chat/completions"
 
 
@@ -625,19 +623,17 @@ def test_an_empty_base_url_is_refused():
         LLMSettings(model="m", base_url="")
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
-def test_hosted_calls_go_to_openai_whatever_the_environment_says(monkeypatch, meter, method):
+def test_hosted_calls_go_to_openai_whatever_the_environment_says(monkeypatch, meter):
     monkeypatch.setenv("OPENAI_BASE_URL", "http://elsewhere.example/v1")
     server = Server(monkeypatch, completion())
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
-    getattr(OpenAILLM(HOSTED, meter), method)(*args)
+    OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert str(server.requests[0].url) == "https://api.openai.com/v1/chat/completions"
 
 
 def test_a_local_server_is_used_whatever_the_environment_says(monkeypatch, meter):
     monkeypatch.setenv("OPENAI_BASE_URL", "http://elsewhere.example/v1")
     server = Server(monkeypatch, completion())
-    OpenAILLM(LOCAL, meter).generate("p", "s")
+    OpenAILLM(LOCAL, meter).structured("p", "s", DraftAnswer)
     assert server.requests[0].url.host == "localhost"
     assert "sk-test-key" not in str(server.requests[0].headers)
 
@@ -718,8 +714,8 @@ def test_a_local_server_gets_json_mode_and_is_not_metered(monkeypatch, meter):
 
 @pytest.mark.parametrize("temperature", [None, 0.0])
 def test_temperature_is_sent_only_when_given(monkeypatch, meter, temperature):
-    server = Server(monkeypatch, completion("plain text"))
-    assert OpenAILLM(HOSTED, meter).generate("p", "s", temperature) == "plain text"
+    server = Server(monkeypatch, completion())
+    OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer, temperature)
     assert server.body().get("temperature") == temperature
     assert ("temperature" in server.body()) == (temperature is not None)
     assert [m["role"] for m in server.body()["messages"]] == ["system", "user"]
@@ -732,13 +728,11 @@ def test_a_structured_call_can_name_its_temperature(monkeypatch):
     assert server.body()["temperature"] == 0
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
 @pytest.mark.parametrize("effort, sent", [("medium", False), ("high", False), ("none", True)])
-def test_a_model_that_reasons_is_never_sent_a_temperature(monkeypatch, meter, method, effort, sent):
+def test_a_model_that_reasons_is_never_sent_a_temperature(monkeypatch, meter, effort, sent):
     server = Server(monkeypatch, completion())
     client = OpenAILLM(HOSTED, meter, reasoning_effort=effort)
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
-    getattr(client, method)(*args, temperature=0)
+    client.structured("p", "s", DraftAnswer, temperature=0)
     assert server.body()["reasoning_effort"] == effort
     assert ("temperature" in server.body()) == sent
 
@@ -767,7 +761,7 @@ def test_reasoning_tokens_are_counted_as_output(monkeypatch, meter):
 def test_the_timeout_and_the_resends_of_a_local_server_are_settings(monkeypatch):
     server = Server(monkeypatch, *[httpx.ReadTimeout("slow")] * 3)
     with pytest.raises(LLMError, match=r"in time \(75 s\)"):
-        OpenAILLM(LOCAL, None, timeout_s=75, resends=0).generate("p", "s")
+        OpenAILLM(LOCAL, None, timeout_s=75, resends=0).structured("p", "s", DraftAnswer)
     assert len(server.requests) == 1
     assert server.requests[0].extensions["timeout"]["read"] == 75
 
@@ -828,13 +822,11 @@ def test_attempts_that_all_fail_to_parse_are_still_counted(monkeypatch, meter):
     assert (meter.input_tokens, meter.output_tokens) == (250, 30)
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
-def test_a_call_too_large_for_the_cap_is_not_sent(monkeypatch, tmp_path, method):
+def test_a_call_too_large_for_the_cap_is_not_sent(monkeypatch, tmp_path):
     server = Server(monkeypatch, completion())
     client = OpenAILLM(HOSTED, UsageMeter(tmp_path / "u.json", max_input_tokens=500))
-    args = ("x" * 3000, "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(CapReached):
-        getattr(client, method)(*args)
+        client.structured("x" * 3000, "s", DraftAnswer)
     assert server.requests == []
 
 
@@ -859,7 +851,6 @@ def test_an_api_timeout_is_a_readable_answer_error_and_keeps_the_count(
     assert meter.input_tokens > 500 and meter.output_tokens == 50
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
 @pytest.mark.parametrize(
     ("reply", "message"),
     [
@@ -868,29 +859,26 @@ def test_an_api_timeout_is_a_readable_answer_error_and_keeps_the_count(
     ],
 )
 def test_a_refused_request_is_readable_unbilled_and_hides_the_key(
-    monkeypatch, meter, method, reply, message
+    monkeypatch, meter, reply, message
 ):
     Server(monkeypatch, reply)
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(LLMError, match=message) as error:
-        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert "sk-test-key" not in str(error.value)
     assert not isinstance(error.value, BadReply)  # the service failed, not one reply
     assert meter.input_tokens == 0
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
 @pytest.mark.parametrize(
     ("status", "refused"),
     [(400, True), (422, True), *[(s, False) for s in (401, 403, 404, 429, 500, 503)]],
 )
 def test_a_refusal_of_one_request_is_told_from_a_failing_service(
-    monkeypatch, meter, method, status, refused
+    monkeypatch, meter, status, refused
 ):
     Server(monkeypatch, httpx.Response(status, json={"error": {"message": "echoed passage"}}))
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(LLMError, match="echoed passage") as error:
-        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert isinstance(error.value, Refused) is refused
     assert error.value.kind == f"the model server refused the request ({status})"
 
@@ -899,7 +887,7 @@ def test_the_kind_of_an_error_never_repeats_an_unknown_text(monkeypatch, meter):
     assert "a passage" not in LLMError("a passage").kind + BadReply("a passage").kind
     Server(monkeypatch, httpx.ReadTimeout("slow"))
     with pytest.raises(LLMError) as error:
-        OpenAILLM(HOSTED, meter).generate("p", "s")
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert "in time" in error.value.kind
 
 
@@ -911,7 +899,6 @@ def reply_with(body) -> httpx.Response:
     return httpx.Response(200, json=body)
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
 @pytest.mark.parametrize(
     "reply",
     [
@@ -933,12 +920,11 @@ def reply_with(body) -> httpx.Response:
         *["408", "409", "499"],
     ],
 )
-def test_every_attempt_that_may_be_billed_is_counted(monkeypatch, meter, method, reply):
+def test_every_attempt_that_may_be_billed_is_counted(monkeypatch, meter, reply):
     meter.record(7, 3)
     server = Server(monkeypatch, reply, reply)
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises((LLMError, KeyboardInterrupt)):
-        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     calls = json.loads(meter.path.read_text())["calls"]
     assert len(calls) == 1 + len(server.requests) >= 2
     assert all(spent > 0 and out == 0 for spent, out in calls[1:])
@@ -958,11 +944,10 @@ def test_every_attempt_that_may_be_billed_is_counted(monkeypatch, meter, method,
 def test_a_request_that_cannot_be_billed_is_not_counted(monkeypatch, meter, reply):
     Server(monkeypatch, reply)
     with pytest.raises(LLMError):
-        OpenAILLM(HOSTED, meter).generate("p", "s")
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert meter.input_tokens == 0
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
 @pytest.mark.parametrize(
     "reply",
     [
@@ -975,27 +960,23 @@ def test_a_request_that_cannot_be_billed_is_not_counted(monkeypatch, meter, repl
     ],
     ids=["html", "bad-json", "no-choices", "empty", "list", "no-message"],
 )
-def test_an_odd_reply_from_a_local_server_is_an_llm_error(monkeypatch, method, reply):
+def test_an_odd_reply_from_a_local_server_is_an_llm_error(monkeypatch, reply):
     Server(monkeypatch, reply, reply)
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(LLMError):
-        getattr(OpenAILLM(LOCAL, None), method)(*args)
+        OpenAILLM(LOCAL, None).structured("p", "s", DraftAnswer)
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
-def test_symbol_heavy_text_cannot_slip_past_the_cap(monkeypatch, tmp_path, method):
+def test_symbol_heavy_text_cannot_slip_past_the_cap(monkeypatch, tmp_path):
     server = Server(monkeypatch, completion())
     client = OpenAILLM(HOSTED, UsageMeter(tmp_path / "u.json", max_input_tokens=2500))
     # Up to one token a byte: 3,000 of these do not fit, although prose of this length would.
-    args = ("{;" * 1500, "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(CapReached):
-        getattr(client, method)(*args)
+        client.structured("{;" * 1500, "s", DraftAnswer)
     assert server.requests == []
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
 @pytest.mark.parametrize("fault", ["corrupt", "unsaveable"])
-def test_a_usage_file_fault_is_reported_as_itself(monkeypatch, meter, method, fault):
+def test_a_usage_file_fault_is_reported_as_itself(monkeypatch, meter, fault):
     server = Server(monkeypatch, completion())
     if fault == "corrupt":
         meter.path.write_text("{half")
@@ -1005,20 +986,19 @@ def test_a_usage_file_fault_is_reported_as_itself(monkeypatch, meter, method, fa
             raise OSError("disk full")
 
         monkeypatch.setattr(os, "replace", full)
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
     with pytest.raises(MeterError, match=r"usage\.json"):
-        getattr(OpenAILLM(HOSTED, meter), method)(*args)
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
     assert len(server.requests) == (0 if fault == "corrupt" else 1)
 
 
-@pytest.mark.parametrize("method", ["generate", "structured"])
-def test_an_empty_or_cut_off_reply_is_a_bad_reply(monkeypatch, meter, method):
-    cut = completion('{"answer": "La', finish="length")
-    Server(monkeypatch, cut if method == "structured" else completion(None), completion(None))
-    args = ("p", "s") + ((DraftAnswer,) if method == "structured" else ())
+@pytest.mark.parametrize(
+    "content, finish, calls", [('{"answer": "La', "length", 1), (None, "stop", 2)]
+)
+def test_an_empty_or_cut_off_reply_is_a_bad_reply(monkeypatch, meter, content, finish, calls):
+    server = Server(monkeypatch, *[completion(content, finish=finish)] * 2)
     with pytest.raises(BadReply):
-        getattr(OpenAILLM(HOSTED, meter), method)(*args)
-    assert meter.input_tokens == 100
+        OpenAILLM(HOSTED, meter).structured("p", "s", DraftAnswer)
+    assert len(server.requests) == calls and meter.input_tokens == 100 * calls
 
 
 @pytest.mark.parametrize("config", [HOSTED, LOCAL], ids=["hosted", "local"])

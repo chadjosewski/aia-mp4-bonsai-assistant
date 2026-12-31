@@ -5,7 +5,7 @@ import subprocess
 import pytest
 from test_experiment import GRID, ROOT, Folders, grid_file, script
 from test_experiment import Judge as First
-from test_relevance import CHUNKS, ROOF, TEXTS, Judge, Setup, no_client, question
+from test_relevance import CHUNKS, ROOF, TEXTS, Judge, Setup, load_labels, no_client, question
 
 from mp4 import extend as extend_module
 from mp4 import relevance
@@ -25,7 +25,6 @@ from mp4.relevance import (
     estimate,
     label,
     load_judged,
-    load_labels,
     text_hash,
 )
 from mp4.spotcheck import score_sheet
