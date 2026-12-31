@@ -1,0 +1,188 @@
+{
+  "setup": "recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini",
+  "config": {
+    "chunker": {
+      "kind": "recursive",
+      "size": 200,
+      "overlap": 40
+    },
+    "embedder": {
+      "model": "all-MiniLM-L6-v2"
+    },
+    "retriever": {
+      "kind": "hybrid",
+      "alpha": 0.5,
+      "document_weight": 0.4
+    },
+    "reranker": {
+      "model": "gpt-5.4-mini",
+      "pool": 30
+    },
+    "llm": {
+      "model": "gpt-5.4-mini",
+      "base_url": null,
+      "api_key_env": "OPENAI_API_KEY"
+    },
+    "top_k": 10
+  },
+  "measured": "2026-12-30T20:39:38-05:00",
+  "stand_in": false,
+  "machine": {
+    "system": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "cpus": 24,
+    "python": "3.12.12",
+    "device": "cpu"
+  },
+  "models": {
+    "embedder": {
+      "name": "all-MiniLM-L6-v2",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "device": "cpu"
+    },
+    "reranker": {
+      "name": "gpt-5.4-mini",
+      "revision": null,
+      "device": null
+    }
+  },
+  "ingest": {
+    "files": 195,
+    "skipped": 0,
+    "passages": 4873,
+    "seconds": 54.82805569999982
+  },
+  "index_bytes": 12205706,
+  "questions": 50,
+  "question_ids": [
+    "q002",
+    "q003",
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q013",
+    "q016",
+    "q017",
+    "q019",
+    "q022",
+    "q024",
+    "q026",
+    "q027",
+    "q029",
+    "q031",
+    "q033",
+    "q036",
+    "q037",
+    "q039",
+    "q041",
+    "q043",
+    "q046",
+    "q047",
+    "q050",
+    "q052",
+    "q053",
+    "q055",
+    "q058",
+    "q060",
+    "q062",
+    "q064",
+    "q065",
+    "q067",
+    "q070",
+    "q072",
+    "q074",
+    "q075",
+    "q077",
+    "q079",
+    "q081",
+    "q084",
+    "q085",
+    "q087",
+    "q089",
+    "q092",
+    "q094",
+    "q096",
+    "q098",
+    "q100"
+  ],
+  "made_from": {
+    "settings": "ba8cf6ea4844f12336a4c8e746ab8255eef90d2a3490d6329f8da19ca5117134",
+    "questions": "9ecf7bbf315ff943355ff48a473009761df81b053d221abe7f83a60395cd36fb",
+    "labels": "f53b8d038d966b602f9c4473562baba8b4974eea45a3bb2068f83033416477c3",
+    "index": "8201d217458707d85d433daf40121f31b270296da45e359762c8750e9c523097",
+    "single facts": "9eafc74e65aea8c16e46d2b6d6ee950c13549cd559f0e144d8185d440130776b",
+    "models": "real",
+    "reranking": "rerank_v1.md 52eb6e07f145cced1ebeb51f6abe0118b0c7d0fad9311224f9e9ce9ac0c4410d"
+  },
+  "failed": 0,
+  "seconds_per_question": {
+    "retrieval": {
+      "mean": 1.1594840980000116,
+      "median": 1.0914078499995412,
+      "worst": 3.015792500000316
+    },
+    "answer": {
+      "mean": 2.463252865999948,
+      "median": 2.423982249999881,
+      "worst": 4.351533599999129
+    },
+    "total": {
+      "mean": 3.6227369639999596,
+      "median": 3.5350792999997793,
+      "worst": 6.391539599999305
+    }
+  },
+  "peak_memory_bytes": {
+    "process": 947355648,
+    "gpu": {}
+  },
+  "repeat": {
+    "tolerance": 0.05,
+    "passed": true,
+    "changes": [
+      {
+        "metric": "ndcg@5",
+        "first": 0.6289124518321408,
+        "second": 0.6512974563073328,
+        "relative": 0.03559319649337556,
+        "passed": true
+      },
+      {
+        "metric": "mrr",
+        "first": 0.8183333333333332,
+        "second": 0.8406666666666667,
+        "relative": 0.027291242362525576,
+        "passed": true
+      },
+      {
+        "metric": "recall@5",
+        "first": 0.5752698412698413,
+        "second": 0.5939603174603174,
+        "relative": 0.032489928811875644,
+        "passed": true
+      },
+      {
+        "metric": "precision@5",
+        "first": 0.536,
+        "second": 0.552,
+        "relative": 0.02985074626865674,
+        "passed": true
+      },
+      {
+        "metric": "single facts recall@5",
+        "first": 0.85,
+        "second": 0.85,
+        "relative": 0.0,
+        "passed": true
+      },
+      {
+        "metric": "single facts mrr",
+        "first": 0.57375,
+        "second": 0.56125,
+        "relative": 0.021786492374727594,
+        "passed": true
+      }
+    ]
+  }
+}
