@@ -3,7 +3,7 @@ import re
 import subprocess
 
 import pytest
-from test_experiment import GRID, ROOT, Folders, grid_file, script
+from test_experiment import GRID, ROOT, Folders, grid_file, needs_git, script
 from test_experiment import Judge as First
 from test_relevance import CHUNKS, ROOF, TEXTS, Judge, Setup, load_labels, no_client, question
 
@@ -427,6 +427,7 @@ def test_a_copy_that_breaks_off_is_no_backup_and_stops_the_extension(
     assert (folders.labels / "fixed" / "tune.json").read_bytes() == before
 
 
+@needs_git
 def test_backups_beside_the_labels_are_not_for_the_repository():
     path = "data/labels-before-2026-01-02-0a1b2c3d/fixed/tune.json"
     found = subprocess.run(["git", "-C", str(ROOT), "check-ignore", path], check=False)

@@ -1,6 +1,7 @@
 """How much a passage gains from the document it stands in."""
 
 import json
+from pathlib import Path
 
 import pytest
 from test_experiment import BASE, GRID, MINILM, grid_file
@@ -16,7 +17,6 @@ from mp4.relevance import _hash
 from mp4.retrieval import HybridRetriever
 from mp4.schemas import Chunk, stable_id
 
-ROOT = GRID.parents[2]
 HYBRID = BASE.changed(retriever={"kind": "hybrid"})
 
 
@@ -116,10 +116,10 @@ def test_the_final_setup_is_written_with_its_weight(tmp_path, weight):
     assert load_grid(path) == [weighted(weight)]
 
 
-@pytest.mark.parametrize("run", ["run-001", "run-002"])
-def test_saved_results_from_before_load_and_are_still_of_the_same_settings(run):
-    paths = sorted((ROOT / "results" / run).glob("*.json"))
-    assert len(paths) >= 15
+def test_saved_results_from_before_load_and_are_still_of_the_same_settings():
+    """Two real results from before there was a weight, each with one question left in."""
+    paths = sorted((Path(__file__).parent / "data").glob("*.json"))
+    assert len(paths) == 2
     for path in paths:
         assert "document_weight" not in json.loads(path.read_text(encoding="utf-8"))["config"]
         made = load_result(path)

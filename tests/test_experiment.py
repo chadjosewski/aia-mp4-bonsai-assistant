@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -46,6 +47,12 @@ TEXTS = [
     "Beams rest on columns and carry the slab above them.",
     "Windows sit in an opening that moves with them.",
 ]
+
+
+# A copy from a ZIP has no history, and a computer may have no git.
+needs_git = pytest.mark.skipif(
+    not (ROOT / ".git").exists() or shutil.which("git") is None, reason="not a git checkout"
+)
 
 
 # --- The grid file
@@ -890,8 +897,8 @@ def test_the_command_that_is_told_adds_to_the_labels_in_the_way_they_were_made(
 def test_an_output_folder_that_cannot_be_made_does_not_use_up_the_half(ready, evaluate, capsys):
     ready.out.write_text("A file, and not a folder.", encoding="utf-8")
     assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 1
-    error = capsys.readouterr().err
-    assert str(ready.out) in error and "not recorded" in error and runs(ready) == []
+    error = capsys.readouterr().err  # Windows doubles the backslashes of the path in it
+    assert ready.out.name in error and "not recorded" in error and runs(ready) == []
 
 
 def test_a_forced_repeat_is_refused_for_the_same_reason(ready):
@@ -937,6 +944,7 @@ def test_a_held_out_run_needs_real_models(ready):
         heldout(BASE, inputs=ready.inputs(), guard=ready.guard, out=ready.out)
 
 
+@needs_git
 def test_the_commit_is_that_of_this_repository():
     assert re.fullmatch(r"[0-9a-f]{40}(-dirty)?", held_out_module.current_commit())
 

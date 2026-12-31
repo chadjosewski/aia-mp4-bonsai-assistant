@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 import yaml
-from test_experiment import BASE, GRID, ROOT, grid_file, script
+from test_experiment import BASE, GRID, ROOT, grid_file, needs_git, script
 
 from mp4.asking import SettingsError, default_setup_file, load_setup, open_meter, token_limit
 from mp4.experiment import load_grid
@@ -118,9 +118,8 @@ def test_the_kept_limit_is_far_below_that_of_the_evaluation():
     assert token_limit(CONFIG / "usage.yaml") == 1_000_000
 
 
+@needs_git
 def test_git_ignores_the_count_but_keeps_that_of_the_evaluation():
-    if not (ROOT / ".git").exists():
-        pytest.skip("not a git checkout")
     count = script("serve").USAGE_FILE
 
     def ignored(path) -> bool:
