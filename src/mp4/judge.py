@@ -12,7 +12,7 @@ import json
 import logging
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Literal, NamedTuple
 from uuid import UUID
@@ -323,15 +323,28 @@ def load_scores(path: Path) -> ScoreFile:
 # --- What the scores come to
 
 
-def averages(scores: Sequence[ScoredAnswer], answers: int) -> Averages:
-    """The mean of each criterion and of all four, over those of the `answers` that have scores."""
-    totals = {name: sum(getattr(s.score, name) for s in scores) for name in CRITERIA}
+def _totals(scores: Collection[Scores]) -> tuple[dict[str, int], dict[str, int]]:
+    """The sum for each criterion and for all four, and how many numbers are in each."""
+    totals = {name: sum(getattr(s, name) for s in scores) for name in CRITERIA}
     counts = dict.fromkeys(CRITERIA, len(scores))
     totals[OVERALL], counts[OVERALL] = sum(totals.values()), len(CRITERIA) * len(scores)
+    return totals, counts
+
+
+def means(scores: Collection[Scores]) -> dict[str, float]:
+    """The mean of each criterion and of all four."""
+    totals, counts = _totals(scores)
+    return {name: total / counts[name] for name, total in totals.items()}
+
+
+def averages(scores: Sequence[ScoredAnswer], answers: int) -> Averages:
+    """The means over those of the `answers` that have scores, and whether they pass."""
+    given = [s.score for s in scores]
+    totals, counts = _totals(given)
     return Averages(
         answers=answers,
         scored=len(scores),
-        means={name: total / counts[name] for name, total in totals.items()},
+        means=means(given),
         # Compared as whole numbers, so that rounding cannot lift exactly 4 above it.
         above_target={name: total > TARGET * counts[name] for name, total in totals.items()},
     )

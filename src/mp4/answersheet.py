@@ -1,6 +1,9 @@
 """A sheet on which the author scores some answers blind, to check the judge against.
 
-Only answers that the model scored are drawn, because a rule settles the others.
+From the tuning half only answers that the model scored are drawn, because a rule settles the others,
+and some from each level of its scores. That checks the model well, but the means read too low. From
+the held-out half they are drawn at random from all that there are, so that the author's mean stands
+for the half.
 """
 
 from __future__ import annotations
@@ -12,7 +15,10 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from uuid import UUID
 
+from pydantic import BaseModel
+
 from .answers import AnswerFile, restore
+from .files import save_json
 from .judge import CRITERIA, ScoreFile, Scores, _cited, answer_hash
 from .questions import BroadQuestion
 from .schemas import Chunk
@@ -39,35 +45,45 @@ def sheet_ids(paths: Iterable[Path]) -> set[str]:
 
 
 def _draw(scores: ScoreFile, n: int, seed: int, leave_out: AbstractSet[str]) -> dict[str, Scores]:
-    """The answers of the sheet in its order, each with the model's scores.
+    """The answers of the sheet in its order, each with the judge's scores.
 
-    Taken in turn from each level of the model's mean score, lowest first, so that rare levels are
-    in it. Drawn again to read a sheet, so that the sheet need not say anything about the scores.
+    Drawn again to read a sheet, so that the sheet need not say anything about the scores.
     """
-    if scores.asked != "tune":
-        raise ValueError("a sheet is only made from the tuning half")
     if scores.averages is None or scores.averages.scored < scores.averages.answers:
         raise ValueError("some answers have no scores yet: finish that first, or the draw changes")
-    judged = {s.id: s.score for s in scores.scores if s.source == "model"}
-    judged = {ident: given for ident, given in judged.items() if ident not in leave_out}
+    whole_half = scores.asked == "held_out"
+    judged = {
+        s.id: s.score
+        for s in scores.scores
+        if s.id not in leave_out
+        # A declined answer can be scored as it is shown. A failed one has nothing to show.
+        and (s.source != "failed" if whole_half else s.source == "model")
+    }
     if n < 1 or len(judged) < n:
         raise ValueError(
-            f"{len(judged)} answers remain that the model scored and no earlier sheet has, and "
+            f"{len(judged)} answers remain that can be drawn and that no earlier sheet has, and "
             f"{n} are needed"
         )
-    levels = defaultdict(list)
-    for ident in sorted(judged):
-        levels[sum(judged[ident].values()) // len(CRITERIA)].append(ident)
     draw = random.Random(f"{seed}/draw")
-    waiting = [draw.sample(levels[level], len(levels[level])) for level in sorted(levels)]
-    chosen: list[str] = []
-    while len(chosen) < n:
-        chosen += [level.pop() for level in waiting if level][: n - len(chosen)]
+    chosen = draw.sample(sorted(judged), n) if whole_half else _from_each_level(judged, n, draw)
     # Sorted before it is shuffled: the order then depends on which answers these are, and not on
     # what the model gave each one.
     chosen.sort()
     random.Random(f"{seed}/order").shuffle(chosen)
     return {ident: judged[ident] for ident in chosen}
+
+
+def _from_each_level(judged: Mapping[str, Scores], n: int, draw: random.Random) -> list[str]:
+    """Taken in turn from each level of the model's mean score, lowest first, so that rare levels
+    are in it."""
+    levels = defaultdict(list)
+    for ident in sorted(judged):
+        levels[sum(judged[ident].values()) // len(CRITERIA)].append(ident)
+    waiting = [draw.sample(levels[level], len(levels[level])) for level in sorted(levels)]
+    chosen: list[str] = []
+    while len(chosen) < n:
+        chosen += [level.pop() for level in waiting if level][: n - len(chosen)]
+    return chosen
 
 
 def write_answer_sheet(
@@ -99,7 +115,7 @@ def write_answer_sheet(
                 _REFERENCE: question.answer,
                 _POINTS: numbered(p.text for p in question.key_points),
                 _ANSWER: response.answer,
-                _PASSAGES: "\n\n".join(passages),
+                _PASSAGES: "\n\n".join(passages) or "(none)",
                 **dict.fromkeys(COLUMNS.values()),
                 _ID: ident,
             }
@@ -116,7 +132,7 @@ def read_answer_sheet(
     seed: int = SEED,
     leave_out: AbstractSet[str] = frozenset(),
 ) -> tuple[dict[str, Scores], dict[str, Scores]]:
-    """The model's scores and the author's for the answers of a filled sheet, by question id.
+    """The judge's scores and the author's for the answers of a filled sheet, by question id.
 
     Give what the sheet was written with. A cell that is not a whole number from 1 to 5 is an
     error, as is a row that is missing or was not drawn, or an answer that is not the one scored.
@@ -169,3 +185,39 @@ def _whole(cell: object) -> int | None:
     except ValueError:
         return None
     return int(value) if value in range(1, 6) else None
+
+
+# --- What is kept of it
+
+
+class AuthorScore(BaseModel):
+    id: str  # of the question
+    author: Scores
+    judge: Scores
+
+
+class AuthorFile(BaseModel):
+    """The author's scores beside the judge's, without any text, so that it can be published."""
+
+    setup: str
+    asked: str
+    judge: str
+    scores: list[AuthorScore]
+
+
+def load_author(path: Path) -> AuthorFile:
+    return AuthorFile.model_validate_json(Path(path).read_bytes())
+
+
+def save_author(path: Path, scores: ScoreFile, author: Mapping[str, Scores]) -> None:
+    """Keep the author's scores of a sheet. Those of other sheets for the same answers stay."""
+    judged = {s.id: s.score for s in scores.scores}
+    given = {s.id: s.author for s in load_author(path).scores} if Path(path).exists() else {}
+    given.update(author)
+    kept = [
+        # Without the judge's reasons, which a score of its own also holds.
+        AuthorScore(id=ident, author=given[ident], judge=Scores(**dict(judged[ident])))
+        for ident in sorted(given)
+    ]
+    file = AuthorFile(setup=scores.setup, asked=scores.asked, judge=scores.judge, scores=kept)
+    save_json(Path(path), file.model_dump(mode="json"))

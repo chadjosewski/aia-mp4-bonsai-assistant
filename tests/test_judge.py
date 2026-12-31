@@ -19,8 +19,17 @@ from mp4.answers import (
     load_answers,
     question_hash,
 )
-from mp4.answersheet import COLUMNS, read_answer_sheet, sheet_ids, write_answer_sheet
+from mp4.answersheet import (
+    COLUMNS,
+    _draw,
+    load_author,
+    read_answer_sheet,
+    save_author,
+    sheet_ids,
+    write_answer_sheet,
+)
 from mp4.config import load_judge_settings, load_settings
+from mp4.inputs import settings_fingerprint
 from mp4.judge import (
     CRITERIA,
     AnswerScore,
@@ -32,6 +41,7 @@ from mp4.judge import (
     declines,
     judge_all,
     load_scores,
+    means,
     score,
 )
 from mp4.llm import BadReply, CapReached, FakeLLM, LLMError, OpenAILLM, Refused
@@ -353,6 +363,13 @@ def test_every_share_needs_four_fifths(off, passed):
     assert agreement(people(*[(5, 5, 5, 5)] * 20), chad)["passed"] is passed
 
 
+def test_the_means_are_of_each_criterion_and_of_all_scores():
+    assert means([Scores(**given(5, 4, 1, 5)), Scores(**given(4, 4, 2, 5))]) == {
+        "relevance": 4.5, "accuracy": 4, "completeness": 1.5, "citation_quality": 5,
+        "overall": 30 / 8,
+    }  # fmt: skip
+
+
 def test_agreement_needs_the_same_answers_on_both_sides():
     for chad in ({}, people((5,), (5,))):
         with pytest.raises(ValueError, match="same answers"):
@@ -478,18 +495,90 @@ def test_a_sheet_that_lost_a_row_is_refused(judged):
         read_answer_sheet(path, scores, file)
 
 
-def test_no_sheet_from_unfinished_scores_the_held_out_half_or_over_another(judged, tmp_path):
+def test_no_sheet_from_unfinished_scores_or_over_another(judged, tmp_path):
     path, scores, file, questions = judged
     rest = (file, questions, by_id(CHUNKS))
     with pytest.raises(FileExistsError):
         write_answer_sheet(path, scores, *rest)
-    held_out = scores.model_copy(update={"asked": "held_out"})
-    with pytest.raises(ValueError, match="tuning"):
-        write_answer_sheet(tmp_path / "n.xlsx", held_out, *rest)
     unfinished = scores.model_copy(update={"averages": averages(scores.scores[1:], 62)})
-    with pytest.raises(ValueError, match="no scores yet"):
-        write_answer_sheet(tmp_path / "n.xlsx", unfinished, *rest)
+    for asked in ("tune", "held_out"):
+        with pytest.raises(ValueError, match="no scores yet"):
+            write_answer_sheet(
+                tmp_path / "n.xlsx", unfinished.model_copy(update={"asked": asked}), *rest
+            )
     assert not (tmp_path / "n.xlsx").exists()
+
+
+def test_the_tuning_sheets_that_were_scored_already_are_still_drawn_the_same(judged):
+    path, *_ = judged
+    drawn = "07 17 46 01 34 23 52 02 00 25 45 20 08 24 56 51 35 31 30 11"
+    assert [r["Question ID"] for r in rows_of(path)] == [f"q{n}" for n in drawn.split()]
+
+
+def test_the_held_out_sheet_is_a_fair_sample_of_the_half(judged):
+    """Its mean is on average that of all answers, declined ones included and failed ones not."""
+    _, tuning, *_ = judged
+    scores = tuning.model_copy(update={"asked": "held_out"})
+    of = {s.id: s.score for s in scores.scores if s.source != "failed"}
+    samples = [_draw(scores, 20, seed, frozenset()) for seed in range(300)]
+    assert set().union(*samples) == of.keys() and "q61" in of and "q60" not in of
+    average = sum(means(s.values())["overall"] for s in samples) / len(samples)
+    assert average == pytest.approx(means(of.values())["overall"], abs=0.03)
+    # The draw by level, which the tuning half keeps, reads lower.
+    by_level = [_draw(tuning, 20, seed, frozenset()) for seed in range(300)]
+    assert sum(means(s.values())["overall"] for s in by_level) / 300 < average - 0.1
+
+
+def test_the_held_out_draw_does_not_depend_on_what_the_judge_gave(judged):
+    _, tuning, *_ = judged
+    scores = tuning.model_copy(update={"asked": "held_out"}, deep=True)
+    drawn = list(_draw(scores, 20, 41, frozenset()))
+    for s in scores.scores:
+        s.score = AnswerScore(**given(*(6 - v for v in s.score.values())))
+    assert list(_draw(scores, 20, 41, frozenset())) == drawn != sorted(drawn)
+
+
+def test_a_declined_answer_to_the_held_out_half_is_scored_by_the_author_as_shown(judged, tmp_path):
+    _, tuning, file, questions = judged
+    scores = tuning.model_copy(update={"asked": "held_out"})
+    held = file.model_copy(update={"asked": "held_out"})
+    path = tmp_path / "held.xlsx"
+    write_answer_sheet(path, scores, held, questions, by_id(CHUNKS), n=61)  # all but the failed one
+    rows = {r["Question ID"]: r for r in rows_of(path)}
+    assert len(rows) == 61 and "q60" not in rows
+    assert rows["q61"]["Answer to score"] == "Not there."
+    assert rows["q61"]["Passages it cites"] == "(none)"
+    fill(path, lambda n, ident, name: 3)
+    judge, author = read_answer_sheet(path, scores, held, n=61)
+    assert judge["q61"].values() == [1] * 4 and author["q61"].values() == [3] * 4
+    with pytest.raises(ValueError, match="61 answers remain.*62 are needed"):
+        write_answer_sheet(tmp_path / "x.xlsx", scores, held, questions, by_id(CHUNKS), n=62)
+
+
+def test_the_authors_scores_are_kept_as_ids_and_numbers_from_every_sheet(judged, tmp_path):
+    path, scores, file, questions = judged
+    kept = tmp_path / "s.tune.author.json"
+    fill(path, lambda *_: 2)
+    first, author = read_answer_sheet(path, scores, file)
+    save_author(kept, scores, author)
+    data = json.loads(kept.read_text(encoding="utf-8"))
+    assert data.keys() == {"setup", "asked", "judge", "scores"}
+    assert (data["setup"], data["asked"], data["judge"]) == ("s", "tune", "qwen-test")
+    of = {s.id: s.score for s in scores.scores}
+    assert data["scores"] == [
+        {"id": i, "author": dict.fromkeys(CRITERIA, 2),
+         "judge": dict(zip(CRITERIA, of[i].values(), strict=True))}
+        for i in sorted(first)
+    ]  # fmt: skip
+    # Another sheet adds to them, and a sheet that was put right takes the place of its own.
+    second = tmp_path / "second.xlsx"
+    earlier = sheet_ids([path])
+    write_answer_sheet(second, scores, file, questions, by_id(CHUNKS), leave_out=earlier)
+    for value in (3, 4):
+        fill(second, lambda *_, value=value: value)
+        save_author(kept, scores, read_answer_sheet(second, scores, file, leave_out=earlier)[1])
+    found = {s.id: s.author.relevance for s in load_author(kept).scores}
+    assert found == {**dict.fromkeys(earlier, 2), **dict.fromkeys(sheet_ids([second]), 4)}
 
 
 def test_a_second_sheet_holds_none_of_the_answers_of_the_first(judged, tmp_path):
@@ -591,9 +680,16 @@ def test_the_script_scores_writes_a_sheet_and_compares_it(ready, judging, capsys
     fill(sheet, lambda n, ident, name: getattr(of[ident], name))
     assert judging.main(argv(ready, "--score", sheet)) == 0
     assert "agrees with the author" in capsys.readouterr().out
-    fill(sheet, lambda n, ident, name: 1)
+    fill(sheet, lambda n, ident, name: 2 if name == "accuracy" else 1)
     assert judging.main(argv(ready, "--score", sheet)) == 1
-    assert "does NOT agree" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "does NOT agree" in printed and "compare them only with each other" in printed
+    judge = means([of[ident] for ident in sheet_ids([sheet])])
+    for name, author in (("relevance", 1), ("accuracy", 2), ("overall", 1.25)):
+        assert re.search(rf"^  {name} +{author:.3f} +{judge[name]:.3f}$", printed, re.MULTILINE)
+    kept = load_author(ready.root / "scores" / "fixed-bm25.tune.author.json")
+    assert {s.id for s in kept.scores} == sheet_ids([sheet])
+    assert {tuple(s.author.values()) for s in kept.scores} == {(1, 2, 1, 1)}
 
 
 @pytest.mark.parametrize("url", ["null", "https://models.example/v1"])
@@ -665,9 +761,80 @@ def test_held_out_answers_are_scored_only_when_named(ready, judging, capsys):
     ready.answers.write_text(file.model_dump_json(), encoding="utf-8")
     assert judging.main(argv(ready, "--fake")) == 1
     assert "name it with --half" in capsys.readouterr().err
-    for more in (("--fake", "--sheet", "x.xlsx"), ("--score", "x.xlsx")):
-        with pytest.raises(SystemExit):
-            judging.main(argv(ready, "--half", "held_out", *more))
+
+
+@pytest.fixture
+def held_out(ready, judging):
+    """The same 40 answers, as if they were to the held-out half and its search had been scored."""
+    file = load_answers(ready.answers).model_copy(update={"asked": "held_out"})
+    ready.answers.write_text(file.model_dump_json(), encoding="utf-8")
+    asked = json.loads((ready.questions / "tune.json").read_text(encoding="utf-8"))
+    asked = [{**q, "half": "held_out"} for q in asked]
+    (ready.questions / "held_out.json").write_text(json.dumps(asked), encoding="utf-8")
+    run = {"setup": file.setup, "settings": settings_fingerprint(file.config), "answers": []}
+    judging.GUARD.write_text(json.dumps([run]), encoding="utf-8")
+    ready.failed = {a.id for a in file.answers if a.error}
+    ready.declined = {a.id for a in file.answers if a.declined}
+    assert ready.failed and ready.declined
+    return ready
+
+
+def test_the_held_out_sheet_comes_without_the_averages_and_the_score_with_them(
+    held_out, judging, capsys
+):
+    sheet, more = held_out.root / "sheet.xlsx", ("--half", "held_out")
+    assert judging.main(argv(held_out, *more, "--fake", "--sheet", sheet)) == 0
+    printed = "".join(capsys.readouterr())
+    assert "Averages over" not in printed and not re.search(r"\d\.\d\d\d|pass|MISS", printed)
+    assert not any(re.search(rf"{i}\b", printed) for i in held_out.declined)
+    assert all(re.search(rf"{i}\b", printed) for i in held_out.failed)
+    assert "fixed-bm25.held_out.scores.json" in printed
+    assert f"--half held_out --score {sheet}" in printed
+    drawn = sheet_ids([sheet])
+    assert len(drawn) == 20 and not drawn & held_out.failed
+
+    fill(sheet, lambda n, ident, name: 5 if name == "accuracy" else 4)
+    judging.main(argv(held_out, *more, "--score", sheet))
+    printed = capsys.readouterr().out
+    scores = load_scores(held_out.root / "scores" / "fixed-bm25.held_out.scores.json")
+    judge = means([s.score for s in scores.scores if s.id in drawn])
+    assert re.search(rf"^  overall +4\.250 +{judge['overall']:.3f}$", printed, re.MULTILINE)
+    assert "Averages over 40 of 40" in printed and "at random" in printed
+    assert "compare them only with each other" not in printed
+    kept = load_author(held_out.root / "scores" / "fixed-bm25.held_out.author.json")
+    assert {s.id for s in kept.scores} == drawn and kept.asked == "held_out"
+
+
+def test_the_held_out_averages_are_kept_back_when_no_sheet_could_be_written(
+    held_out, judging, capsys, monkeypatch
+):
+    asked = []
+
+    class OneIsMissing(judging._StandIn):
+        def structured(self, prompt, *args, **options):
+            asked.append(prompt)
+            if len(asked) <= 3:  # all three attempts at the first answer
+                raise BadReply("odd")
+            return super().structured(prompt, *args, **options)
+
+    monkeypatch.setattr(judging, "_StandIn", OneIsMissing)
+    sheet = held_out.root / "sheet.xlsx"
+    assert judging.main(argv(held_out, "--half", "held_out", "--fake", "--sheet", sheet)) == 1
+    printed = "".join(capsys.readouterr())
+    assert "No sheet was written" in printed and "Averages over" not in printed
+
+
+def test_without_a_sheet_the_held_out_averages_are_printed(held_out, judging, capsys):
+    assert judging.main(argv(held_out, "--half", "held_out", "--fake")) == 0
+    printed = capsys.readouterr().out
+    assert "Averages over 40 of 40" in printed and "declined, though" in printed
+
+
+def test_the_held_out_sheet_leaves_no_earlier_one_out(held_out, judging, capsys):
+    more = ("--half", "held_out", "--fake", "--sheet", "new.xlsx", "--not-on", "old.xlsx")
+    with pytest.raises(SystemExit):
+        judging.main(argv(held_out, *more))
+    assert "all answers" in capsys.readouterr().err
 
 
 def test_held_out_questions_are_not_opened_without_a_recorded_run(
