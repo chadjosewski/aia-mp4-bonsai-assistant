@@ -1,17 +1,18 @@
 """Label which chunks are relevant to each question, for all three chunkers.
 
 uv run python scripts/make_labels.py <chapter PDFs> -q data/questions/ -o data/labels/
-    [--fake | --paid | --to-review FILE | --reviewed FILE] [--half held_out] [--chunker KIND] [--sheet FILE | --score FILE]
-    [--settled-by LABELS] [--extend GRID --reason TEXT [--setup NAME [--trials FILE]] [--paid-search]]
+    [--fake | --paid | --to-review FILE | --reviewed FILE] [--half held_out] [--chunker KIND]
+    [--sheet FILE | --score FILE] [--settled-by LABELS]
+    [--extend GRID --reason TEXT [--setup NAME [--trials FILE]] [--paid-search]]
 
 Without --fake or --paid nothing is made: it prints what a paid run would send. The tuning half is
 labelled unless the held-out one is asked for, and results of the held-out half are never shown.
 The exit code is 1 if a perfect search over the tuning labels would still miss the ceiling.
 --sheet also writes pairs for the author to judge blind, and --score reads the filled sheet.
 
---to-review writes the passages that a model would be asked about to a file, for reviewers to judge by
-prompts/relevance_review_v1.md, and --reviewed makes the labels from their verdicts. Neither calls a
-hosted model. The file holds the questions, so that of the held-out half is not for opening.
+--to-review writes the passages that a model would be asked about to a file, for reviewers to judge
+by prompts/relevance_review_v1.md, and --reviewed makes the labels from their verdicts. Neither
+calls a hosted model. The file holds the questions, so that of the held-out half is not for opening.
 
 --settled-by takes labels made when every key point counted. What they found to state none of them
 states no core point either, and is not asked about again.

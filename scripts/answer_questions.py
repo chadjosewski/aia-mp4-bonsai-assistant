@@ -8,8 +8,9 @@ Without --fake or --paid nothing is sent: it prints what a paid run would send. 
 answered unless the held-out one is asked for, which only the settings that were scored on it may
 answer, once: data/held-out-runs.json lists the answers, and others need --force with a reason,
 which is listed too. A GPT reranker's saved replies are used for both, so that an answer is written
-from the passages that were scored. --not-covered reads a JSON list of questions, each with an "id" and a "question", that the
-book does not answer, and asks each three times, search included. The same command continues a run that stopped.
+from the passages that were scored. --not-covered reads a JSON list of questions, each with an "id"
+and a "question", that the book does not answer, and asks each three times, search included. The
+same command continues a run that stopped.
 """
 
 import argparse
@@ -54,7 +55,7 @@ _STOPPED = (CapReached, LLMError, MeterError, RerankError)
 
 
 class _StandIn(BaseLLM):
-    """Cites the first passages, declines now and then, and sometimes cites one that is not there."""
+    """Cites the first passages, declines now and then, and at times cites one that is not there."""
 
     def __init__(self):
         self._calls = 0

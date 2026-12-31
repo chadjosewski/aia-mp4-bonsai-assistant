@@ -131,8 +131,8 @@ def heldout(
 
     `guard` lists every such run and is kept in the repository. A run is written there just before
     the questions are scored, so that one that breaks off counts too. Before that, a search that
-    finds passages without a label is refused, and does not count: it shows no score. A repeat needs `force` and a
-    reason, and is listed like the first.
+    finds passages without a label is refused, and does not count: it shows no score. A repeat needs
+    `force` and a reason, and is listed like the first.
     """
     guard = Path(guard)
     earlier = _listed(guard)

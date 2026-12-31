@@ -1,9 +1,9 @@
 """A sheet on which the author scores some answers blind, to check the judge against.
 
-From the tuning half only answers that the model scored are drawn, because a rule settles the others,
-and some from each level of its scores. That checks the model well, but the means read too low. From
-the held-out half they are drawn at random from all that there are, so that the author's mean stands
-for the half.
+From the tuning half only answers that the model scored are drawn, because a rule settles the
+others, and some from each level of its scores. That checks the model well, but the means read too
+low. From the held-out half they are drawn at random from all that there are, so that the author's
+mean stands for the half.
 """
 
 from __future__ import annotations

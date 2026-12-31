@@ -93,8 +93,8 @@ class Asked:
     """One question with what came of it, in one object so that they cannot be mixed up.
 
     Streamlit draws the page again, in another thread, as soon as anything on it changes, and stops
-    the run before at its next use of Streamlit. So a run claims the question, and answers it without
-    using Streamlit; any later run waits for `done` instead of paying for the answer again.
+    the run before at its next use of Streamlit. So a run claims the question, and answers it
+    without using Streamlit; any later run waits for `done` instead of paying for the answer again.
 
     Only a run that Ask started may claim. Any other run that finds a question unclaimed withdraws
     it: the run that should have sent it failed or was stopped, and a change of settings is no wish
@@ -189,7 +189,7 @@ def open_book(
     settings_json: str,
     _meter: UsageMeter,
 ) -> Collection:
-    """The book's index, built if there is none that fits. `files` makes a changed book a new one."""
+    """The book's index, built if none fits. `files` makes a changed book a new one."""
     settings = Settings.model_validate_json(settings_json)
     paths = [Path(folder) / name for name, _, _ in files]
     skipped: dict[str, str] = {}
@@ -423,7 +423,7 @@ def forget_answer() -> None:
 
 
 def note(text: str) -> None:
-    """Small print. Not st.caption, which is too faint to read easily, for what a reader must know."""
+    """Small print for what a reader must know. st.caption is too faint to read easily."""
     st.markdown(f":small[{text}]")
 
 
@@ -503,8 +503,8 @@ def cost_note(settings: Settings, has_key: bool, meter: UsageMeter) -> None:
     note(
         f"Each question is {'two paid calls' if len(to) == 2 else 'a paid call'} to "
         f"{' and '.join(dict.fromkeys(to))}, or up to {4 * len(to)} if a reply cannot be used. "
-        f"Tokens sent so far: {used}, a limit that is set in {shown(LIMIT_FILE)}. A token is a short "
-        "piece of text, and the price is per token."
+        f"Tokens sent so far: {used}, a limit that is set in {shown(LIMIT_FILE)}. A token is a "
+        "short piece of text, and the price is per token."
     )
 
 

@@ -141,7 +141,7 @@ class JudgeSettings(LLMSettings):
 
 
 class UsageSettings(_Strict):
-    """How much the web page and scripts/serve.py may send to paid models, all questions together."""
+    """How much the web page and scripts/serve.py may send to paid models, all in all."""
 
     max_input_tokens: int = Field(ge=0)
 

@@ -82,7 +82,8 @@ def _run(argv: list[str] | None) -> int:
         if is_hosted(settings.llm.base_url) or has_hosted_reranker(settings):
             print(
                 f"Each question is paid for. Input tokens sent so far: {meter.input_tokens:,} of "
-                f"{meter.max_input_tokens:,}, counted in {USAGE_FILE}. The limit is in {LIMIT_FILE}.",
+                f"{meter.max_input_tokens:,}, counted in {USAGE_FILE}. "
+                f"The limit is set in {LIMIT_FILE}.",
                 flush=True,
             )
         pipeline = Pipeline.load(args.index, settings, meter)

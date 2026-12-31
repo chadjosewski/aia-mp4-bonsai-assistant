@@ -1,10 +1,11 @@
 """Broad questions whose answers need several sections of the book, and the checks on them.
 
-The book is divided into as many strata as there are questions, and one section of each is the
-seed of its question. The model sees the seed with eleven related sections, plans what each of
-several adds, and writes a question, an answer and key points, each with an exact quote. Whether that is usable is decided in code and
-not left to the prompt, and every rejected draft is counted. Two slips are put right first: a quote
-that differs from the book in typography alone, and a "text:" before a sentence.
+The book is divided into as many strata as there are questions, and one section of each is the seed
+of its question. The model sees the seed with eleven related sections, plans what each of several
+adds, and writes a question, an answer and key points, each with an exact quote. Whether that is
+usable is decided in code and not left to the prompt, and every rejected draft is counted. Two slips
+are put right first: a quote that differs from the book in typography alone, and a "text:" before a
+sentence.
 
 A run saves as it goes, so one that stops can be continued without paying for anything twice.
 """
@@ -658,11 +659,11 @@ def generate(
 
     `sections` is the whole book, `approved` what is in the PDFs and `usable` what may be shown,
     both by default all of it. `model` and `base_url` say what `llm` calls, and `reasoning_effort`
-    what it asks of the model, None if nothing. A reply that
-    cannot be read is one more rejected draft. The usage cap, a failing service, or too many such
-    replies in a row stop the run; the same call again continues it. So do `max_rejected` rejected
-    drafts, earlier runs included, and then only a higher limit continues it. With `early_stop`
-    so does a high share of rejected drafts, once there are enough of them to tell.
+    what it asks of the model, None if nothing. A reply that cannot be read is one more rejected
+    draft. The usage cap, a failing service, or too many such replies in a row stop the run; the
+    same call again continues it. So do `max_rejected` rejected drafts, earlier runs included, and
+    then only a higher limit continues it. With `early_stop` so does a high share of rejected
+    drafts, once there are enough of them to tell.
 
     `limit` makes only the first questions of the `n`; the same call without it makes the rest.
     """

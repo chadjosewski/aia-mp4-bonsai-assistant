@@ -2,8 +2,8 @@
 
 The PDFs are read back by `mp4.load`, so what matters is the text that comes out of them: every
 word, in reading order, and nothing that is not book text. Page headers, hyphenation and ligatures
-are all off for that reason, and the only thing added to a page is its number, which the loader drops
-again. `compare` checks the result word for word.
+are all off for that reason, and the only thing added to a page is its number, which the loader
+drops again. `compare` checks the result word for word.
 
 Rendering needs the `pdf` extra. Its imports are inside the functions, so that the rest of the
 package works without it, and `require_pdf_extra` says what to install when one of them fails.

@@ -217,8 +217,9 @@ def _show(spreads: dict[str, Spread], memory: dict, times: Times, repeat: Repeat
     print(f"Within {TOLERANCE:.0%}: {'pass' if repeat.passed else 'MISS'}")
     if n := repeat.outside_pool:
         print(
-            f"{n} {'passage' if n == 1 else 'passages'} in the first 5 places of the second run, over "
-            "all questions, had no label and counted as not relevant, so its figures may be too low."
+            f"{n} {'passage' if n == 1 else 'passages'} in the first 5 places of the second run, "
+            "over all questions, had no label and counted as not relevant, so its figures may be "
+            "too low."
         )
     else:
         print("All passages in the first 5 places of the second run have a label.")

@@ -1,9 +1,9 @@
 """Which chunks are relevant to each question: the pool to judge, and the labels.
 
 A chunk is relevant if it fully states a core point of the answer. One that holds a core point's
-whole quote does so by construction; a model judges the rest of the pool, or reviewers do. The labels are made
-once for each chunker, before any setups are compared, and chunks outside the pool count as not
-relevant.
+whole quote does so by construction; a model judges the rest of the pool, or reviewers do. The
+labels are made once for each chunker, before any setups are compared, and chunks outside the pool
+count as not relevant.
 """
 
 from __future__ import annotations
@@ -421,8 +421,8 @@ def settle(
     """The pools without what need not be asked again now that only some key points are core.
 
     A passage that states no key point states no core one either, so its verdict holds, whoever
-    judges the rest. It has to
-    come from the same model, prompt and passages, for the same question with every point.
+    judges the rest. It has to come from the same model, prompt and passages, for the same question
+    with every point.
     """
     known = {q.id: q for q in earlier}
     now = {

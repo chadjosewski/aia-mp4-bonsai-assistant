@@ -551,7 +551,7 @@ def test_the_script_only_estimates_unless_told_to_pay(inputs, no_client, tmp_pat
 
 
 class Fixed(BaseLLM):
-    """Calls the first `counts[n]` passages of the n-th prompt relevant, and the last from then on."""
+    """Calls the first `counts[n]` passages relevant in prompt n, and the last count from then on."""
 
     def __init__(self, *counts: int):
         self.counts, self.calls = counts, 0

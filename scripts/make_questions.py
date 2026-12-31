@@ -6,9 +6,8 @@ uv run python scripts/make_questions.py <corpus> -o data/questions/ [--fake | --
 The folder holds sections.jsonl, agent-verdicts.jsonl and review/*.xlsx. Reading the workbook needs
 the `pdf` extra. Without --fake or --paid nothing is made: it prints what a paid run would send.
 With --limit only the first questions are made, for a small trial. The same command without it
-continues from there.
-Rejected drafts are saved in rejected.jsonl in the output folder: in full for the tuning half, and
-of the held-out half only the reason and the seed.
+continues from there. Rejected drafts are saved in rejected.jsonl in the output folder: in full for
+the tuning half, and of the held-out half only the reason and the seed.
 """
 
 import argparse
