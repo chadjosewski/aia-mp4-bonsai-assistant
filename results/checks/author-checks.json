@@ -1,0 +1,395 @@
+{
+ "about": "The author's checks, as ids and verdicts only. What he was shown holds text from the book and is not published. His scores of answers are beside the judge's, in the .author.json files under results/.",
+ "answer_keys": [
+  {
+   "round": 1,
+   "shown": "Twenty tuning questions with their first answer keys. All 100 keys were rewritten afterwards.",
+   "verdicts": {
+    "q002": "good",
+    "q007": "problem",
+    "q011": "problem",
+    "q019": "problem",
+    "q024": "problem",
+    "q026": "problem",
+    "q031": "good",
+    "q039": "problem",
+    "q041": "problem",
+    "q050": "problem",
+    "q053": "problem",
+    "q055": "problem",
+    "q062": "problem",
+    "q070": "good",
+    "q072": "problem",
+    "q079": "good",
+    "q084": "problem",
+    "q089": "problem",
+    "q094": "problem",
+    "q100": "problem"
+   }
+  },
+  {
+   "round": 2,
+   "shown": "Twenty other tuning questions, with rewritten keys. All 100 keys were then checked against the book again.",
+   "verdicts": {
+    "q003": "problem",
+    "q005": "good",
+    "q013": "good",
+    "q017": "good",
+    "q022": "good",
+    "q027": "problem",
+    "q033": "problem",
+    "q037": "problem",
+    "q043": "problem",
+    "q047": "problem",
+    "q052": "good",
+    "q060": "good",
+    "q064": "good",
+    "q067": "good",
+    "q074": "problem",
+    "q077": "problem",
+    "q081": "good",
+    "q087": "good",
+    "q092": "good",
+    "q096": "good"
+   }
+  },
+  {
+   "round": 3,
+   "shown": "Ten other tuning questions, then the eight of round 2 that had a problem, corrected.",
+   "new": {
+    "q010": "good",
+    "q016": "good",
+    "q029": "problem",
+    "q036": "problem",
+    "q046": "problem",
+    "q058": "good",
+    "q065": "good",
+    "q075": "good",
+    "q085": "problem",
+    "q098": "good"
+   },
+   "corrected": {
+    "q003": "good",
+    "q027": "good",
+    "q033": "good",
+    "q037": "good",
+    "q043": "good",
+    "q047": "good",
+    "q074": "good",
+    "q077": "good"
+   }
+  }
+ ],
+ "not_covered": {
+  "shown": "Ten questions that the book should not answer. The author confirmed that it answers none of them.",
+  "confirmed": [
+   "n01",
+   "n02",
+   "n03",
+   "n04",
+   "n05",
+   "n06",
+   "n07",
+   "n08",
+   "n09",
+   "n10"
+  ]
+ },
+ "passages": {
+  "shown": "Thirty labelled passages of the tuning half, without their labels: 15 labelled relevant and 15 not.",
+  "pairs": [
+   {
+    "question": "q098",
+    "chunker": "fixed",
+    "passage": "027c4111-41fe-588a-8069-26d0bd8a41f8",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q067",
+    "chunker": "fixed",
+    "passage": "6fd1981a-eb5d-54ca-ba93-ea8a8809d74f",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q084",
+    "chunker": "semantic",
+    "passage": "971b80d0-580f-59fc-a8c3-6d5c906cdcad",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q037",
+    "chunker": "fixed",
+    "passage": "b1e824c5-1ede-5938-8a0d-f9baf40f2586",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q050",
+    "chunker": "recursive",
+    "passage": "7a5bc19b-77a7-5318-8cec-3b8e7b76a6a3",
+    "author": false,
+    "label": true
+   },
+   {
+    "question": "q017",
+    "chunker": "recursive",
+    "passage": "f7274b57-bc3f-5923-978a-598386985d4f",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q067",
+    "chunker": "semantic",
+    "passage": "c5de8a19-4c15-5995-bb18-1103c1c4a7b7",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q016",
+    "chunker": "recursive",
+    "passage": "e877c39c-8237-56dc-ade2-bc3a6b3bf5c1",
+    "author": false,
+    "label": true
+   },
+   {
+    "question": "q005",
+    "chunker": "semantic",
+    "passage": "560ddd2f-38a6-52d5-aa03-efb05c3b0770",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q074",
+    "chunker": "recursive",
+    "passage": "258d3ef0-a20c-52f4-a753-95d6021e3917",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q010",
+    "chunker": "semantic",
+    "passage": "6396b3e5-d4fa-5c18-8073-752b63e709e8",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q084",
+    "chunker": "semantic",
+    "passage": "7ac1b774-b0b4-5c21-a5ae-ff288b76f7ca",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q029",
+    "chunker": "recursive",
+    "passage": "95a05919-f986-5442-8558-cbc070092b51",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q081",
+    "chunker": "recursive",
+    "passage": "0a29356b-7fb6-5f80-87fc-47282a8557ef",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q029",
+    "chunker": "semantic",
+    "passage": "dfdb4cc9-090f-578b-9ff9-d10da855d366",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q005",
+    "chunker": "semantic",
+    "passage": "8f939b01-a988-5dc1-91cd-e8f69e21a7a0",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q084",
+    "chunker": "fixed",
+    "passage": "4f550135-a3b0-5687-81a4-5b1978f9d50b",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q011",
+    "chunker": "recursive",
+    "passage": "4ba9bdf2-effe-5be7-a176-1d17f2abd0be",
+    "author": false,
+    "label": true
+   },
+   {
+    "question": "q005",
+    "chunker": "semantic",
+    "passage": "3071031f-78b3-5046-9a48-c63f979368de",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q074",
+    "chunker": "fixed",
+    "passage": "7c38c382-df3d-574b-a5eb-3dfed7a3b650",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q081",
+    "chunker": "fixed",
+    "passage": "e974b3f9-6719-5777-ac26-54acce8412d4",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q087",
+    "chunker": "fixed",
+    "passage": "4f283886-bd8c-5daf-ae6e-bac49a7adb58",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q022",
+    "chunker": "semantic",
+    "passage": "ecce1e7a-43e3-564a-8b44-e01337b1d12b",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q074",
+    "chunker": "semantic",
+    "passage": "2fed5d63-d3b4-5e92-8821-608b1cff5086",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q089",
+    "chunker": "fixed",
+    "passage": "4e2c58c2-884a-5038-91fa-4687e0571e3a",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q089",
+    "chunker": "recursive",
+    "passage": "11bffa90-7bfe-5a3b-b189-f04bbee5c53e",
+    "author": true,
+    "label": true
+   },
+   {
+    "question": "q043",
+    "chunker": "fixed",
+    "passage": "35c9c5ce-14a8-5ddd-b83f-65c55937a571",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q036",
+    "chunker": "fixed",
+    "passage": "f312ece5-8f13-5d7e-803e-97bccc9a402e",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q033",
+    "chunker": "recursive",
+    "passage": "23ca3018-09d2-5a2c-98cb-c7cfadf64526",
+    "author": false,
+    "label": false
+   },
+   {
+    "question": "q013",
+    "chunker": "recursive",
+    "passage": "0c198759-f578-556b-8864-21594ef1ffdc",
+    "author": false,
+    "label": false
+   }
+  ]
+ },
+ "repeat_run": {
+  "about": "Passages that run-006 ranked and no label covered, judged afterwards by two Claude reviewers, not by the author.",
+  "pairs": [
+   {
+    "question": "q003",
+    "passage": "e18a355e-ae30-5170-babf-1dbc63f8cf03",
+    "place": 10,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q019",
+    "passage": "a36cf4b8-2784-5a8c-a71f-2a879180f49f",
+    "place": 3,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q024",
+    "passage": "18a060ad-c648-5036-942c-2ed19aa6aa7f",
+    "place": 2,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q024",
+    "passage": "aaaa3a01-425b-5e02-b052-deb7b017962b",
+    "place": 5,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q026",
+    "passage": "fddf2559-0260-52fc-b18d-d71d04d7fd9b",
+    "place": 5,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q033",
+    "passage": "bdd8121e-8020-58f1-9587-20777fbe2dee",
+    "place": 4,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q052",
+    "passage": "f2e57284-1882-5e0c-ae6d-bfbf720b79e4",
+    "place": 5,
+    "reviewer_1": true,
+    "reviewer_2": true
+   },
+   {
+    "question": "q062",
+    "passage": "5e5f6ac5-2cec-5568-b337-751b0ad3f737",
+    "place": 8,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q062",
+    "passage": "0aa2e9d9-f200-5f3e-a93a-14d218c7c6ed",
+    "place": 9,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q081",
+    "passage": "90baadce-5488-5f1a-a15b-210f659d876f",
+    "place": 5,
+    "reviewer_1": false,
+    "reviewer_2": false
+   },
+   {
+    "question": "q100",
+    "passage": "1624da43-a163-5068-84d1-debaf29c6b3a",
+    "place": 4,
+    "reviewer_1": false,
+    "reviewer_2": false
+   }
+  ]
+ }
+}

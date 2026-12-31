@@ -1,0 +1,1026 @@
+{
+  "setup": "recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini",
+  "asked": "tune",
+  "judge": "qwen3.5-122b-a10b-judge",
+  "averages": {
+    "answers": 50,
+    "scored": 50,
+    "means": {
+      "relevance": 4.56,
+      "accuracy": 3.94,
+      "completeness": 2.94,
+      "citation_quality": 4.34,
+      "overall": 3.945
+    },
+    "above_target": {
+      "relevance": true,
+      "accuracy": false,
+      "completeness": false,
+      "citation_quality": true,
+      "overall": false
+    }
+  },
+  "unscored": {},
+  "scores": [
+    {
+      "id": "q002",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the core questions but misses key details: it fails to mention how to locate quantity sets in the UI (Object Information panel) and omits the distinction between IFC4 (Qto_) and older exports (BaseQuantities). It also lacks the specific behavior regarding spaces when no elements are selected. The citation for the list of specific quantities (length, height, etc.) is slightly imprecise as the cited passage lists them by element type rather than as a general list, though the information is supported."
+      },
+      "made_from": {
+        "question": "ec3f11f007f8916425a2445d3165a793b767eb30ff060d3249961694fe9c75d7",
+        "answer": "bb36b173e87710e43a8643be92f15050d2dc5916cdcbfdf5c5e0d3dfe5022ff9",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "dd481bd7c8e9be13ab3b265be7b4bc12578822078adc09d5a108b720cdbbfcf9",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q003",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and covers most key points, but it misses the specific instruction to record the GlobalId and Name of the element before making the copy, which is a crucial first step in the reference. Additionally, the recovery section includes a detail about autosave file naming conventions that, while supported by the text, is slightly tangential to the core 'how to recover' logic compared to the reference's focus on the path check. The citations accurately support the statements made."
+      },
+      "made_from": {
+        "question": "2e137b7f97932a85fd2bd34725f6027fcefc0e96b5baa170d3232173f9e7d82e",
+        "answer": "6962bb3b4e632919d446ce294606e9a0b8a218c735271c32eb4cdaf6ec49e9bc",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "14c8011e488e777f27ed133b210438b73ddbc0e42c2cc469f0ad46862f1d0b1f",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q005",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate regarding the cited points, but it misses key details about mode switching: it omits the Tab key cycle order (Object, Item, Edit), the specific behavior of Tab in Edit Mode (saving and returning to Object), and the Esc key behavior (leaving without saving). It also fails to mention the warning about using Blender's native mode drop-down. Citation quality is perfect as every claim is supported by the provided text."
+      },
+      "made_from": {
+        "question": "071a6b5a5c9dc4f2891151cc5b4ee57f97c388e93e9975d193da07f04e30ff87",
+        "answer": "4250bc44f74c7a27a1280073581363a737c9b8311738a3380d2d4532edc42bbd",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "9e05fe0b8ee6403c814c86e1509075c6f1ede0a2fc45679ae3bb0f39b42f1ae6",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q007",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and covers most key points, but it misses the specific instruction to click the edit icon (pencil) in Object Information before editing the Elevation field, which is a distinct step in the source text. Additionally, it omits the final verification step of saving, reopening, and checking for placement disagreements. The accuracy is slightly reduced because it implies the edit icon step is optional or merged with the attribute setting, whereas the text lists it as a required action."
+      },
+      "made_from": {
+        "question": "305e4f1d4aa5fae97e4bf0ad3aecb37c7ddbd75ca9ef2cda1f4d8155d3754269",
+        "answer": "1393ebaaa791c8f57b48e5bb4de77cab28fb895f809b88a9985fab19b328ad2f",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "db4a4ff4f18eb84a69ae8c6e4cc80bf2f13f7193e845af02860d991a8dcce54f",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q010",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly citing passages for the height adjustment, offset definitions, and trimming process. However, it loses points on completeness because it omits the specific instruction to click the refresh button after changing the offset value and the step to visually verify the wall face against the grid, both of which are key points in the reference."
+      },
+      "made_from": {
+        "question": "bfd61292fe64a7558ac318a2744eb778623a5dc7704057ea166475d0e980010c",
+        "answer": "85f6273cd6f4188880e30cd50550a0136c3b83c1aae003a366ae7f3596945618",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "e303ef926bf2b0b1b56013e9c6f36da1289e1e68926c7a49bdc3475920e5cf51",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q011",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the slab part well but fails to provide the specific steps for tilting the ramp correctly (setting Rotation Y to -4.76), instead giving a vague instruction to 'tilt it' and citing a passage that only describes the tool's general behavior. It also misses key details like deselecting walls before editing slabs and the specific rotation axis warnings for ramps."
+      },
+      "made_from": {
+        "question": "858bb55285c9932415de09cdd400b623ec73ea7b519f4a0e6de4fd427274dfa8",
+        "answer": "6b98808250ffadb8c3de7725a644e6c8c08072effebdc7bf35dce0106d030ce3",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "e5e2343fafe5a17cca75e79a86aeb3567dd81972f7386b2c693c545957c324f7",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q013",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, covering the creation, placement, and correction of the door with specific values found in the text. It misses one key point regarding the manual correction of the Type's OperationType attribute in the Object Information panel, which is a distinct step from fixing the geometry or placement. All citations correctly support the statements made."
+      },
+      "made_from": {
+        "question": "26ac72e65739da4ecb0908604c6e26ac3932db0c6a5a2977905907f651db808d",
+        "answer": "0501c48f10d8651ab2d7e50fa6ab98212fa8c548186b467c656276b8beaae5a2",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "12c1c9c008fda8995470f882651fd843cc9ed61903c992ac11f192fe7d1263b9",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q016",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the question but misses the specific steps to fix the cut (rotating the half-space) and how to mark booleans as manual via the UI, focusing instead on general prevention. It incorrectly suggests 'repeating the repaired cut' as a solution for a persistent boolean, which contradicts the reference's instruction to remove the connection or mark them manual. The citations support the general concepts mentioned but do not cover the missing specific repair steps."
+      },
+      "made_from": {
+        "question": "874b3aa73a8d814c273730b93cf2986e58ce0853e42109809e6f7dc183365959",
+        "answer": "491c53d47040943344796e835c303496e0410b9851423d0f379436dc6a892948",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "221bcf7f28108ec68a037a8f0761d49172d96fe0986e72d6298f1dda5cb6206b",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q017",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the core issue and solution but misses the specific instruction on how to locate the 'Select Type' button (via the frame icon in the Object Information panel), which is a key step for users who cannot find it. Additionally, it omits the detail that the user must select a wall first before clicking 'Select Type'. The citation for the preference setting is slightly imprecise as the text in passage 5 lists the steps in order rather than explaining the 'why' of the reversion, though it does support the action."
+      },
+      "made_from": {
+        "question": "c804efe2b910a0caf189beabdfdd10d21c7e5a4bde902995145f31e02bbb366c",
+        "answer": "6d5ec20968f553a504037ca1407d0504d786d48881a1cd6f510046d63e179221",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "63a6a7aa9463cf2aa94326c51a0e1478ba00b22c34e49a596666da2a3c335efc",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q019",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly synthesizing the risk of hiding skipped specs with the behavior of optional vs. required rules. It misses the specific instruction to expand results or open the HTML report to verify element counts before hiding, which is a key part of the 'how-to' aspect of the question, lowering completeness slightly. All cited passages correctly support the claims made about cardinality, empty models, and the hiding function."
+      },
+      "made_from": {
+        "question": "c597d0c4fbf782150dd0d72c8811ef602bc77591d336f80471a7b78599a3b230",
+        "answer": "dc0d71e7e3c3138fe95230eb5577483a51bf5f05d48eefbd27e05991e9f80e52",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "d04b15008f89616e184a0c557a5e63c5da12dd8f41088c6bad35205c364f079b",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q022",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate regarding the cited passages, but it misses key procedural steps from the reference answer, specifically how to initially add a drawing to a sheet and the specific 'Shift-click Create Drawing' action required to update marks. It also omits the text editor method for moving drawings."
+      },
+      "made_from": {
+        "question": "07f91ce03ffbdc97d6291fc1eb5cdd368edfd94ef1ab13cbe89e07428af19de9",
+        "answer": "1a294e034ed28836053d41d515b7bd547039b211e7299f4700108fd9ca6df901",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "1abd7da903f37434ad090ae4c60bbccd02ae5d5382d769482db3a3b0ec1b2fdf",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q024",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 2,
+        "completeness": 2,
+        "citation_quality": 3,
+        "reasons": "The answer addresses the general topic but misses the critical step of setting a productivity rate, which is required for the calculation to work. It inaccurately suggests setting 'Schedule Work' manually, whereas the text explains this is derived from productivity rates and quantities. The answer omits the entire process of assigning elements as outputs and configuring the productivity rate, which are essential key points. While the citations support the final calculation step, they do not support the claim about manually setting Schedule Work or the initial assignment steps described."
+      },
+      "made_from": {
+        "question": "973b7f51ddbeddff83bf42fbd8e89ea8dbd9a6f64c35b3c9d35c99d5534d6ffb",
+        "answer": "b2eecc976fa8df48dc330989e18973bd6508bb477ebac0b8202d652f1ddff36d",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "8e3e8c4cef58721317d71cd60a4cd9e5b04e6f9289d54aeabed922bb648e86e8",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q026",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly synthesizing the setup steps and the limitation regarding planning-grade results. It loses one point on completeness because it omits the specific instruction to install and enable the 'Sun Position' add-on, which is a prerequisite mentioned in the key points and reference answer. All citations are correctly matched to the supporting text in the provided passages."
+      },
+      "made_from": {
+        "question": "9ac3d6405c3c3dab3db549e73c6a2a0cac43d734349ad5f61a344f5bed1842ae",
+        "answer": "bb7b5b7cee061108cd0f37774f95bd4de5f324bcc57b8c83d385adddb435817c",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "7ba223a7c8f0a5ffd3e9324c2d66c611c4d04c47189af29606320a7abb92133f",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q027",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly explaining the workaround and the necessity of using a changeset. However, it loses points on completeness because it omits the specific instructions on how to find entities by their whole label (Key Point 3) and the verification steps to check if the relations persisted after reopening (Key Point 8)."
+      },
+      "made_from": {
+        "question": "ed8813af7a56b24d4e57bceebd676c6d8b342cd310f5aa88965f9068f68cf1b9",
+        "answer": "24ebd1b065f7fcd2163bb50b0415701e1583c49ba3aa28920185828dd1fe4396",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "d4a96e54be78827ee4b9d1060704738c8012e4875946e1b9d18cf2bb8aaa0589",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q029",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 3,
+        "reasons": "The answer addresses the question well but omits several key setup steps found in the reference, such as loading the specific material file, configuring Cycles render settings (samples, denoising), color management (AgX), and the Outliner visibility toggles. Accuracy is slightly reduced because it claims external materials are 'recorded in IFC styles' without mentioning the prerequisite step of linking the .blend file, which is essential for that mechanism to work. Citation quality suffers because the answer cites passages for the final sentence about materials, but those passages do not explicitly state that the materials are recorded in IFC styles in the context of the final render setup described."
+      },
+      "made_from": {
+        "question": "7b9307a8b0742fddf437e4860d7a1a210fc53f27ca76de2dcdb0ced34e670504",
+        "answer": "b9efdaa4b409aa915868e5125ef03e18d3b0a62abd37bef969e8c41a35520f09",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "1e7af4fb5478217081b3b52546754fb80cbcdcae027301570ef56f9e2a7d07e7",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q031",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 5,
+        "reasons": "The answer addresses the core constraints (separate storeys, no alignment) but fails to provide the specific numerical values for the georeferencing (coordinates, angles, heights) required to actually perform the task. It correctly cites the passages regarding storey management and the warning against alignment, but omits the detailed configuration steps found in the reference and key points."
+      },
+      "made_from": {
+        "question": "41ecb3dc49eb7fbec3def039bc1b78db5965b21cdea38f903c0390b4dda2bca9",
+        "answer": "17f68efbc1687af2ebbd3f37462fe77ac939c4fbd2f6c4554cdb59c986962706",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "9c126497894affc7c76a599885417acf0df7f72ccbe40dd311ffbd489684ace1",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q033",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 2,
+        "completeness": 3,
+        "citation_quality": 3,
+        "reasons": "The answer addresses the question but contains a critical error in the copying step: it instructs to press Shift+D, Z, 3.4 to copy the lift to the next floor, whereas the text and reference answer specify selecting all elements and pressing Shift+D, X, 24 to copy the entire core to the east. This error misleads the user on the primary task of copying to the east core. Additionally, the answer omits the specific steps for selecting all west core elements before copying and fails to mention setting the property values for the east lift explicitly before referencing, reducing completeness."
+      },
+      "made_from": {
+        "question": "1a64de0105656a605e30dfd59180a6979e9a94ea12ea5845f6a3d5defff39551",
+        "answer": "04f7985ec667af87e0de288b0e8d8e03ce9444baaf15f0276a9a1ca3a5524508",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "9fde26aa6814cf2c2f68cc8053abbb9e4698122ff21fdedf27ef88c78d54aa17",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q036",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurately cites the provided passages for the steps it describes. However, it misses several key points from the reference answer regarding the specific workflow of declaring types within the library file (clicking the diamond) and the detailed strategy for handling updates (creating new types with new names like EW-400 instead of re-appending). It also includes information about saving a template file which, while supported by the text, is not the primary method described in the reference for keeping the library ready for updates."
+      },
+      "made_from": {
+        "question": "d52fff979d9bc51008c8b5762c580b16233f8f16dc436ca301691d7e9c94e3a8",
+        "answer": "e13f110dcd6bf7d548bf4517c6532ef0ea3953684633d79f9e441becf34136d6",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "0ae2c5f4c50dbb3b25bd5eb202df9a0477c34e8ba1fabf8af696de162669c33a",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q037",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly citing the passages for the steps taken and the library check results. However, it loses points on completeness because it omits several key points from the reference, specifically the detailed UI steps to create the type (Door Tool, Type Manager, choosing 'Door' representation), the explanation of how to edit parameters, and the specific command to run the check script."
+      },
+      "made_from": {
+        "question": "65d9219f4ccafdf57362bf88e0f81822a4a51bccdfe5199248dd2414f3b1fb4a",
+        "answer": "e301cf45704027a5a7ceeab1cd9e7e47c207b4c2e89960051451a669f8ccf088",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "04ea29d6c86aa44b721396d9e76866212fbea1e5beea661067aa6537bc0b13a1",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q039",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the general concept of using separate libraries and references but fails to provide the specific workflow steps (Project Setup, pencil icon, adding references) required to manage the codes as asked. It misses key points about the distinct meanings of the systems, how to verify the setup, and the specific warning against grouping by code alone. The citation for the second point is slightly imprecise as the passage discusses element overrides rather than the specific scenario of shared codes across systems."
+      },
+      "made_from": {
+        "question": "a71fe94fb81f4046afb867a6f6a837181ca913d158752843c0f1029c55c56a2a",
+        "answer": "a019a57d25732fa4e91d919cbcb58c5c00958b0fc7383a3432c4449662b55b03",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "08066e2c2f08c24ed3ff5005dc27081090788f0f7ad22d70972b6932bbd77dd0",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q041",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 3,
+        "reasons": "The answer addresses the question but misses most setup details like file locations, dependencies, and staging requirements. It contains a significant accuracy error claiming a 'red cross' appears on the commit (which is a server-side feature not mentioned in the text) and misinterprets the hook path logic. Several key points are missing, and the citation for the 'red cross' claim is not supported by the provided passage."
+      },
+      "made_from": {
+        "question": "8b35ef65022f8996cfe8ca20f05223b00778517becbac167c53203104d80753f",
+        "answer": "21249def32e1c8cf5ad22b88ac1e9bb2febe1230d37c5621b49bdd3a1e263032",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "edccc8325d90c2bee877738cd5047df5f05071823a3e1a6bf48dfae27159cdd6",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q043",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 4,
+        "reasons": "The answer is highly relevant and accurate regarding the selection and tagging steps, but it misses key details on how to configure the tags (setting literals and symbols) and the specific output of the check script. It also omits the specific search filter for demolished doors. Citation [5] is used to support the exclusion of demolished elements, but the cited passage discusses IDS rules and Python code logic rather than the specific Search filter instruction found in passage [4]."
+      },
+      "made_from": {
+        "question": "0d84edd5fb17e07ec4aa367a0d31e4c674058426172b969e1e3e5ee5cbaaab84",
+        "answer": "631caa1df016c0ab5e4dc28c0fe454bede905dc9cedc5f85125ec9902b8b9cac",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "03331707cb93e48c713c5bcc68883bdb563100902b883ab394b0717e7ddaf0ff",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q046",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the question but misses the critical step of verifying content by measuring specific objects (like the WC example) to catch errors georeferencing misses. It also omits the specific procedures for handling reissued files (replacing or relinking). The accuracy is penalized because the answer suggests using 'Model Transformations' to correct a model in the wrong place, which contradicts the reference answer and the cited passage that explicitly advises against moving links by hand and instead asks the surveyor to reissue the model."
+      },
+      "made_from": {
+        "question": "4346956ea4345dd443543a423715c3f5aadc7a142e0cca709a98a56a237698e4",
+        "answer": "d7142fa243c374fd35ede79afc5a19c2559cda2ef05baf6de7981bcb13659b5b",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "f18257fe27cfe098a56acc2160d548d49fcbb04fb4639c19e32871067d1f8a7f",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q047",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 5,
+        "reasons": "The answer addresses the core question but omits the specific steps for checking georeferencing and measuring content against architecture, which are key parts of the 'how' in the question. It also misses the detail about removing old position corrections. The accuracy is slightly reduced because it generalizes the checking process without mentioning the specific georeferencing check described in the reference, though the cited passages support the general advice given."
+      },
+      "made_from": {
+        "question": "2b1925c4461ddceb4d495011234ae7137f92a02e60f15578b1de29aea6cf2ef7",
+        "answer": "56402dc63dba6242312b89ff119153072721b5b7f7770033727e51af55fd0cf8",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "8b6e7d5daedaf568cadce5185b1aa8cb27c6191d8de28b3f62e65b0632548274",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q050",
+      "source": "declined",
+      "score": {
+        "relevance": 1,
+        "accuracy": 1,
+        "completeness": 1,
+        "citation_quality": 1,
+        "reasons": "The question was declined, and the book answers it."
+      },
+      "made_from": {
+        "question": "f6c184c037a13f2fa0b7325dbf7533bf984f265a09288b71461d1ca121eadcf8",
+        "answer": "8dcae2ae8120de17b300b1406741643b7e25543a8b3e8c2d8cac3f53f0c6bc65",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "fb7a25bf8b05cadefb25c03bb18a9357b9f00ffcea8677c6a53ec5c6fce26fbe",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q052",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer correctly addresses the three main issues (dates, outputs, purpose) and cites passages that support every claim made. However, it misses two key points from the reference: the limitation of the book's script regarding top-level tasks and unique names, and the manual step of matching renamed or split tasks."
+      },
+      "made_from": {
+        "question": "5083929f4287e976a36c8919601a896013b418a6fc20c2dbcb0b10edaa136613",
+        "answer": "5d82daf9921d09c8dab9cd3abcb4bf85a2217d46455f7ce6e5ceaf9d424c7e05",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "32e8f13e42ca6ae9724ece55e9368ec15449913eff78983d95e578148064a75d",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q053",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly synthesizing the inspection and clash detection steps from the text. However, it loses completeness points because it omits several specific key points: the specific beam name (Transfer beam A 3-5), the coordinates for the reservation, the details about Link 01, and the explicit instruction to save the failed view with IDs in the context of the specific S-01 reservation scenario."
+      },
+      "made_from": {
+        "question": "935d8547730a110aed97e6dc918261510fe09372bbb8f5f96ac012d35dd69caf",
+        "answer": "7fe411eceb39e764fe4be1780517728a14e432587312f1571fd3b06fbcfb67ad",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "ea7cf3e987760d5797068bfccb80d02eb311f1e3f2775dc989628b1cc7308e8c",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q055",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 4,
+        "reasons": "The answer is highly relevant and covers most key points, but it misses the specific instruction to run the script with the two IFC file paths (Key Point 2). Accuracy is slightly reduced because it attributes the '1 m³/h' tolerance to the passages generally rather than specifically to the script description in Passage 2, and it omits the final verification results (Key Point 6). Citation quality is good, though the grouping of citations for the 'unconnected ports' advice is slightly imprecise regarding which passage contains the specific solution steps."
+      },
+      "made_from": {
+        "question": "db496595090e4bbaae8efc672212299cc850d74ac86ce33b0bc77bce02937643",
+        "answer": "724da8cd490607afe5cc6a4dcbd29d64f5aee6200a88cd4b9951042d819b0b8c",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "bcc1e22adc78378d6c54640f295b2696a81fe7d6ab136e0fbfdbd256524e81c6",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q058",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly identifying the data sets and verification steps. It loses one point on completeness because it omits the specific reporting criteria (the 3% voltage drop or 80% breaker load thresholds) and the fire alarm loop verification mentioned in the reference and key points. All citations are correctly matched to the supporting text in the provided passages."
+      },
+      "made_from": {
+        "question": "7404528b56681d323046c7b9401cec4f512b0c29d3a767bba72e784c491d2e0f",
+        "answer": "8f5b5d1d208ca060eec61b19ac39d1e36f4eec24bb33c3cda4ff25e0f25c89e9",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "cfdcabe672a125fc59d0d09e03912b854415dbd27a8dbd7abb5e77f56f6fb759",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q060",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 5,
+        "reasons": "The answer correctly identifies the consultant register and cites the passage accurately, but it fails to address the 'how to prepare' aspect regarding manual entry and misses key details on issuing the set (revision codes, binding, transmittal contents) found in the reference and key points."
+      },
+      "made_from": {
+        "question": "f38d43445fb118f7770ae68319ef5abbfea983da1af0788e02bcda566409374c",
+        "answer": "59f896858bc3f95c1ed99451fcaff8cf1de68de2c05d311f83f1fee5279a36f6",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "34c3da5213e0f7be66ee6cfd9374dce089b22831f3c727f39dfa5f0d8e9de86d",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q062",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the question but misses key details about the support drawing's specific content (developed elevation, specific points, levels) and the registration points (T1-T3). It inaccurately claims the support drawing should show a 'clear-span alternative' and 'navigation corridor' as part of the drawing itself, whereas the text says these belong to a 'constraint plan' arranged before sizing. The citation for the survey brief is accurate, but the citation for the support drawing conflates the constraint plan with the support drawing."
+      },
+      "made_from": {
+        "question": "1b5432b771d38bafbbec18b65bce8609ea42410699aa93ec91a671ed244493a5",
+        "answer": "9fd84ec356042892ab8ddc0552466c22d3daa56f97f8e01df79511a6264b5229",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "b8203f143a46429dedd9093aa11497be2f9e1b0c3899c046838618884e3b4345",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q064",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 3,
+        "reasons": "The answer is highly relevant and covers most key points, but it misses the specific instruction to compare feature counts and IDs, focusing only on areas and geometry. Accuracy is slightly reduced because the answer implies the shed must be caught in the 'wrong layer' as a general rule, whereas the text specifies it is a phase error where the shed is in the wrong layer (e.g., proposed instead of existing). Citation quality suffers because the answer cites passage 1 for the general concept of catching the shed, but passage 1 is an introduction that does not contain the specific procedural details or the 'boundary rule' logic cited; the specific details are found in passages 3 and 5."
+      },
+      "made_from": {
+        "question": "04206da67551b0d719951cbfa949b6751dd99f92bed689e5d98f2f7f3281085c",
+        "answer": "3b8c9b1148d4b4a7290c3a37758a5bbc9b456d4a7ce62113a13aa3d8b9e51b90",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "73f52e8f6994c171431de309d31eebc008cf5e58b59b304783cee7a5f445290c",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q065",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly synthesizing the steps from the text. However, it misses several key points from the reference answer, specifically the detailed calculation steps involving filtering the left girder, subtracting imposed stages, and the specific comparison of gap values at station 1+146 versus 1+240. The citations provided correctly support the statements made in the answer."
+      },
+      "made_from": {
+        "question": "59c6e6a2f96377ebd080442f26d6f62797fa364dc6981a4a70d59fff7c8f0eb8",
+        "answer": "ec8db7325c1f6a10c4150305de6445941ad8b3345f618145ed048c14775c4bf0",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "a5a571e16c6865a86213662e255ce5899449123c6aa52ad900a768ac800cf0c3",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q067",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the question but omits key details regarding the specific values for crossings S21 and F21, the flagging against the limit, and the atlas label formatting. It also fails to mention the specific duct center change (106.40 to 106.50 m) which is the premise of the question. While the cited passages support the included statements, the answer misses several critical data points required for a complete response."
+      },
+      "made_from": {
+        "question": "a6dbc7ff7e520f3168fc721651bd27e9574b484c8febf02e793ac04a42ec0db1",
+        "answer": "e0924d798ebf9da4e6b25556e4cfaee213c653015d498efa55edb258cd93a04c",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "322f2031fcb3d4714d1e97bea133a237365d0b6363c7cc6ba2e293f0c18a2d97",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q070",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 4,
+        "reasons": "The answer is highly relevant and covers most key points, but it misses the specific definition of a pup as a pipe under 0.3m between two valves or flanges. It also omits the specific example of the missing 4.9m of pipe. Accuracy and citation quality are slightly reduced because the answer claims the sketch marks site joints separately while numbering spools, but the cited passages do not explicitly state that the sketch marks site joints 'separately' in the context of the numbering logic, though they do describe the markings."
+      },
+      "made_from": {
+        "question": "a4115574268e632a4e8e6b12c182f73f2f46954c608a8be71d36695f9a46e579",
+        "answer": "18ec7d5800e6b85f9ba39cac911184ae673fc377e444488204c2955613741e14",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "bcac7ea3e50c03bc950282ee5c57950104b6e07ce87e650fdeeb1385d2f5890e",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q072",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly identifying the main reasons to split a model and the fix for missing openings. However, it loses points on completeness because it omits several key points from the reference, specifically the advice on file size thresholds (hundreds of megabytes), the distinction that filtering helps load time but not team collaboration, and the specific performance metric regarding loading two storeys. The citations provided are accurate and fully support the statements made."
+      },
+      "made_from": {
+        "question": "917d8891ead98f0174ea52ce23020ad2c6d0a2cedab5ca40c474e71c8fd86d23",
+        "answer": "39ddd2b05627d0875eb6e7c73218d7ea8e93f9aa299dda1df550b8bc4ee49401",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "992e6978f2cdc5a5325e3419d3112dcd12e8cb8d04f6d7ccbee8155e8c74bb2f",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q074",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 4,
+        "reasons": "The answer is highly relevant and accurate regarding the steps it covers, but it misses several key points from the reference, specifically the IDS check, the comparison with the preview, and the explicit instruction to reopen the untouched baseline. Citation quality is slightly reduced because the claim about the tool removing edits if they fail IDS is not explicitly supported by the cited passages, which only mention IDS checks generally."
+      },
+      "made_from": {
+        "question": "ec0bb16016bf797df86265d9442645c5cb4dfff0c1cabf9a446a3f9b60756a75",
+        "answer": "c6a6ff6547aaf1a340cadc8bdd5fd7635fd725ce06179d760756b02d923a43d1",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "6e846cd70737c7cc7a8d3b1a79e9da1b213a4a62bf9e78399f31a006fee541f3",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q075",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 2,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate regarding the specific points it covers, with citations correctly supporting the text. However, it misses several key points from the reference, including the specific handling of non-square corners, the structure of the error response (isError flag), the meaning of true/false/null answers, and the specific verification example (find_elements on Level 4)."
+      },
+      "made_from": {
+        "question": "8bcf7775a1878eea36198f392788536d19d3dc2040693f892103a9fe688f1a24",
+        "answer": "4557a5e5e4eaa9586097ad83230e5dbcf67a87c138f65d1b57fc57711cd3a1e2",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "49f69476a256ee24bb2d741afa6048ab7fc9715a03be1a7ac789704fb9aae2c5",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q077",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 4,
+        "citation_quality": 4,
+        "reasons": "The answer is highly relevant and covers most key points, but it misses the explicit instruction to install and enable the Sun Position add-on, which is the first step in the reference and key points. It also includes a specific example date (2026) not required by the question. Accuracy is slightly reduced because it omits the prerequisite add-on installation. Citation quality is good, though the citation for the specific date example is technically correct but the answer misses the citation for the add-on installation step entirely."
+      },
+      "made_from": {
+        "question": "9b65e340af522c83d4487a577835f29575d63581f7399bd46b62dd575f3971ec",
+        "answer": "efbe87aa6a9a5cd0ce849fe2d1cd543807a5b1ff299a5920db255b1b68bb5203",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "b3a14083bb605afa743add56a3101750261d2f52779778fae9382ab44feafc39",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q079",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 3,
+        "completeness": 3,
+        "citation_quality": 4,
+        "reasons": "The answer misses the specific instruction to look in side view for the board and the explicit reason why raising the camera is problematic (it changes the view of the column and other stalls), which are key points in the reference. It also omits the instruction to mark the fault on the proof. The accuracy score is lowered because it suggests raising the camera as a valid option to decide between, whereas the text explicitly warns that doing so changes the view of the entire hall, implying it is generally the wrong choice compared to lowering the board."
+      },
+      "made_from": {
+        "question": "81738dde1e447b0d7940fb3ff62b20ab63f9cae2204200a40a85fbb48aebeecd",
+        "answer": "7a4282b25d7ad4cb947bd21599f08d1ae31cfeb84fef08bdcdd54b054513b5b9",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "00dd8059b8d6fcfa0e53bc5408bf1c955fb76b62e1e83c4a913086a1cd11615d",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q081",
+      "source": "model",
+      "score": {
+        "relevance": 3,
+        "accuracy": 2,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the general topic of verification but fails to answer the specific question about the movie, QGIS, and atlas steps for E12. It misses the critical step of checking the movie frames (Key Point 1) and the specific QGIS attribute table filtering steps (Key Points 2-3). It also omits the final decision logic regarding the 100mm raise and the 500mm cover criterion (Key Points 7-8). While the cited passages support the general workflow described, the answer contains a significant accuracy error by suggesting the user should 'stop' if IDs do not match, whereas the reference implies a verification process to confirm the correct data before making a decision, and it misses the specific numerical values required for the verification."
+      },
+      "made_from": {
+        "question": "2eb9c050d7c54268d795e7690a0feb926885671466048881d61eaf29a5bbf4f5",
+        "answer": "ccc5ee4343ed80d096cf1245e20106566c903ccdb88c5a73e3c4a731843aaf87",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "d81b018bf65239fa25bb15e2cab12443325b012137c65c71322a39b9253dd1a8",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q084",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly synthesizing information from the cited passages. However, it only covers about half of the key points, omitting specific instructions on splitting the timeline, the detailed method for checking history (querying by asset ID and tag), how to report ambiguity, and the full recovery procedure for a system stop."
+      },
+      "made_from": {
+        "question": "fb52c125aa3e2a2347705fdc5a3f51ec4fc593dffad7b93560df24c1ad13972c",
+        "answer": "d71beec788565313def6c0d2fb1fa897ada8fdc9cddb46cdf746ec014a534265",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "c2463d340d88ec282388ee01ce338188e3e43c859fa9b76ccff251d78abc371c",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q085",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 4,
+        "completeness": 3,
+        "citation_quality": 4,
+        "reasons": "The answer is highly relevant and accurate regarding the rollback and stale procedures, but it misses several key points from the reference answer, specifically the detailed setup of the pilot sheet, the specific roles (sender/reviewer) in the exchange folder, and the specific checks for duplicate records and conflicts during the resume phase. Citation quality is slightly reduced because the answer attributes the 'unknown/stale' state logic to passage 4, which only discusses the pause/resume verification, while passage 5 actually contains the definition of when values become unknown or stale."
+      },
+      "made_from": {
+        "question": "7c6ac4b8973adaccc92f23395817f056dad87c7cdb30cfa9a709b780a169001e",
+        "answer": "7e92e11ac1dc0ea305c1b717582716abdb5afa483aa23f5744fbeca0baf02fe6",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "aae734ee767772466584e5a7622ac8eb3fc191d891eb2524f009976096d47ffa",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q087",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly listing the specific settings shown in the provided passages. It loses one point on completeness because it omits the key point that the wizard creates a starting structure (project, site, building, storey) after creation, which is explicitly mentioned in the reference answer and Passage 1. All citations are valid and support the statements made."
+      },
+      "made_from": {
+        "question": "1fc9f1ebac250f7a85889de9853eee92afb28220689e80fcc9337089af28737b",
+        "answer": "62e7d01cfb8eb22ee2d022c5143a0f0a8167b811339a289892b0455e0247e3c4",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "cdf49c8654b9dc2fadedab6dc88c4a2dd344096389b31e75fd8e96eb3d4d0010",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q089",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly citing the passages for adding contexts, subcontexts, and representations. It misses the specific detail that a new project starts with default contexts already present (Key Point 2), which lowers completeness slightly. All citations are supported by the provided text."
+      },
+      "made_from": {
+        "question": "6e6d0f59561d0fbf1343cea2db90ad722d77dbe349f759c15457536bd3abf15f",
+        "answer": "32fec0ba670d24c827f7acf45a67963ca8aad6da19cfce2f4c02ab2d6f991575",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "45e7a73663ab8fe00c45e19dad14e6490eeb3c495dbe31dcaeb238168466a201",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q092",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 3,
+        "completeness": 2,
+        "citation_quality": 4,
+        "reasons": "The answer addresses the core mechanism of using the filter editor but omits the critical initial steps of opening the Drawings tab, loading the list, and activating the specific drawing. It also fails to mention the specific filter value ('IfcCovering') required to target floor coverings, making the instructions incomplete for the user's specific goal. Additionally, it skips the final step of recreating the drawing to apply changes."
+      },
+      "made_from": {
+        "question": "aca013b04c2e96a4deace75d56a79455dc54bc78c27c48e36be367652939aa93",
+        "answer": "e7b88c30269341a7d747651ec2786e81ccf1ec2aba4f224d4ba654659cc126a9",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "119417d26201fe35aeaa2f4c2c927c85e18fd6a88f988a0d402ae6fbe72b73b0",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q094",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 3,
+        "citation_quality": 5,
+        "reasons": "The answer is relevant and accurate, correctly citing the passages for the steps it includes. However, it loses completeness points because it omits the instruction to select elements first (a critical prerequisite) and the step to verify the result in Object Information, covering only about half of the key points."
+      },
+      "made_from": {
+        "question": "0f087f3d501c10bb087efcc6afbd1bf504ddd533745b3e9d9c1e03da144fb83d",
+        "answer": "5b9624533459083f765eb4823832a1b9ac52203d1c1cc084964e3bd70fb570f7",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "487d95bbde6ae92c09b5736f1f41cb40354f12da9a4ff2fc5972651c71eeb53c",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q096",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "citation_quality": 5,
+        "reasons": "The answer fully addresses both parts of the question regarding the Augin and cove.tool panels and the operator index. It accurately reflects the reference answer and key points, correctly identifying the services, account requirements, specific buttons, and Python identifiers. All cited passages directly support the statements made, including the specific operator names and the definition of labels versus identifiers."
+      },
+      "made_from": {
+        "question": "86eaeabb2946fc28edbac6ddccf343180834dfa85c2735f5d2a6b240da1a791d",
+        "answer": "853c4b640757395f0e1e9ec882ca53417bda28f73561d1d844e713b2e9d073e2",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "aa3822f090d7d125dd2ddc5699a0abfbb8ac5231051140f7db74c6d976e0e6f5",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q098",
+      "source": "model",
+      "score": {
+        "relevance": 4,
+        "accuracy": 2,
+        "completeness": 2,
+        "citation_quality": 3,
+        "reasons": "The answer addresses the topic but fails to explain the prerequisite steps (loading and ticking dictionaries) required to make choices appear, which is a major part of the question. It inaccurately describes the UI workflow by conflating adding properties with adding classification references, and it misses the specific 'Project Setup' location for loading dictionaries. While it cites passages that mention the globe icon and psets, it misses the citation for the search filter mechanism and misattributes the 'Add Classification Reference' action to a passage describing property selection."
+      },
+      "made_from": {
+        "question": "3b50102bcc31cad0316ad415f6112e67d4be0adbf34f7368e516dbe647488233",
+        "answer": "ec267c3dfaee62a93b503d3e4acf60bef6e84b3b6439f1bd81b7b12af3afff92",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "8d14ccd32b098997bce2d95a7514ae440353fda1b3aec5961c5c4a3f940a2de3",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    },
+    {
+      "id": "q100",
+      "source": "model",
+      "score": {
+        "relevance": 5,
+        "accuracy": 5,
+        "completeness": 4,
+        "citation_quality": 5,
+        "reasons": "The answer is highly relevant and accurate, correctly synthesizing information from the passages. It misses one minor key point regarding the need to deselect everything (Alt+A) before running a search to avoid adding to the current selection, which lowers completeness slightly. All citations accurately support the statements made."
+      },
+      "made_from": {
+        "question": "4d45ee4476d51bd6ada47c5c3853002d1d76e4625da605512a53a3613df8b273",
+        "answer": "afa52c83dce4e7eb6276f6edc1692cef0b7f4a616b5c016e48b2c87c46b15689",
+        "prompt": "answer_judge_v1.md b39ac5e7fbc24bb96baa40e988c80d8604ea283e16341be65871c3a9d72fd3e0",
+        "message": "5c3318e6ebe96bf09461e9c4a6ee13af53e1218e5dccec8240c909717dfd412c",
+        "reply": "a491444cc18c3cdae6e1d3a7e026bb90ca2786b2dcfe8972c8a6a941e3cf7929",
+        "server": "http://127.0.0.1:8091/v1",
+        "judge": "qwen3.5-122b-a10b-judge"
+      }
+    }
+  ]
+}

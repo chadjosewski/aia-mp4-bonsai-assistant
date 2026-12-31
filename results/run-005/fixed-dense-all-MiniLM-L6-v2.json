@@ -1,0 +1,4993 @@
+{
+  "experiment_id": "fixed-dense-all-MiniLM-L6-v2",
+  "half": "tune",
+  "config": {
+    "chunker": {
+      "kind": "fixed",
+      "size": 200,
+      "overlap": 40
+    },
+    "embedder": {
+      "model": "all-MiniLM-L6-v2"
+    },
+    "retriever": {
+      "kind": "dense",
+      "alpha": 0.5
+    },
+    "reranker": {
+      "model": null,
+      "pool": 20
+    },
+    "llm": {
+      "model": "gpt-5.4-mini",
+      "base_url": null,
+      "api_key_env": "OPENAI_API_KEY"
+    },
+    "top_k": 10
+  },
+  "metrics": {
+    "ndcg@5": 0.3875465682246036,
+    "mrr": 0.6244126984126984,
+    "recall@5": 0.34454761904761905,
+    "precision@5": 0.312
+  },
+  "latency_ms": {
+    "median": 9.525500000108877,
+    "p95": 11.542295000299418
+  },
+  "machine": {
+    "system": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "cpus": 24,
+    "python": "3.12.12",
+    "device": "cpu"
+  },
+  "models": {
+    "embedder": {
+      "name": "all-MiniLM-L6-v2",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "device": "cpu"
+    }
+  },
+  "query_results": [
+    {
+      "id": "q002",
+      "relevant": 6,
+      "metrics": {
+        "ndcg@5": 0.34519134224686937,
+        "mrr": 0.5,
+        "recall@5": 0.3333333333333333,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.192599999754748,
+      "retrieved": [
+        {
+          "chunk_id": "f7d0e3a7-eced-5e0f-bbe2-95e8cf4c69f6",
+          "page": 9,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "913288e2-0941-5010-927d-d511739eb96a",
+          "page": 9,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ef53cd72-eb0f-53dd-8909-056599093ca2",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1b8f3d61-56eb-584e-996d-e3c2e05a72bb",
+          "page": 10,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8830133c-7b35-5729-9d71-6b7017735b39",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7e8ab661-cf40-5102-a4e8-ebea877241dc",
+          "page": 18,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bdee28be-babb-5a98-8cac-eef033745c56",
+          "page": 9,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "05dd6964-e673-509c-a74c-bbfd2b9ed31f",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "965b9e54-2898-527d-ab69-1e8e0c7b91aa",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9d6350dd-699f-5106-a06c-d9db5c8241d6",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q003",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.5307212739772434,
+        "mrr": 0.5,
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4
+      },
+      "latency_ms": 8.719000000382948,
+      "retrieved": [
+        {
+          "chunk_id": "c7a9a152-77ce-5f0f-acf6-5b11b47a4d74",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c90bfbc8-11ec-53c7-b53c-11892fca2189",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "82b43e6a-1806-52c2-a270-c8ac9a186b67",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "91731021-d5c2-5461-958a-2202294b720a",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "344128c6-4e30-537c-b6e7-91a9c5611278",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a8344ded-7a37-553a-8c5d-15d100eed788",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e4b0de7d-2493-5af8-a60e-846fffe91855",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e8bd2596-1831-59df-89c7-fc3ef761203d",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "438bf7aa-ea7a-5fb9-b054-c8c45941ae0d",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6ded229f-67a9-5314-bae8-5c00ceccf966",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q005",
+      "relevant": 9,
+      "metrics": {
+        "ndcg@5": 0.34519134224686937,
+        "mrr": 0.5,
+        "recall@5": 0.2222222222222222,
+        "precision@5": 0.4
+      },
+      "latency_ms": 9.817299999667739,
+      "retrieved": [
+        {
+          "chunk_id": "5cb51494-3859-5fba-aed5-b6188a02413f",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "14ec7a74-cab3-5e1d-95fa-fb1a1c3a9793",
+          "page": 15,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2c94422e-573e-5553-b973-eb64aed043f4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "48b994bc-cc36-563d-8462-4045786dff2e",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4613f1b3-3d5d-5303-b2f8-4e8edfa3d307",
+          "page": 15,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a3020703-fec8-5c43-b495-b2677cf361c2",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5c278f0d-a1d7-5a81-8203-33c198f34187",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ee480e52-2234-510a-9013-41599503c7c1",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5ba097a3-3765-53e4-9b10-740bde6968b6",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ecfc7aff-894a-581b-a906-551f7d0a026b",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q007",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.6608397947263839,
+        "mrr": 0.5,
+        "recall@5": 0.8,
+        "precision@5": 0.8
+      },
+      "latency_ms": 7.968800000526244,
+      "retrieved": [
+        {
+          "chunk_id": "383e1a49-eabc-5e84-ab2b-bf4a5521579a",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c0d641bf-7fc9-55b2-bbc0-0f7c97f7342c",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5d7c2498-55f9-57e9-a131-fe212161321a",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c258e806-4b1c-51c7-8883-e1faf98ce2a6",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5e13cb94-1bf2-5b3c-9ad6-5e705aff3f22",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3178f33e-9f23-515c-b929-94ebe335b842",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "370b3acc-8d40-5ff4-a398-d15f099e986f",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "291838ce-b87e-52f4-8352-3c7db7d5ec76",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4422bda5-ed7c-5c67-87dc-8ea900ae682d",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e7c966ca-e335-55fc-87b6-2ae60bd4f81b",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q010",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.75369761125927,
+        "mrr": 1.0,
+        "recall@5": 0.75,
+        "precision@5": 0.6
+      },
+      "latency_ms": 9.401899999829766,
+      "retrieved": [
+        {
+          "chunk_id": "a5cfa5dd-0d05-5733-8331-9184be359d66",
+          "page": 6,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "324ebb48-66af-5638-95f3-1b3e98bb51b9",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bc86df8d-c290-5fce-ba43-0fa5d1dfdef8",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "91f335ac-12de-57bc-9f96-d3e620af49d7",
+          "page": 6,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "580ff3e1-2f63-56a5-ab09-24028a11b2cf",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "64af0636-77b7-54f4-a0c6-65a53ad51289",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "906ca0f0-a293-5867-8ba5-ab937d4e38a5",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "fa6e3d59-49bf-5203-bf97-a30bb7d05c3d",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b0ce3dfd-af7f-5583-bf3a-80701537cece",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "79775842-e5f1-5d6f-8a63-39ea20506feb",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q011",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.48522855511632257,
+        "mrr": 1.0,
+        "recall@5": 0.4,
+        "precision@5": 0.4
+      },
+      "latency_ms": 9.003799999845796,
+      "retrieved": [
+        {
+          "chunk_id": "44cc23f8-ef13-5b39-bf59-aa66b5383ba3",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9cd339de-8e74-5b15-9eaf-0cbe3927061c",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "291838ce-b87e-52f4-8352-3c7db7d5ec76",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "80f33bf0-73ca-586d-8bfa-899a5cc17ee6",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c0ecf2ba-5385-5a70-ae20-811b08308fea",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e4e6f277-c746-57d3-8a54-ae0e6958aba1",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5553acb7-aebd-504c-8e86-d33f211dbe3d",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9027f057-5561-5ce1-afce-763498717c14",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9eadd787-6bf3-5d21-95eb-5310e1806cc5",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "875d1e51-58e0-5a30-8b7b-3f38d87ab4df",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q013",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.24630238874073,
+        "mrr": 0.5,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.830799999690498,
+      "retrieved": [
+        {
+          "chunk_id": "b1e824c5-1ede-5938-8a0d-f9baf40f2586",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "479492bf-15e1-5b6a-b127-9aa220cb4175",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "886832a1-56f9-5a59-a5cb-32f35ab2f6d1",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "71477c47-2a67-5c93-91e5-8ce646894b22",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f312ece5-8f13-5d7e-803e-97bccc9a402e",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b7feb3d1-b20f-5006-92ef-62a75180f103",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "96e69d27-405a-52d1-9f51-2f29b1cba527",
+          "page": 12,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3ab1ca29-a52e-5848-9553-6e3f579d4c68",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f09b29f8-a2b4-50d0-900a-3dd3ff374858",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1d04ea2e-0c19-5a67-8fe1-4445245fe7c9",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q016",
+      "relevant": 6,
+      "metrics": {
+        "ndcg@5": 0.7227265726449519,
+        "mrr": 1.0,
+        "recall@5": 0.5,
+        "precision@5": 0.6
+      },
+      "latency_ms": 9.815200000048208,
+      "retrieved": [
+        {
+          "chunk_id": "d6dbe59c-dc2b-5282-8e27-595962d55b06",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "68941e00-9d80-50de-a478-70e17c73e639",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "26f4df2f-3d5b-581b-907e-2e123879972c",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bddfea8f-99e8-54c1-98c5-60e2bf08eaa7",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ce09e8f2-1a1c-55fa-ae1e-e80997e24593",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0079c04d-69c2-5625-a6fe-d117c1dab55d",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6703f553-20f1-5d69-a21e-9d5c06b80dee",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4d988379-942d-5cf8-985e-405d6d2fc424",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "715aeca0-1831-5077-9afd-1bc50d408ab8",
+          "page": 14,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b7883802-c780-5b4a-868b-a7bc3c22df25",
+          "page": 13,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q017",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.7227265726449519,
+        "mrr": 1.0,
+        "recall@5": 0.6,
+        "precision@5": 0.6
+      },
+      "latency_ms": 8.199099999728787,
+      "retrieved": [
+        {
+          "chunk_id": "8b1e065c-bd46-5f14-9bbb-685e13aee55b",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4301ba74-418e-5ff8-9256-e2f0ff654565",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "de20a3d2-905e-59f7-b429-c675b3e462e5",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "89756276-968c-5e45-9462-e6703f4f7703",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b6c47298-627c-5ff8-8f0a-344a426f7919",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0c9e8503-30a5-52ca-b552-49152ef99e55",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cb634456-90df-538c-be18-f1bd741e5666",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2836e4c4-f726-5d25-b9d8-4ed00da34fb6",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "07fa0ca6-fa9e-522c-8431-b9a8272ef3b5",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9209c28c-31f0-5a8b-8d1c-f766d8210c78",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q019",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.5531464700081437,
+        "mrr": 1.0,
+        "recall@5": 0.4,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.549300000093353,
+      "retrieved": [
+        {
+          "chunk_id": "fdd180c0-b4e3-5b86-85d8-86c5b95a722f",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b99e72ee-f9fe-5c1b-902f-6e23e57e3f7d",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "226a8332-0240-5fb0-8348-184854d0dab9",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7fe9c1c6-762c-52eb-83d2-4437b7c42536",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6f6329f8-5a1e-5a2d-b5ce-8024b9cddc35",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "84288f86-1807-52e5-b9f3-2689be9f7b67",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f42cbfea-dd7b-5d81-80b4-d0432ffb4ccc",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "60846e20-99de-530b-8080-5938092ae6d7",
+          "page": 36,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "913288e2-0941-5010-927d-d511739eb96a",
+          "page": 9,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b6726fe6-e6c0-5062-8902-3dc1537f8741",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q022",
+      "relevant": 6,
+      "metrics": {
+        "ndcg@5": 0.639945385422766,
+        "mrr": 1.0,
+        "recall@5": 0.5,
+        "precision@5": 0.6
+      },
+      "latency_ms": 8.554100000765175,
+      "retrieved": [
+        {
+          "chunk_id": "98d0e2cf-0061-5a9b-845e-306d6c52dc48",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5d9d961e-b681-59ee-8639-846ccc2070db",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6c23edee-ddc8-5cca-8775-f03faac3ef4c",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ffcaffb2-5190-5f31-a436-6f1e99a5ef3e",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "49b0c001-9377-5e41-8c00-c2ba97b09ea4",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "eb53fe3c-202a-5917-aba6-b1b86fd2abc8",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b0a53a80-5093-50da-8fe6-6928fda39ae8",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f73137af-42de-5d6f-b863-5857400cd535",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "07049db2-8bff-5592-b25c-ef084904a045",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "31ca5e55-c4e6-5b00-ba32-96a32b35f953",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q024",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.0,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 8.432399999946938,
+      "retrieved": [
+        {
+          "chunk_id": "56d6d6d4-3fc1-59b8-a3d0-39ef9b8490f6",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "daeb9ea3-b57b-5e78-835c-c343e7ef393d",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e8917385-8418-5832-9743-84892a2d9ef0",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2deb0b41-bb06-552b-8bef-92cfd0a9c997",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1722566d-244d-554c-9897-a4e96d07f23a",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cfd6b6e9-0262-5359-ae27-385c8e3aec3b",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ba45d322-e88f-53ca-b974-8e34c2c10611",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4a426757-b6c0-5eb9-abff-9497949bd75b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "269db020-1579-52c1-b0f7-ba66e2026cd9",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "046dc79f-3e7a-5129-863f-22ec027d661c",
+          "page": 25,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q026",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.15101961822780524,
+        "mrr": 0.2,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 8.591899999373709,
+      "retrieved": [
+        {
+          "chunk_id": "77a5b74b-c896-5c69-82bf-769fc4784d9e",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "830d86a1-b057-58bb-81e8-2edfbd8aebf2",
+          "page": 10,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ca69cbdc-2932-5703-8c25-df9537e420b1",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "41e438a3-b163-56cf-aa8b-e1a40c8aaef4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9227e43a-a152-57b1-b7c6-efa7a107a843",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "92d359eb-7cc6-527e-beb7-995f9a180403",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "06ceff83-259c-5bf0-93c5-d287f208cf38",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bd9fdb71-48df-55ba-9441-fb3f209a5bf1",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "984f4625-bc20-5fbc-80bb-dde6333f91bd",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "52494e57-219e-5f92-a15a-5edc620b66ec",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q027",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.5531464700081437,
+        "mrr": 1.0,
+        "recall@5": 0.4,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.806100000081642,
+      "retrieved": [
+        {
+          "chunk_id": "360aea19-f856-55e2-b5fe-aac55c5b241e",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "475574ef-7eaa-5907-8491-115c6eb1150c",
+          "page": 7,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6a11d9ef-fdb4-5527-82c6-84483615ccdc",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8db135cd-b8eb-59b0-ba11-80d1a37b7319",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2258dada-e916-595a-a219-964a62251c5b",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ad3e60ca-fb25-5b81-9f06-a54ec3383b7a",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "17a4b089-4464-5912-8187-292ce1324ae8",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5783319b-a374-5bbb-8551-45d607622813",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "204e02fb-2330-5dd0-95d6-6ae957519330",
+          "page": 8,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9bed1aad-b767-5ca1-a028-0f0b571502fe",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q029",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.3903800499921017,
+        "mrr": 1.0,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 7.769900000312191,
+      "retrieved": [
+        {
+          "chunk_id": "8bf23349-2b58-581d-97ed-7ee0d49c5719",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "07bca6a2-4ff8-5b13-8d45-75e96aa96966",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8f7c1f6f-f09d-5746-8148-ab869f1e4bbd",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "92e85761-0ae8-580e-87a8-53f68aaeaf52",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "50424c9e-5340-59c5-9231-eab6480fe9d9",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "86dde3f9-49af-5770-86ba-b86216af65a1",
+          "page": 13,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5407894e-5db7-505c-99ca-5e8d47707974",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d759f32d-5c6a-5054-a009-262bcfcdf248",
+          "page": 12,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5d13896a-d677-532f-8d36-1c214ca193bf",
+          "page": 13,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7c38c382-df3d-574b-a5eb-3dfed7a3b650",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q031",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.0,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 8.301500000015949,
+      "retrieved": [
+        {
+          "chunk_id": "e7c966ca-e335-55fc-87b6-2ae60bd4f81b",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3178f33e-9f23-515c-b929-94ebe335b842",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b5b6497f-c3ed-55ac-9a3f-2ca907e0a288",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "af6f522d-cee6-5154-84ba-547c07a89407",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3c2d574e-4c8e-5bc5-886e-2d467955a64b",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "acfea445-2aa2-5260-936c-ea8a206bb408",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cefdde71-a655-5591-9ceb-53b1a55eb04a",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "46b45590-ef3d-535a-8115-aa4d338e4728",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "49b0c001-9377-5e41-8c00-c2ba97b09ea4",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a70ce109-fa90-53b7-85d6-99407add6bc1",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q033",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.24630238874073,
+        "mrr": 0.5,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 8.12590000077762,
+      "retrieved": [
+        {
+          "chunk_id": "dc339aa3-f284-59db-8a15-9f318812c5b9",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cefdde71-a655-5591-9ceb-53b1a55eb04a",
+          "page": 7,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e64a22d3-9c2b-5a90-8902-11b767bfa10d",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c3a32fc0-1517-5de0-84a6-bbdf6ca364fe",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6b540296-cc23-5754-badb-3e2833468308",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "03ca5c1d-db19-544b-9625-457269cbe0c4",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "11d65eb2-cbbb-5c51-ae1d-a004e257b046",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "aa7e2889-466d-5806-9761-551495c5370e",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "fac65436-4f8a-592e-b8ae-778bc5e1d586",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "715d7f11-de50-51f8-89c5-5b220da792eb",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q036",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.19519002499605084,
+        "mrr": 0.3333333333333333,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.761100000105216,
+      "retrieved": [
+        {
+          "chunk_id": "ed9a408d-bba2-55a7-b47b-821ff0cd0e33",
+          "page": 19,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3482113b-e58f-5b3d-91c8-0da12b62dee3",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "115a4571-e247-550d-bccb-92fcdb41222f",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "988eaff2-e3c8-509c-b3e3-2d8329bd9f64",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "dae7ed59-4381-5eb8-ac67-279c74a57136",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9a7c7065-714c-541d-a4ab-7dc52f19697a",
+          "page": 23,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "21b996f0-9797-5f40-afdc-26580e3b7fdf",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "284887aa-6340-567b-9c61-a6388335eaaf",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5c1618f2-0fa3-54fb-932d-747eece52e4c",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "51495010-e429-5c47-bca6-cc66139ae428",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q037",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.21398626473452756,
+        "mrr": 0.5,
+        "recall@5": 0.2,
+        "precision@5": 0.2
+      },
+      "latency_ms": 8.401099999900907,
+      "retrieved": [
+        {
+          "chunk_id": "d9f620ba-d562-5ec9-91e2-9390b836fa30",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f09b29f8-a2b4-50d0-900a-3dd3ff374858",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "00ee5bc1-d82f-59bb-9bab-3c682d86d182",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e0ad5265-0149-5868-aa36-da712336b6e4",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0c9e8503-30a5-52ca-b552-49152ef99e55",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3c64a568-dc39-542a-a201-d42ae7eff5c5",
+          "page": 20,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2ac8db92-0bd5-59d2-ac37-18c7d425f806",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d1bc414e-6bbe-51ab-aac6-a1c28219836f",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "89131372-af34-5ed9-9434-bc8fa5c56ebd",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "eb97d471-43d2-5082-bfc8-440f8df8427f",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q039",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.21398626473452756,
+        "mrr": 0.5,
+        "recall@5": 0.2,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.483599999839498,
+      "retrieved": [
+        {
+          "chunk_id": "a7eb416a-b8df-54a7-98f2-21512472ee15",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "53f9c542-9a1f-526a-beaa-d6d21c8db658",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b37eeded-07fb-5cb5-b437-6252f8f5493f",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "02db8e4c-142a-5d1c-82a8-8d2842dd0d2e",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2239fb7a-9fc1-5846-adc3-a1cb51c070c5",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b0912901-8d0f-5853-9a7b-6fd6a7a2dabe",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b2e0e239-23ed-5517-8319-8af5e21289e3",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "023f574f-bda2-5c3a-8a40-42f92b7e7157",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e7e6d6e5-39b7-51f9-8aeb-7b5f574be9e0",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "eb97d471-43d2-5082-bfc8-440f8df8427f",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q041",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.0,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 8.469200000035926,
+      "retrieved": [
+        {
+          "chunk_id": "0ff26dc6-54e4-5269-bbf4-0d2dbfa837ee",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "74160094-832c-5491-9f1d-9a325874a224",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7fc66e34-df01-5286-af86-daf503c25f6c",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e2fc8a02-356d-5dff-9d57-dc54be99e174",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6c438fd1-d1c7-5139-a57d-d7467703a475",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bfc5f196-f6f2-5d64-b125-05044a685d99",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5ad8ed8b-10cd-5274-bb4d-e2049f30ffd9",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4d988379-942d-5cf8-985e-405d6d2fc424",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "06353cc9-3491-54f4-b7b4-101f383f544a",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "80f0852c-2cb6-507b-a4b3-bc95d8ad0d9a",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q043",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.8048099750039491,
+        "mrr": 1.0,
+        "recall@5": 0.75,
+        "precision@5": 0.6
+      },
+      "latency_ms": 8.699699999851873,
+      "retrieved": [
+        {
+          "chunk_id": "da17e9d5-22ef-5f29-961d-b8c4a4fe200a",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ced813c0-71ad-5d16-9be3-e4d188461a91",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a66243b7-edae-544f-9d0a-7dfe5ad7459c",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "98d5bcf4-19d8-5c85-8e08-590723a8ce08",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0ec7c56a-717e-5d16-bd96-c7c7ba27511c",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4735128e-e003-57f4-925a-5eab207ba7e8",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "67ef0075-b944-51a9-ac27-905e85eacabe",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e8432ad2-bef8-50d0-8468-d12c52cc38f2",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8b1e065c-bd46-5f14-9bbb-685e13aee55b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "23237545-0268-5715-b16b-e3069ce491e4",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q046",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.1,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 8.95459999992454,
+      "retrieved": [
+        {
+          "chunk_id": "1c0801a9-7675-5c31-ae1a-d75574666f80",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0b756921-0a53-58dc-8a5e-08afe54957a0",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d61d0b50-608d-52db-aa8c-3ff7f8ceb969",
+          "page": 21,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "62b7c72c-978e-5994-ae7b-069b9f038725",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "79027803-d17e-596f-9196-4df2c68eac18",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5e7e3aaa-217d-505f-86ca-0abea1e0fc0b",
+          "page": 10,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4a6186e6-98d8-5180-985f-03df9abbfd65",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ca6cfb5e-4282-560e-928f-ebbd79ed0d0f",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c3914702-58cd-5eb5-8c89-65d585ba00a9",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b1534dfe-938d-534d-99f7-53347a9d01d1",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q047",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.0,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 8.170299999619601,
+      "retrieved": [
+        {
+          "chunk_id": "66732c7b-f0c3-5fd2-9a48-24a0f122a054",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "09967456-b122-566d-9704-56b146ecb7ba",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d4547c08-47a9-57cf-8f48-451f91d437d7",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c0e0b87e-e6d7-5c9e-b1ec-787557562e9b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f19797df-9c4d-5605-b774-9e347e8517d7",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "de6fab6e-6d0a-50e9-9231-607ea9c78d6c",
+          "page": 12,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "eba134e8-7b88-53c3-8d0c-c5708130f329",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f0a5bef8-9e11-599f-bf5b-0a1bc5191297",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d00dc086-d5b8-58db-8f78-cdc9c426cf5b",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5ef33d22-c6d8-5079-996c-f996d33ea2fb",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q050",
+      "relevant": 8,
+      "metrics": {
+        "ndcg@5": 0.3391602052736161,
+        "mrr": 1.0,
+        "recall@5": 0.125,
+        "precision@5": 0.2
+      },
+      "latency_ms": 10.710999999901105,
+      "retrieved": [
+        {
+          "chunk_id": "a6fa6279-e87b-5a6a-bf54-4b7fde366bf1",
+          "page": 6,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7fc66e34-df01-5286-af86-daf503c25f6c",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9c28aabd-9f57-58db-8daf-6ccca3d61b44",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "11a0b7c3-2105-5c3a-9873-b671ab31a137",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e2fc8a02-356d-5dff-9d57-dc54be99e174",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "54f3b548-76c0-57bb-9cc7-5403aeaa0ce5",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cb9f565f-affa-5dbb-86b2-0e9290a2bb02",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "27c7f478-85bf-5175-a2c8-8c3dfda32d3f",
+          "page": 6,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5293231e-45b4-5968-bed8-0a85cc6ae7e3",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5b31b3fc-9453-5060-b658-5e7fee97b110",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q052",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.21398626473452756,
+        "mrr": 0.5,
+        "recall@5": 0.2,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.81339999998454,
+      "retrieved": [
+        {
+          "chunk_id": "1b786c09-8bdc-591e-812b-50b7868c5304",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e78b564e-0b51-535e-b7b7-b636c9ba65a8",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "eeefd904-edd0-58a3-9281-e37b6b12f789",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "312c8ad2-aa94-5f07-8aaa-db61dc48da4c",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1759bb50-f4a9-55bd-ad78-5bdc57d985ff",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6383dfe3-15e6-5c61-9a9d-5736fd7470f4",
+          "page": 7,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "be28f35b-9577-52b2-b494-2027fd2b5af8",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c8bcb72a-93de-5403-9269-10ba4606df35",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6b73ff58-b255-53fd-9d08-a36dcf586afc",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8a67b780-2346-5ca4-8e40-12a918dfbe49",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q053",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.1111111111111111,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 10.304000000360247,
+      "retrieved": [
+        {
+          "chunk_id": "27cc1b12-920d-573e-99cb-8453d83f9dd0",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2242bff8-0db0-59cd-802d-82a21edf725d",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8f3c5cc2-172e-51a5-b56f-aa4308b55fcf",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "71ce2cec-fb0b-5030-8d80-03e0dcbc5ac1",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "097c6a9c-2417-556a-a6d0-bc8311b2b8b2",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9bbab1f7-33d7-5862-8db5-cd2630bef57b",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e129966b-773b-5e7f-94e0-6c5a7d43f0ed",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4af534dd-3a18-5376-92a6-ec4e35cae154",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b0cbe6ee-fe35-56f5-bafa-0231d3008740",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2403e0a6-c51a-57a1-9d52-f70c22e75bb3",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q055",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.5855700749881525,
+        "mrr": 1.0,
+        "recall@5": 0.5,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.672899999917718,
+      "retrieved": [
+        {
+          "chunk_id": "1a230d73-5afd-5959-8438-5373948e1eef",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f40d5277-2827-55bf-bc23-4fe069ac493f",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a595f055-8a68-5445-8042-3e8bddd0a50b",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cd20c074-5505-5817-bbfc-0bcf71a2ff66",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "901bb2a9-b0a3-5e73-9735-eee7b87579fb",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "464e5102-9459-501d-9b73-78a94886aeaa",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ec7223bd-ba56-533c-a3e3-84caa4f6829d",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "799a807a-5987-5247-9d48-96b0368ba15f",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d623913a-e7af-5521-9ff8-20a3ac541c66",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7f5fd7cb-9614-57e3-8568-e9e1c00d94f2",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q058",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.7653606369886217,
+        "mrr": 1.0,
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4
+      },
+      "latency_ms": 9.00409999940166,
+      "retrieved": [
+        {
+          "chunk_id": "b2cca784-13cd-5fa0-820a-ad23071876fd",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5d5fb4df-2c79-5bb9-bbaf-1e93d0b9b2e4",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "11892d61-f1c0-5013-b918-1f2c6c0621f3",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a56f1626-09c4-55bc-ba1b-9def52bc7aa6",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a04ed0ab-9de2-504d-b7aa-c0cc2cae5bf1",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b5fc0f7e-ce16-57d4-bb23-ebdf739ad302",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b41812fd-eef7-5329-bb1b-031319dd1ff9",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "51fa7bf7-5f98-597b-8782-03f6d19fc609",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a6af8224-2410-5a29-886c-3daae9519df4",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "39bc92f8-f59a-5ba4-ad33-a529d8080018",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q060",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.0,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 9.46509999994305,
+      "retrieved": [
+        {
+          "chunk_id": "abcbbbfa-57d7-5033-9c25-a11a8bb118df",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9c7dfc08-41b2-5aaf-b6d2-82aeac879673",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "fc9c257f-9043-54f7-a29c-b25538ad5276",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0ec1d108-4c4b-54a9-8d6f-78bf73501338",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b48c6b2e-de7f-50a4-be6b-b84721d794c1",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e15a3723-9169-5c12-813e-e693b4f8a012",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f6aafb19-08b5-5555-8b1c-2e8692a898a4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "59107408-ccbd-5ddc-a2ba-b8f3d64fc38f",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "833c5be5-1cc5-5310-929d-dc2526fc8fc9",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a1638fab-9659-521a-8708-6fea47ca4757",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q062",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.5855700749881525,
+        "mrr": 1.0,
+        "recall@5": 0.5,
+        "precision@5": 0.4
+      },
+      "latency_ms": 9.943799999746261,
+      "retrieved": [
+        {
+          "chunk_id": "cc4f5d0e-82fc-5681-9f67-977d6d6b4866",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c29ff0ac-b234-5b08-8af7-c55d5fbca33a",
+          "page": 28,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6e35f0c7-574c-513d-83c7-9486be62344c",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1903b0f8-787f-5794-b6db-7e83ae573a5b",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8f87da94-a021-5961-97dc-4214e4464a55",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "efd7d31f-62bd-5fec-9a73-f0d5c737f15e",
+          "page": 18,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1c78000f-5d18-597f-98d0-ae47491d8f68",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "95034ae6-23ac-5ac2-9ff2-da79b7c9a9b2",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "175ce869-45f7-5b42-a37a-aa6cc232e1d1",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5da8cacc-0b54-556c-a901-04bfb97c4f19",
+          "page": 28,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q064",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.46927872602275644,
+        "mrr": 1.0,
+        "recall@5": 0.3333333333333333,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.260400000130176,
+      "retrieved": [
+        {
+          "chunk_id": "2d7c93ec-1129-5811-b86c-657e89010b00",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e974b3f9-6719-5777-ac26-54acce8412d4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7b27f5d9-674b-5703-9232-388f03a4d260",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "280711ea-529f-5c56-8184-df877e9cd9a9",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "daeb1e3c-31f3-5fab-9fbd-d5879feb2438",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b8475234-b785-5e68-930e-1133c8f5a763",
+          "page": 16,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "16388c95-fa25-527f-a162-0048b0ddaf65",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5be93a28-db0a-5a55-b678-0f680c29416a",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "951e9ed9-4bf3-57d3-8746-bc97a612d357",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "910abef0-3dec-57e9-80bd-d513047b7f04",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q065",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.8048099750039491,
+        "mrr": 1.0,
+        "recall@5": 0.75,
+        "precision@5": 0.6
+      },
+      "latency_ms": 10.891300000366755,
+      "retrieved": [
+        {
+          "chunk_id": "6e35f0c7-574c-513d-83c7-9486be62344c",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4f25819b-490c-52fc-b962-16ee85cf4850",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f11c9440-d032-5bc1-8b7c-aa9f971e846a",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5eff87eb-6d5c-5c47-a96c-a2b838b7bbb8",
+          "page": 7,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a262491a-b92c-5949-8419-8f1f152fa530",
+          "page": 24,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e4c0fb74-0962-592b-8c7d-c2fdfb3a319f",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f41b78c0-558a-5d9d-95fa-78a1deaf882b",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ee07bb9c-b313-5ee6-a868-7e150ba936d9",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c50475ed-54fa-5939-b7a7-0b2cc06f8d9f",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "33d5fbca-f23b-5958-9373-8b4657300a1a",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q067",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.38356636737133565,
+        "mrr": 0.5,
+        "recall@5": 0.4,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.78730000062933,
+      "retrieved": [
+        {
+          "chunk_id": "9db5cc62-03cb-5cfc-b006-75ab5f6eca2b",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a3f14e26-27e9-5680-af98-9e67b0aaa47f",
+          "page": 6,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2831052e-d437-57ae-94c0-3ee5d49108d8",
+          "page": 8,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "96b41621-e8c2-55e9-afe9-ebb50e4dfee3",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1dc4da29-aeed-5579-9a2c-97d7e6d7731b",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "17fdf847-a837-5479-962a-cd005018d6bf",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "baef6066-359f-5320-b407-5080d2378688",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6fd1981a-eb5d-54ca-ba93-ea8a8809d74f",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "86509389-9d65-502e-be0a-f3fbd049e17a",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e5444ef1-8e71-52ab-9698-def64a10a588",
+          "page": 32,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q070",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.3903800499921017,
+        "mrr": 1.0,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.194499999466643,
+      "retrieved": [
+        {
+          "chunk_id": "e3a6435e-9f5a-553e-8405-0f65cd872edb",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "41ef4784-05ad-50c7-b1a5-e8d04128ab57",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1e8442c7-88cb-569b-b8bc-02ed14684233",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4d5b6fb6-c62b-5ca4-9567-3cb0dcad47a0",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8d90cf71-95ee-5d3c-93b6-826a51ea605e",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4c2449cc-be4e-5539-80ab-434352bf4dae",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a345718c-d6ae-5ae3-a11b-82462b067e37",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d2232861-4054-50ac-97fc-72e1feabb2ca",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bf25ee43-88a5-5ac4-ac3a-f6dd16d2deb6",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b68bec44-564f-54e0-930a-c6e96a3d0bdb",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q072",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.3903800499921017,
+        "mrr": 1.0,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.89430000026914,
+      "retrieved": [
+        {
+          "chunk_id": "7049e5a5-f5e8-5260-88f1-c555328c4c96",
+          "page": 7,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9f94b365-a86e-5af1-a47a-1aaa409147fd",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f2b30b3f-ed56-5647-aa96-44301545426e",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "539138ee-1818-5c47-b686-ca82299a9b35",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e94a85f7-5d5b-59ec-9f6e-eaa25aeb4af4",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1e2616c2-bac2-5117-a2aa-148cadfd948b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ac70a744-ae8a-51b9-8f82-02b29da57af4",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9478cfee-c595-5ca1-bc40-433813cd8f77",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "09b56de0-9bfd-592c-a256-2607148a97a5",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ab9061ad-f110-56b9-9fce-9dcd45501113",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q074",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.49818925746641285,
+        "mrr": 0.5,
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4
+      },
+      "latency_ms": 8.10879999971803,
+      "retrieved": [
+        {
+          "chunk_id": "16f4d5a0-1c8f-5453-bb3b-25d36e284750",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "652abeb5-31a7-5f39-8301-52954ccf0ac4",
+          "page": 7,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e4224d4a-f88c-5c00-b9bb-e02a7fd86c14",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4ddf2fdd-d740-5e6a-abc6-b763fcfa005c",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0f851880-bfc0-5541-be39-459a8497b33c",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a8cce70c-ac10-5d33-b669-6d55feee0fb8",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "14275493-87d6-5d86-b7c0-ad9c582f6941",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cdadb515-4d96-56f2-88f3-d29d27e48fae",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "242534be-c51c-54d5-86c8-c2a86c768235",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "30aaf0ea-c32f-5b27-9514-01f5334f47ea",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q075",
+      "relevant": 6,
+      "metrics": {
+        "ndcg@5": 0.14606834984270645,
+        "mrr": 0.25,
+        "recall@5": 0.16666666666666666,
+        "precision@5": 0.2
+      },
+      "latency_ms": 11.650700000245706,
+      "retrieved": [
+        {
+          "chunk_id": "652abeb5-31a7-5f39-8301-52954ccf0ac4",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "16f4d5a0-1c8f-5453-bb3b-25d36e284750",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4ddf2fdd-d740-5e6a-abc6-b763fcfa005c",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "30aaf0ea-c32f-5b27-9514-01f5334f47ea",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "42e0aefc-b28f-5b81-95e6-53a394aa9d79",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b9fb17af-c754-56da-8ee3-4f0a8ebf5f21",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ebed5f49-c781-5e1c-be3a-d7ae1532a839",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bf75da56-e01c-5d03-b48d-c08e7f6bb893",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e4224d4a-f88c-5c00-b9bb-e02a7fd86c14",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4d988379-942d-5cf8-985e-405d6d2fc424",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q077",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.16812753627111746,
+        "mrr": 0.25,
+        "recall@5": 0.25,
+        "precision@5": 0.2
+      },
+      "latency_ms": 11.409800000365067,
+      "retrieved": [
+        {
+          "chunk_id": "41e438a3-b163-56cf-aa8b-e1a40c8aaef4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ff694d0b-00f0-559f-95b0-04f9b7ab7796",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9227e43a-a152-57b1-b7c6-efa7a107a843",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "525754e3-43b9-513b-985a-a8d4b03a3359",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "77a5b74b-c896-5c69-82bf-769fc4784d9e",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cecb02ca-6da3-5012-ae7f-17d3765743f7",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "92d359eb-7cc6-527e-beb7-995f9a180403",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "830d86a1-b057-58bb-81e8-2edfbd8aebf2",
+          "page": 10,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cd25d3b9-17ca-5b23-9019-6e638d7ba96f",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ca69cbdc-2932-5703-8c25-df9537e420b1",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q079",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.6713860725233041,
+        "mrr": 1.0,
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4
+      },
+      "latency_ms": 8.832000000438711,
+      "retrieved": [
+        {
+          "chunk_id": "5bec2c87-f9ce-5d85-8489-be83088c0645",
+          "page": 34,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d68b76bf-86c7-5967-911f-57e96fd53011",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c27ff489-7f3e-54ec-8fa1-5bc9df259b44",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e045fc58-61b0-5003-9e28-95d8ada34dd2",
+          "page": 6,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3c90c606-88cc-5020-885c-b3faf3f58686",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6b79d00d-4d69-5e4d-9a24-e60ea6acebc3",
+          "page": 34,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "11e216b2-9722-514d-a59b-21e6eef7a049",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "86deef43-aeb1-5232-adcf-bce73d7d9b92",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c07f8fd3-e009-523c-b750-0e0ea4988eb5",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7c38c382-df3d-574b-a5eb-3dfed7a3b650",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q081",
+      "relevant": 6,
+      "metrics": {
+        "ndcg@5": 0.16958010263680806,
+        "mrr": 0.3333333333333333,
+        "recall@5": 0.16666666666666666,
+        "precision@5": 0.2
+      },
+      "latency_ms": 8.632099999886123,
+      "retrieved": [
+        {
+          "chunk_id": "1bd47542-c5d8-531c-9375-87c9d8fd6d4e",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "baef6066-359f-5320-b407-5080d2378688",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8862330b-0318-5c75-9bcb-2d2fb55e75f2",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "14640c99-e305-52f0-81a4-1c6ef87cb014",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e974b3f9-6719-5777-ac26-54acce8412d4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2c5da3e9-aa77-54fe-bca0-f0c42a47dd73",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "56217e06-aba1-575e-b1cb-b5cad310c810",
+          "page": 14,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5aec8e42-da48-561d-baf1-4ebe12ef247a",
+          "page": 18,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "86509389-9d65-502e-be0a-f3fbd049e17a",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9db5cc62-03cb-5cfc-b006-75ab5f6eca2b",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q084",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.48522855511632257,
+        "mrr": 1.0,
+        "recall@5": 0.4,
+        "precision@5": 0.4
+      },
+      "latency_ms": 8.4937000001446,
+      "retrieved": [
+        {
+          "chunk_id": "0ebab247-580e-5ebc-bab0-cb0539f9fe9c",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b3b551d1-ad0f-53ba-8d9f-243cea31ed1b",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2a87c0e3-f96f-552c-b725-a2568f95c540",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "40ebb849-6fd8-5ea4-8d2e-a6f2eb39e3f6",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e4b0de7d-2493-5af8-a60e-846fffe91855",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e18a063e-b60f-5d44-bf3f-51d4ecebe8e2",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4f550135-a3b0-5687-81a4-5b1978f9d50b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "dffc3467-fd64-574a-a928-7809cba41a6a",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9e942c3a-96e2-5b46-bcaa-8af501798e5e",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4bdb9eb4-3328-5aa5-9309-50f1ef230e1a",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q085",
+      "relevant": 4,
+      "metrics": {
+        "ndcg@5": 0.44149241373678083,
+        "mrr": 0.5,
+        "recall@5": 0.5,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.611199999402743,
+      "retrieved": [
+        {
+          "chunk_id": "adf9c5b4-5b6b-50e4-9aae-393b75a849a1",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e55c781e-16de-5e51-917a-096f14c7217a",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "9e942c3a-96e2-5b46-bcaa-8af501798e5e",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c037b173-174a-56d0-828b-f5e95a152b62",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "13167b4d-b968-50de-b270-c4d005ab23ba",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7c38c382-df3d-574b-a5eb-3dfed7a3b650",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d4547c08-47a9-57cf-8f48-451f91d437d7",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6c953559-999f-5697-ad50-ecedd08eb6c6",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "86deef43-aeb1-5232-adcf-bce73d7d9b92",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d68b76bf-86c7-5967-911f-57e96fd53011",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q087",
+      "relevant": 7,
+      "metrics": {
+        "ndcg@5": 0.3391602052736161,
+        "mrr": 1.0,
+        "recall@5": 0.14285714285714285,
+        "precision@5": 0.2
+      },
+      "latency_ms": 9.567400000378257,
+      "retrieved": [
+        {
+          "chunk_id": "0bafd1d6-26c5-57d4-9bad-1746e6a9229c",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "34c72cab-ef45-562a-ad13-1aeb53cea08b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7900b533-a61c-544f-b9ae-74cae01a75df",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1a3e8532-4255-5d70-a0c5-f034567e9942",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ff76de11-d64f-50be-8915-b7345470535f",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8eabc0c9-bf71-5e3b-b1f9-dd10e79627cc",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ca14c2f5-0820-552e-81b5-9a151c546854",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1f584136-ac50-5829-876b-449135479872",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f087459d-4b38-5977-b8ee-8b01e3f7ef46",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "11892d61-f1c0-5013-b918-1f2c6c0621f3",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q089",
+      "relevant": 9,
+      "metrics": {
+        "ndcg@5": 0.6608397947263839,
+        "mrr": 0.5,
+        "recall@5": 0.4444444444444444,
+        "precision@5": 0.8
+      },
+      "latency_ms": 12.515100000200619,
+      "retrieved": [
+        {
+          "chunk_id": "1e2616c2-bac2-5117-a2aa-148cadfd948b",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "c9cd1c2a-2372-59ab-a808-567bf21e4892",
+          "page": 35,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2c509bf0-450a-56f7-a5db-740abb760612",
+          "page": 35,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d7623f76-bc54-5033-a53d-a7a2c4656e18",
+          "page": 35,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0f90a9ec-68c6-5e7c-9a6b-68295d5f0333",
+          "page": 36,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5e7e4982-c152-5bbf-9213-03717938714f",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f19517eb-7a38-50c3-a828-55277e2818b4",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1c49a295-3098-50c4-9a0d-9c59fdd18ca3",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2bf374ed-7df3-52ec-8c79-e01566dbe4f0",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ee256ba0-afe6-5302-8dd1-db6215479b40",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q092",
+      "relevant": 5,
+      "metrics": {
+        "ndcg@5": 0.36005461457723403,
+        "mrr": 0.5,
+        "recall@5": 0.4,
+        "precision@5": 0.4
+      },
+      "latency_ms": 9.62210000034247,
+      "retrieved": [
+        {
+          "chunk_id": "9bacc1f1-ff57-5811-8fff-f51b6a325f59",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a6e10388-36d8-5fec-aac9-e80f48300bc9",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "3c2d574e-4c8e-5bc5-886e-2d467955a64b",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bf781e8f-a29a-5095-8a2c-5dc964f382c4",
+          "page": 8,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0945c5d3-c7a6-5bff-97c4-1f5613946dfe",
+          "page": 9,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "49b0c001-9377-5e41-8c00-c2ba97b09ea4",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "1ce18dea-0bca-5566-b534-7f60cd9f05db",
+          "page": 2,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ae1f91fe-01d0-5dc5-b547-ded212e16245",
+          "page": 9,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "220e8181-cd42-5339-ae19-36fdf121fe1a",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f9537464-3f44-5b45-9f22-5c27a98739b4",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q094",
+      "relevant": 6,
+      "metrics": {
+        "ndcg@5": 0.5531464700081437,
+        "mrr": 1.0,
+        "recall@5": 0.3333333333333333,
+        "precision@5": 0.4
+      },
+      "latency_ms": 10.127399999873887,
+      "retrieved": [
+        {
+          "chunk_id": "e851e104-bc1d-5a8d-9bd6-073c76fdc031",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "99c8da89-4624-5d62-9a29-a7cf4877ae9f",
+          "page": 3,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "4d37a9e0-3216-57ef-b6f6-e3575f09535a",
+          "page": 15,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "bdee28be-babb-5a98-8cac-eef033745c56",
+          "page": 9,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "cc7f8a3b-19d5-5192-b598-e74f3b0a5b34",
+          "page": 14,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0ecfa8a7-29a3-5595-9f44-807533c0a536",
+          "page": 6,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "6d5dc86c-3111-5bd0-8af1-737cbc857e59",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "280f6d4a-356f-5b8f-b65c-b3e44a6fc68d",
+          "page": 4,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e59d7b14-7b9b-53fb-bc25-e9a7eb020bf8",
+          "page": 15,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "128329c7-b09f-533d-a462-80ef49dd55e5",
+          "page": 7,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q096",
+      "relevant": 3,
+      "metrics": {
+        "ndcg@5": 0.9674679834891693,
+        "mrr": 1.0,
+        "recall@5": 1.0,
+        "precision@5": 0.6
+      },
+      "latency_ms": 12.116700000660785,
+      "retrieved": [
+        {
+          "chunk_id": "9cec2337-d945-5600-8a09-b2a5de03259c",
+          "page": 29,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "fc24dd29-351d-58cf-9d3c-b586247a0b0e",
+          "page": 29,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2436de53-8b9c-5cbb-a272-e9f4f91393f4",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ae40b9f9-a412-5876-85b8-7a0156f9e51e",
+          "page": 1,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7aaafc49-6f1c-537f-84ab-b66434f9e391",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "73da38ea-ebd0-5971-8efc-0239605c2e1e",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "d88977ed-14fa-50db-9c86-392084e1f2df",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "0fd1ef45-1ff5-5ce0-9058-deff34cef3e5",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e3514264-fda7-5584-bb9a-92700eb3148f",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ee480e52-2234-510a-9013-41599503c7c1",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q098",
+      "relevant": 10,
+      "metrics": {
+        "ndcg@5": 0.0,
+        "mrr": 0.14285714285714285,
+        "recall@5": 0.0,
+        "precision@5": 0.0
+      },
+      "latency_ms": 9.995399999752408,
+      "retrieved": [
+        {
+          "chunk_id": "6116f1c7-a39a-5d7a-a8fe-f2731de7aade",
+          "page": 13,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "a64c337d-2eab-5efd-92c8-f05176fcbce1",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5c628681-7dcb-56fe-a924-82dc443fd6e8",
+          "page": 8,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "811465a7-2c34-53c0-a975-b67c8f11d9a1",
+          "page": 5,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "246c5bab-fa8e-56a1-96b3-685704fef5db",
+          "page": 13,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "ef4cd6d2-f924-5f1b-997f-fec797a11ce2",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "abdfd3d5-a765-5f92-9c96-81eb6b7e13bf",
+          "page": 17,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "f6935e82-f1ce-5b46-8ad9-dbd4bb6c5086",
+          "page": 12,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "5e842dc6-cc8b-5b20-8983-935baccd49c5",
+          "page": 10,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "b1fbee10-cf91-5da6-8e1f-8c000ede2997",
+          "page": 22,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    },
+    {
+      "id": "q100",
+      "relevant": 7,
+      "metrics": {
+        "ndcg@5": 0.21398626473452756,
+        "mrr": 0.5,
+        "recall@5": 0.14285714285714285,
+        "precision@5": 0.2
+      },
+      "latency_ms": 10.016799999903014,
+      "retrieved": [
+        {
+          "chunk_id": "c258e806-4b1c-51c7-8883-e1faf98ce2a6",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "7934a378-b4ff-5d76-9086-5bbba568998a",
+          "page": 5,
+          "relevant": true,
+          "labelled": true
+        },
+        {
+          "chunk_id": "67806ae5-00cd-517e-9358-017bd1b75da7",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "49be60f7-ab72-5c29-9987-b0cb87dfd223",
+          "page": 10,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "023f574f-bda2-5c3a-8a40-42f92b7e7157",
+          "page": 4,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "e044bc89-a2af-5355-b156-4dad1c84e148",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "2dc29367-3029-54d6-8c18-bb78d0bc8eaa",
+          "page": 2,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "951e9ed9-4bf3-57d3-8746-bc97a612d357",
+          "page": 1,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "8972c175-63df-54e1-8d7d-7fe9d28e13ae",
+          "page": 11,
+          "relevant": false,
+          "labelled": true
+        },
+        {
+          "chunk_id": "66b871da-4db9-55ed-92c4-cb7bf857fdca",
+          "page": 3,
+          "relevant": false,
+          "labelled": true
+        }
+      ],
+      "outside_pool": 0
+    }
+  ],
+  "outside_pool": 0,
+  "single_facts": {
+    "metrics": {
+      "recall@5": 0.5483333333333333,
+      "mrr": 0.36583333333333334
+    },
+    "without_passage": 0,
+    "query_results": [
+      {
+        "id": "fact-001",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 0.3333333333333333
+        },
+        "latency_ms": 10.237700000288896,
+        "retrieved": [
+          {
+            "chunk_id": "9027f057-5561-5ce1-afce-763498717c14",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "4e0f8774-7288-5132-805d-70490eb12232",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a8c3f30e-81e9-5cfc-9589-4e417865bcc3",
+            "page": 4,
+            "relevant": true
+          },
+          {
+            "chunk_id": "2fd02267-8511-5506-b811-4f2048ef3118",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "4bc52920-b9eb-5602-9fe8-96c0e17dea1e",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "bdafe3cd-9eee-515b-9f74-1085f1bc8171",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "bb48c51c-8819-58c0-a4f7-17aced4eb686",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "8fff52bd-282a-5a7c-9db1-92f1cac1d365",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "5ca2f2c3-92b9-5286-837a-badbf206d8b3",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "2aefeca2-bbb6-507c-a5e5-d7696291ccab",
+            "page": 2,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-002",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 10.138800000277115,
+        "retrieved": [
+          {
+            "chunk_id": "b40a4a66-0cda-5b0f-99fc-4b658adf118a",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "fec5c1cc-4a3e-5cd3-a174-76d5de840c0f",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "1fa22a51-fb8d-5b4a-8711-34b0ecb316eb",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "80f0852c-2cb6-507b-a4b3-bc95d8ad0d9a",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "40c8256c-f98a-52a5-9579-ce37c3f17b3a",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "12a6a456-d5c9-5f72-b3eb-e539a23950ef",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "24e14f29-72d2-5390-b625-89a5f33515d4",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "23548a34-8f6e-5053-9d9c-271d4c366083",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "91d04d35-ce79-5a31-96f3-75f97c3b6a67",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "f9b53e10-5a0a-57f0-8283-c7b77299b494",
+            "page": 1,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-003",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 0.5
+        },
+        "latency_ms": 10.498700000425742,
+        "retrieved": [
+          {
+            "chunk_id": "ddc20ad7-392f-53b9-ae66-1ae7004263a1",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "05814ebe-81e7-5adc-982a-4f6f03f59fe8",
+            "page": 1,
+            "relevant": true
+          },
+          {
+            "chunk_id": "c0d9f4de-17fc-5dad-b78c-9f427e315762",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "050485d0-7e3a-5a7f-b99f-d375bab6462c",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "eab49e97-73f3-5cc4-a8b6-1f00f3f9d891",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "59afd22e-4d41-5d72-860b-8f2302aad6dc",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "bcf97f7f-cb34-564d-ad5b-f9d4684cb7af",
+            "page": 9,
+            "relevant": false
+          },
+          {
+            "chunk_id": "9938ae28-2db5-5a7a-a47e-a59092a7b91c",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "1722566d-244d-554c-9897-a4e96d07f23a",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ee7f0804-025a-5b51-b049-2449ddf9c924",
+            "page": 3,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-004",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 9.506600000349863,
+        "retrieved": [
+          {
+            "chunk_id": "1af40254-b86e-5cf4-9e46-c4e6aa3d69b1",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "c3a5296b-bf32-5905-8e87-7557d3873b6f",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "18913ee8-dc59-562b-b5b2-aabd6e5a38d8",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "7e8ab661-cf40-5102-a4e8-ebea877241dc",
+            "page": 18,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a4e159fe-2386-5609-a7f8-f584ca919666",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "c6f51a7b-4741-5100-b8cd-d2b0e0de7710",
+            "page": 29,
+            "relevant": false
+          },
+          {
+            "chunk_id": "278bd63c-8105-59c0-96fa-ab9b7adcad82",
+            "page": 11,
+            "relevant": false
+          },
+          {
+            "chunk_id": "51557b01-b5d6-5da2-8700-72a9129a57cf",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "eedf340f-16c1-537d-b76f-784d6ebbf8b6",
+            "page": 29,
+            "relevant": false
+          },
+          {
+            "chunk_id": "6984fdd4-9adb-5e4f-94cc-b94d65eb7c36",
+            "page": 2,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-005",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 0.2
+        },
+        "latency_ms": 196.56859999940934,
+        "retrieved": [
+          {
+            "chunk_id": "894d42f7-faf5-5208-a0f1-4bd2f49b9dfd",
+            "page": 16,
+            "relevant": false
+          },
+          {
+            "chunk_id": "1a18b4f9-914b-55f3-a8d9-33b1674931b7",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b93834c3-2f1c-5789-a5ce-3e9fcf71e54b",
+            "page": 16,
+            "relevant": false
+          },
+          {
+            "chunk_id": "89362ece-c538-5d64-8ea8-180e99131750",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "7bff247e-b1bc-5203-94d1-2bb2590e276d",
+            "page": 3,
+            "relevant": true
+          },
+          {
+            "chunk_id": "ae287d64-c31b-520f-b79c-02c8c8a5d698",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "017f30d1-c4eb-5030-bdb3-3e053012d4c4",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "de07a9ee-664b-52fc-b21f-096b6196c281",
+            "page": 17,
+            "relevant": false
+          },
+          {
+            "chunk_id": "15c0f5b0-81aa-59d0-a9e0-db3d31155d76",
+            "page": 16,
+            "relevant": false
+          },
+          {
+            "chunk_id": "e1c4f26a-54ab-5b62-9181-497b7a7aaadd",
+            "page": 1,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-006",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 1.0
+        },
+        "latency_ms": 9.721200000058161,
+        "retrieved": [
+          {
+            "chunk_id": "811465a7-2c34-53c0-a975-b67c8f11d9a1",
+            "page": 5,
+            "relevant": true
+          },
+          {
+            "chunk_id": "f6f4ca8b-c65d-5c0e-a293-cdaf9b50d541",
+            "page": 24,
+            "relevant": false
+          },
+          {
+            "chunk_id": "81836437-b5de-5b1d-bf19-c2648d7dd850",
+            "page": 23,
+            "relevant": false
+          },
+          {
+            "chunk_id": "394c9822-23c7-5954-bc40-09435e54af36",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "5e842dc6-cc8b-5b20-8983-935baccd49c5",
+            "page": 10,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ef4cd6d2-f924-5f1b-997f-fec797a11ce2",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b82b6b5f-2a4d-5ac2-aaca-b05d1f523f8c",
+            "page": 11,
+            "relevant": false
+          },
+          {
+            "chunk_id": "abdfd3d5-a765-5f92-9c96-81eb6b7e13bf",
+            "page": 17,
+            "relevant": false
+          },
+          {
+            "chunk_id": "93c94783-fe77-56f2-9726-c8e0b1d2f404",
+            "page": 17,
+            "relevant": false
+          },
+          {
+            "chunk_id": "0088413e-1acd-55c2-9e0d-399f07855158",
+            "page": 5,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-007",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 9.547700000439363,
+        "retrieved": [
+          {
+            "chunk_id": "0b0949c7-48ef-52cc-92d3-db66ccd9d92d",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b1127388-2275-5170-b0a9-cfcbebfcfbf1",
+            "page": 11,
+            "relevant": false
+          },
+          {
+            "chunk_id": "711c4917-0032-5d90-aab0-537f764b7621",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "097c6a9c-2417-556a-a6d0-bc8311b2b8b2",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "5cb51494-3859-5fba-aed5-b6188a02413f",
+            "page": 11,
+            "relevant": false
+          },
+          {
+            "chunk_id": "49be60f7-ab72-5c29-9987-b0cb87dfd223",
+            "page": 10,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a3020703-fec8-5c43-b495-b2677cf361c2",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "cfc34892-616f-500b-83fd-25597cd25942",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "2c94422e-573e-5553-b973-eb64aed043f4",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "4613f1b3-3d5d-5303-b2f8-4e8edfa3d307",
+            "page": 15,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-008",
+        "relevant": 3,
+        "metrics": {
+          "recall@5": 0.6666666666666666,
+          "mrr": 0.25
+        },
+        "latency_ms": 10.0032000000283,
+        "retrieved": [
+          {
+            "chunk_id": "8db375d6-9e78-59ed-bc4b-67b81d38b747",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "70efd61b-7f01-5a73-b44f-9642cc93490f",
+            "page": 27,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a795e1c6-9e89-5c17-bafb-969ee48857a9",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "5d2f5dd3-bbc5-5063-b747-75cbfe0fcef7",
+            "page": 2,
+            "relevant": true
+          },
+          {
+            "chunk_id": "c1727f5e-8d3e-5ec5-bbdf-fb4ca0036baf",
+            "page": 2,
+            "relevant": true
+          },
+          {
+            "chunk_id": "e43868a1-e39e-53e5-ae05-fa55abd0a64f",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a1a5265a-860d-551e-8c14-e9706bb5261f",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "1e2616c2-bac2-5117-a2aa-148cadfd948b",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "1db94974-d63c-5b23-b340-b9781e4c223a",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "eec2b1da-e51d-532f-a99a-7b2e26acf21b",
+            "page": 3,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-009",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 7.839800000510877,
+        "retrieved": [
+          {
+            "chunk_id": "52ac4597-0d7d-5946-af71-5ee84d72018f",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "711c4917-0032-5d90-aab0-537f764b7621",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "319d66cd-99c6-5880-8fe3-589a6b5de861",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "91dc364a-56fe-5fa6-9d35-90666d712265",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "349d98f6-ad69-5a83-9acc-f3b4de71e63c",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "360d992f-f905-52f5-b382-dd4edb8859c8",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "c2ddb040-e4da-5f22-85c4-a2efc63ca967",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "2bb1f76c-667d-5c52-85bf-22eff3a21235",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b1e824c5-1ede-5938-8a0d-f9baf40f2586",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "7be748ef-e52f-58ee-82e7-c498a9fa4d40",
+            "page": 2,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-010",
+        "relevant": 2,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 1.0
+        },
+        "latency_ms": 8.572900000217487,
+        "retrieved": [
+          {
+            "chunk_id": "f9dfdc1c-8bb6-5a3e-84e8-612afbfa2aea",
+            "page": 10,
+            "relevant": true
+          },
+          {
+            "chunk_id": "89b082e7-9712-50a9-9b12-4a06b3161114",
+            "page": 10,
+            "relevant": false
+          },
+          {
+            "chunk_id": "8c7d1f6f-86fd-5e10-8277-bd90042eed3e",
+            "page": 3,
+            "relevant": true
+          },
+          {
+            "chunk_id": "320e1045-a5f7-5841-bf59-f1d8b27ac939",
+            "page": 9,
+            "relevant": false
+          },
+          {
+            "chunk_id": "3c4089e1-9e58-5fef-a387-63267ec60b9f",
+            "page": 9,
+            "relevant": false
+          },
+          {
+            "chunk_id": "55826fa4-beae-57ac-8c6a-b0383efad6a0",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "c0d9f4de-17fc-5dad-b78c-9f427e315762",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "55609fb4-36b1-52f5-bcb8-17c8a57ee76a",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "c7e6cef1-8d23-5420-ba9f-46740a586153",
+            "page": 9,
+            "relevant": false
+          },
+          {
+            "chunk_id": "edf38f0f-bbde-5600-bb5f-8f77df53970e",
+            "page": 5,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-011",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 0.3333333333333333
+        },
+        "latency_ms": 8.443599999736762,
+        "retrieved": [
+          {
+            "chunk_id": "e6903a6f-e12d-5172-b6f6-bd981b8d78c2",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "93736db1-3bf4-5703-81da-b11a97e23fcf",
+            "page": 13,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ffa0f074-cf09-5aa0-b3f2-a9ce50286713",
+            "page": 6,
+            "relevant": true
+          },
+          {
+            "chunk_id": "85fc4126-ebc4-5131-aac7-34462679be9a",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b794fc37-7345-5050-95b5-88acf6856885",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "9d6350dd-699f-5106-a06c-d9db5c8241d6",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "23548a34-8f6e-5053-9d9c-271d4c366083",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "6d37bb55-b1a4-54b6-a0cb-b5a7e4c62787",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "8735418e-c4c0-5dfb-a484-16f3266be1b0",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "965b9e54-2898-527d-ab69-1e8e0c7b91aa",
+            "page": 4,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-012",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 1.0
+        },
+        "latency_ms": 9.165500000563043,
+        "retrieved": [
+          {
+            "chunk_id": "e99724ff-139b-529f-9c9a-565fbc25832b",
+            "page": 6,
+            "relevant": true
+          },
+          {
+            "chunk_id": "3229c526-129c-5a75-830d-cb5f913bb489",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "7af42b69-4921-5f7c-9848-f29138c06845",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "20fe1219-647a-5e4d-9905-3a25842155d6",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b0a5a3c5-94d0-5638-8773-e894f24dc1b8",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "3ba5de2e-28c8-54a3-a648-7b3235ad633a",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "2167f414-da70-5c1b-b3b4-f5ba36e6c299",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b1cd892f-5538-5dab-abe7-834e81cb44d8",
+            "page": 12,
+            "relevant": false
+          },
+          {
+            "chunk_id": "fa7ffcdb-20cf-50a8-9b4b-8b54aba01fed",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a6594b48-e9ef-5aa6-89e2-23df6bfa03e5",
+            "page": 3,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-013",
+        "relevant": 2,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 8.709600000656792,
+        "retrieved": [
+          {
+            "chunk_id": "d4d569d4-3c98-53f2-811a-785ad370073f",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "27bb1367-e4f6-523d-84d9-caabe70c83ce",
+            "page": 30,
+            "relevant": false
+          },
+          {
+            "chunk_id": "df65b257-5ce1-5960-83ba-2f788f04a662",
+            "page": 12,
+            "relevant": false
+          },
+          {
+            "chunk_id": "cbb5b4e6-26fe-5d6c-bd19-c9adcc15240a",
+            "page": 31,
+            "relevant": false
+          },
+          {
+            "chunk_id": "27825afb-26e4-5de0-8ab5-3468e4fcd17d",
+            "page": 14,
+            "relevant": false
+          },
+          {
+            "chunk_id": "eb0ac27e-1e39-5459-b7ff-efd1511fb7d0",
+            "page": 12,
+            "relevant": false
+          },
+          {
+            "chunk_id": "45e2a03d-b69b-5e0f-898b-0e30301432f3",
+            "page": 15,
+            "relevant": false
+          },
+          {
+            "chunk_id": "7d5d1ac8-88d4-5ae8-8eeb-0b0400e56d88",
+            "page": 13,
+            "relevant": false
+          },
+          {
+            "chunk_id": "bd56f79c-ae69-5f1e-9363-a33822aee6d4",
+            "page": 30,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ee9d5305-4758-5f4f-8560-6cc2862bb932",
+            "page": 13,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-014",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 0.5
+        },
+        "latency_ms": 8.208700000068347,
+        "retrieved": [
+          {
+            "chunk_id": "a28c885a-f818-5d74-b49c-b0b20c06e0b6",
+            "page": 41,
+            "relevant": false
+          },
+          {
+            "chunk_id": "72072574-661a-50ce-835c-a47baaae292f",
+            "page": 41,
+            "relevant": true
+          },
+          {
+            "chunk_id": "91c2ede0-60e9-59cb-b22f-e8ccdf001cb9",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "d72f80aa-addf-5760-9886-19353717ff00",
+            "page": 49,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ac757171-de94-5c27-bc09-ff9b073fd038",
+            "page": 38,
+            "relevant": false
+          },
+          {
+            "chunk_id": "0f90a9ec-68c6-5e7c-9a6b-68295d5f0333",
+            "page": 36,
+            "relevant": false
+          },
+          {
+            "chunk_id": "1af3c965-3636-5f20-8088-d5b60132e39b",
+            "page": 10,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ff76de11-d64f-50be-8915-b7345470535f",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "27364ba4-4309-5e3a-bdc5-27a7868beea1",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "0e4df28c-fbb4-5a3c-9dcc-41a7afa60681",
+            "page": 3,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-015",
+        "relevant": 2,
+        "metrics": {
+          "recall@5": 0.5,
+          "mrr": 1.0
+        },
+        "latency_ms": 8.810799999992014,
+        "retrieved": [
+          {
+            "chunk_id": "e34201b4-69ca-5905-9d15-e0740bc1a626",
+            "page": 10,
+            "relevant": true
+          },
+          {
+            "chunk_id": "b24eae9b-1e42-5dda-a5fa-59bfdd7af0c3",
+            "page": 15,
+            "relevant": false
+          },
+          {
+            "chunk_id": "62c6bb0f-498b-57b1-9efd-e687fb0506d6",
+            "page": 15,
+            "relevant": false
+          },
+          {
+            "chunk_id": "3f73d6fe-16dd-5f51-b784-107fb4f251c3",
+            "page": 17,
+            "relevant": false
+          },
+          {
+            "chunk_id": "56d79594-70f4-5aa3-bb5a-5736a34d273c",
+            "page": 19,
+            "relevant": false
+          },
+          {
+            "chunk_id": "2cd3516d-b6e7-5608-9946-34e56f79b16c",
+            "page": 18,
+            "relevant": false
+          },
+          {
+            "chunk_id": "699dd934-1746-5588-8e5e-42c773c889d8",
+            "page": 16,
+            "relevant": false
+          },
+          {
+            "chunk_id": "92132a5a-7ae7-5d7f-8cdb-9a59b336328b",
+            "page": 25,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a4bb1c12-145e-54b8-a01d-81dd8df008df",
+            "page": 26,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a3d2b6fb-e7f4-5e41-a55a-65c1fedcf32f",
+            "page": 27,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-016",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 9.45419999970909,
+        "retrieved": [
+          {
+            "chunk_id": "c6330675-dc0e-513a-91f6-6e6864931be8",
+            "page": 31,
+            "relevant": false
+          },
+          {
+            "chunk_id": "11363b3e-2123-52ef-aa10-4a88654fd2ad",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "f1369552-73c8-5217-b1b1-7ff6cd1c2840",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "0009282a-1035-533d-8d75-61ae95297253",
+            "page": 9,
+            "relevant": false
+          },
+          {
+            "chunk_id": "92b30a72-8cec-5865-ae46-76053394b453",
+            "page": 3,
+            "relevant": false
+          },
+          {
+            "chunk_id": "50424c9e-5340-59c5-9231-eab6480fe9d9",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "62534c1e-faa9-56c7-b517-a8b18d04ee8f",
+            "page": 33,
+            "relevant": false
+          },
+          {
+            "chunk_id": "7a12c4b3-6508-5590-88b0-0799bd7b5a06",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "84288f86-1807-52e5-b9f3-2689be9f7b67",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "26908997-edde-5dba-8d86-4c611ba2cd14",
+            "page": 4,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-017",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 8.418499999606865,
+        "retrieved": [
+          {
+            "chunk_id": "4d9b8c70-094b-5de2-871f-468ca03e6fca",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "6eccb0cf-7ab4-51d5-be63-f30a7419d3f8",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a718ecdc-5ec0-5165-90fd-c0a2eac82ddb",
+            "page": 9,
+            "relevant": false
+          },
+          {
+            "chunk_id": "2d8b1284-0da4-5a31-a0fa-cb9ff289ad80",
+            "page": 10,
+            "relevant": false
+          },
+          {
+            "chunk_id": "72085278-adbc-5d25-96b0-ab61726259ef",
+            "page": 10,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b1757183-b634-5168-b6cf-f435bc742210",
+            "page": 13,
+            "relevant": false
+          },
+          {
+            "chunk_id": "659d8f71-11b1-5b37-ae61-b668bf33cb6f",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "eab49e97-73f3-5cc4-a8b6-1f00f3f9d891",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "a4822b6f-1790-5b9d-9c28-2a2b860fe0b7",
+            "page": 5,
+            "relevant": false
+          },
+          {
+            "chunk_id": "cd41bba7-da6b-516e-8032-4e7c3505be71",
+            "page": 1,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-018",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 1.0,
+          "mrr": 0.2
+        },
+        "latency_ms": 9.213099999215046,
+        "retrieved": [
+          {
+            "chunk_id": "66bfec1f-61a3-544e-8c92-0b3aa176b520",
+            "page": 24,
+            "relevant": false
+          },
+          {
+            "chunk_id": "cbc7abad-5bb0-5e16-b849-b2efe4d7665d",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "81b0a277-0862-5706-927d-7c5c1aee4b1a",
+            "page": 29,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b9627791-5c25-599a-b3c6-96b37bc9c321",
+            "page": 25,
+            "relevant": false
+          },
+          {
+            "chunk_id": "64d6e000-3706-5d6a-bbcb-78eee27623b0",
+            "page": 10,
+            "relevant": true
+          },
+          {
+            "chunk_id": "899e6ce9-aa90-5d5c-bc63-b5a028d19c60",
+            "page": 29,
+            "relevant": false
+          },
+          {
+            "chunk_id": "0564d61e-e614-5db0-90b7-9b734fdb3f3e",
+            "page": 8,
+            "relevant": false
+          },
+          {
+            "chunk_id": "aa4019be-a1c6-58f4-972c-862b41dd28d8",
+            "page": 28,
+            "relevant": false
+          },
+          {
+            "chunk_id": "c109af91-346e-56e2-a7a1-5dd639192c74",
+            "page": 25,
+            "relevant": false
+          },
+          {
+            "chunk_id": "d1f49d3a-b5bf-5968-9e67-78e5fb9cda91",
+            "page": 7,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-019",
+        "relevant": 5,
+        "metrics": {
+          "recall@5": 0.8,
+          "mrr": 1.0
+        },
+        "latency_ms": 8.79480000003241,
+        "retrieved": [
+          {
+            "chunk_id": "0c2362bb-9294-5376-ab91-20af5deb3d34",
+            "page": 12,
+            "relevant": true
+          },
+          {
+            "chunk_id": "c0234a60-cd53-5764-baf6-7511e8108626",
+            "page": 4,
+            "relevant": true
+          },
+          {
+            "chunk_id": "817822aa-445e-53ea-b059-02f4a03b6115",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "8972c175-63df-54e1-8d7d-7fe9d28e13ae",
+            "page": 11,
+            "relevant": true
+          },
+          {
+            "chunk_id": "ae1f91fe-01d0-5dc5-b547-ded212e16245",
+            "page": 9,
+            "relevant": true
+          },
+          {
+            "chunk_id": "57e14d8a-28b5-58dd-9793-badddd019ece",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "f8cdef20-4ee9-51ac-84cf-593b12dc9188",
+            "page": 7,
+            "relevant": false
+          },
+          {
+            "chunk_id": "f9f56bf4-bedd-5df0-93ec-080fb48703f9",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "5ba097a3-3765-53e4-9b10-740bde6968b6",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "5fd4876a-4a1e-5d58-9630-ecd3e9a7b424",
+            "page": 12,
+            "relevant": false
+          }
+        ]
+      },
+      {
+        "id": "fact-020",
+        "relevant": 1,
+        "metrics": {
+          "recall@5": 0.0,
+          "mrr": 0.0
+        },
+        "latency_ms": 7.273600000189617,
+        "retrieved": [
+          {
+            "chunk_id": "c4671360-f028-546b-837d-7798407a34c1",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "53f9c542-9a1f-526a-beaa-d6d21c8db658",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "9a7c7065-714c-541d-a4ab-7dc52f19697a",
+            "page": 23,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ed9a408d-bba2-55a7-b47b-821ff0cd0e33",
+            "page": 19,
+            "relevant": false
+          },
+          {
+            "chunk_id": "b37eeded-07fb-5cb5-b437-6252f8f5493f",
+            "page": 2,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ef4cd6d2-f924-5f1b-997f-fec797a11ce2",
+            "page": 4,
+            "relevant": false
+          },
+          {
+            "chunk_id": "e2a859e9-c0e5-5ae2-b04b-a35e4bcde6e2",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "fd21fbba-a710-5595-98a9-6c09b67ede64",
+            "page": 6,
+            "relevant": false
+          },
+          {
+            "chunk_id": "ae40b9f9-a412-5876-85b8-7a0156f9e51e",
+            "page": 1,
+            "relevant": false
+          },
+          {
+            "chunk_id": "591e990a-5c5e-5ada-8137-273c9897abba",
+            "page": 6,
+            "relevant": false
+          }
+        ]
+      }
+    ]
+  },
+  "saved_replies": null,
+  "made_from": {
+    "settings": "a63b3dd7afa10c7dff6c6a643617817037b8bc342705421defc16fc40f3ba778",
+    "questions": "9ecf7bbf315ff943355ff48a473009761df81b053d221abe7f83a60395cd36fb",
+    "labels": "b971ce38c31d8880cb707c0ce07ca85a2826449cc9b77c62558ec0aaf3aae289",
+    "index": "abcea4b07ac368d54204c90459ad78943fb882b32383492570126569456e88f4",
+    "single facts": "9eafc74e65aea8c16e46d2b6d6ee950c13549cd559f0e144d8185d440130776b",
+    "models": "real"
+  }
+}

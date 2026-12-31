@@ -1,12 +1,15 @@
 # Bonsai Assistant Implementation Plan
 
+> **A record of the plan, not of the result.** What was built differs in places, among them the book edition, the
+> labels, two additions to the search and the judge. See "Differences from the plan" in [the report](../../REPORT.md#differences-from-the-plan).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a question-answering system over the Bonsai book with checkable citations, and measure which search settings work best.
 
 **Architecture:** A Python package `mp4` holds small components behind abstract base classes, built by a registry from a YAML file. Scripts and the Streamlit page call the same `Pipeline`. Experiments score every setup against labels made before any setup is compared.
 
-**Tech Stack:** Python 3.12, uv, Pydantic, PyMuPDF, SentenceTransformers, FAISS, rank-bm25, OpenAI, Instructor, Streamlit 1.56 or later, Matplotlib, Seaborn, pytest, ruff.
+**Tech Stack:** Python 3.12, uv, Pydantic, PyMuPDF, SentenceTransformers, FAISS, rank-bm25, OpenAI, Instructor, Streamlit 1.56 or later, Matplotlib, pytest, ruff.
 
 **Spec:** `docs/superpowers/specs/2026-12-28-bonsai-assistant-design.md`
 
@@ -19,7 +22,7 @@
 - Keys come from environment variables only: `OPENAI_API_KEY`, `LOCAL_LLM_API_KEY`.
 - A prompt file is never edited after a run has used it; add the next version.
 - Hosted calls stop at 5,000,000 input tokens in total.
-- Read `aia-mp3-bonsai-rag` for reusable code; do not change that repository or the book's.
+- Reuse code from the earlier retrieval benchmark; do not change that repository or the book's.
 - Steps marked **CHAD** stop and wait for him. Nothing is pushed without his go.
 - One commit per step that changes files, run outputs included, as Chad Josewski <cjosewski@gmail.com>.
 - Repository text says "project brief" and does not reproduce it.
@@ -50,14 +53,9 @@
 
 ---
 
-### Task 1: Plan records (repository `aia-plan`)
+### Task 1: Planning records
 
-**Files:** Modify `docs/plan/DECISIONS.md`, `project.json`, `HANDOFF.md`; create `docs/progress/P2-03.md`; regenerate `docs/generated/`.
-
-- [ ] **Step 1: CHAD** picks the edition and the new end dates for P2-03 and P2-05.
-- [ ] **Step 2:** From updated `main`, branch `plan/p2-03-mp4`. Take the next free D-PLAN number and record: corpus and edition, option A, repository name, model roles, dates.
-- [ ] **Step 3:** Run `generate_schedule`, `generate_backlog`, `generate_parent_issues` from `tools/`, then each with `--check`, then `python tools/check_docs.py` and `python -m unittest discover -s tests`. Expected: all pass.
-- [ ] **Step 4:** Commit. **CHAD** approves the push and pull request.
+Kept in another repository, and left out here.
 
 ### Task 2: Scaffold, types, interfaces, corpus and loader
 
@@ -92,7 +90,7 @@ load_pdf(path: Path) -> Document   # raises PdfError(source, reason)
 
 - [ ] **Step 1:** Write failing tests: an unknown chunker kind and `overlap >= size` are rejected; `index_key()` changes with chunk size and not with `top_k` or `alpha`; `load_pdf` on a two-page fixture returns both pages' text and correct `page_starts`; a textless PDF and a corrupt file each raise `PdfError` naming the file.
 - [ ] **Step 2:** Run `uv run pytest -q`. Expected: import errors.
-- [ ] **Step 3:** Implement. Reuse MP3's `_clean` and `find_headings`. `split_book` cuts at level-1 headings, which each start a page; it names files `NN-slug.pdf` and leaves out the front matter.
+- [ ] **Step 3:** Implement. Reuse the benchmark's `_clean` and `find_headings`. `split_book` cuts at level-1 headings, which each start a page; it names files `NN-slug.pdf` and leaves out the front matter.
 - [ ] **Step 4:** Run the tests. Expected: pass. Commit.
 - [ ] **Step 5:** Split the v1.4 PDF into `data/papers/`, copy `NOTICE.md` and `PDF-NOTICE.md` beside it, and check that the file count equals the level-1 heading count (about 78) and that no body page is lost. Commit.
 
@@ -114,7 +112,7 @@ load_pdf(path: Path) -> Document   # raises PdfError(source, reason)
 **Interfaces, produces:** `STEmbedder(model)`, `HashEmbedder(dim=256)`, `EmbeddingCache(dir).embed(embedder, texts)`, `FaissStore(dim)`, `DenseRetriever`, `BM25Retriever`, `HybridRetriever(dense, bm25, alpha)`, `CrossEncoderReranker(model)`, `CohereReranker(model)`, and `build(settings, chunks, vectors) -> BaseRetriever`.
 
 - [ ] **Step 1:** Write failing tests: vectors have unit length; store save and load return the same results; hybrid with alpha 1 orders as dense and with alpha 0 as BM25; min-max output lies in 0 to 1, and constant scores do not divide by zero; a query with no known word returns results without error; a blank query raises `ValueError("empty question")`; `top_k` above the corpus size returns all chunks; every `kind` in the registry returns a subclass of its base class.
-- [ ] **Step 2:** Run. Expected: fail. **Step 3:** Implement from MP3's modules, adapted to these signatures. **Step 4:** Run. Expected: pass. Commit.
+- [ ] **Step 2:** Run. Expected: fail. **Step 3:** Implement from the benchmark's modules, adapted to these signatures. **Step 4:** Run. Expected: pass. Commit.
 
 ### Task 5: Index and `ingest.py`
 
@@ -155,7 +153,7 @@ Pipeline.retrieve(query: str, top_k: int | None = None) -> list[RetrievalResult]
 - [ ] **Step 2:** Run. Expected: fail.
 - [ ] **Step 3:** Implement. Pick 100 seed sections in equal strata across chapters and Reference. Offer the LLM the seed plus 11 related sections: the 4 nearest by BM25, the 4 nearest by mpnet, and 3 with the same subject tag or chapter. Count and log every rejected item.
 - [ ] **Step 4:** Run. Expected: pass. Commit.
-- [ ] **Step 5:** Copy 20 single-fact questions, with quotes, from MP3's `run-004` held-out half. Draft 10 not-covered questions. Commit.
+- [ ] **Step 5:** Copy 20 single-fact questions, with quotes, from the benchmark's `run-004` held-out half. Draft 10 not-covered questions. Commit.
 - [ ] **Step 6: CHAD** gives the go. Generate and commit the 100 questions with drop counts.
 - [ ] **Step 7: CHAD** reviews 20 tuning questions and the 10 not-covered ones. If more than 2 of the 20 are unclear or wrong, write `questions_v2` and regenerate the whole set.
 
@@ -224,8 +222,8 @@ Pipeline.retrieve(query: str, top_k: int | None = None) -> list[RetrievalResult]
 
 **Files:** Create `README.md`, `docs/REPORT.md`, `docs/REQUIREMENTS-CHECK.md`.
 
-- [ ] **Step 1:** Write the README in the MP3 layout: status, results against targets, charts, how to run, ground truth and its limits, iterations, licences. State the question design and the single-fact figures beside the main result.
+- [ ] **Step 1:** Write the README in the benchmark's layout: status, results against targets, charts, how to run, ground truth and its limits, iterations, licences. State the question design and the single-fact figures beside the main result.
 - [ ] **Step 2:** Write the report: the decision table (decision, experiment, evidence), which dimension mattered most, whether hybrid and reranking were worth it, and failure cases. Check every figure against `results/`.
 - [ ] **Step 3:** Fill in the requirements check, item by item, with evidence. Mark anything unmet as unmet.
 - [ ] **Step 4:** From a fresh clone run `uv sync`, `uv run pytest -q`, `uv run ruff check`, then ingest and one question. Expected: all succeed using only the README.
-- [ ] **Step 5:** Run the publish check. **CHAD** decides on the GitHub repository, its visibility, the push and the blog post. Then update the `aia-plan` records and issue #11.
+- [ ] **Step 5:** Run the publish check. **CHAD** decides on the GitHub repository, its visibility, the push and the blog post.

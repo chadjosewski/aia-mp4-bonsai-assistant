@@ -1,0 +1,5 @@
+# The web page and scripts/serve.py send no more questions to a paid model once this many input tokens
+# were sent from this copy. They count in local/usage.json, which git ignores. With the setup in
+# final.yaml a question takes about 9,000, so this is enough for about 100. Raise it as you like: the
+# page reads it again at each question. The evaluation scripts have a count and a cap of their own.
+max_input_tokens: 1000000

@@ -1,0 +1,8 @@
+# Every combination of these values is one setup, and all else is as in the base file. A value that
+# a setup does not use makes no setup of its own: BM25 uses no embedding model, so there are
+# 3 chunkers x (BM25 + 2 models x (dense, hybrid)) = 15.
+base: ../baseline.yaml
+vary:
+  chunker.kind: [fixed, recursive, semantic]
+  retriever.kind: [bm25, dense, hybrid]
+  embedder.model: [all-MiniLM-L6-v2, all-mpnet-base-v2]

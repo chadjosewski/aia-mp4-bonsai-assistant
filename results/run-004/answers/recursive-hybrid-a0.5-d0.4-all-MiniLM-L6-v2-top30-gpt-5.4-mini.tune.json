@@ -1,0 +1,3153 @@
+{
+  "setup": "recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini",
+  "config": {
+    "chunker": {
+      "kind": "recursive",
+      "size": 200,
+      "overlap": 40
+    },
+    "embedder": {
+      "model": "all-MiniLM-L6-v2"
+    },
+    "retriever": {
+      "kind": "hybrid",
+      "alpha": 0.5,
+      "document_weight": 0.4
+    },
+    "reranker": {
+      "model": "gpt-5.4-mini",
+      "pool": 30
+    },
+    "llm": {
+      "model": "gpt-5.4-mini",
+      "base_url": null,
+      "api_key_env": "OPENAI_API_KEY"
+    },
+    "top_k": 5
+  },
+  "asked": "tune",
+  "made_from": {
+    "settings": "e2aff917d8f39739b06e94ad2edf31220d1b1968ea49433622c82ac42032153a",
+    "index": "8201d217458707d85d433daf40121f31b270296da45e359762c8750e9c523097",
+    "models": "real",
+    "reranking": "rerank_v1.md 52eb6e07f145cced1ebeb51f6abe0118b0c7d0fad9311224f9e9ce9ac0c4410d",
+    "prompt": "answer_v1.md 67c1085e4438ad32891e6de140f7b9e6a2ff1ae8dd966af6898d58633d9e42e1",
+    "message": "33aa6fe351c50047699a8db9b5c382757476ca1ffc0bcc5beba6292c8375ab57",
+    "reply": "4cc30ab28a29f0aaecb664d15501ea7009c0a629409ed4799d34001337c399fc",
+    "server": "OpenAI",
+    "model": "gpt-5.4-mini"
+  },
+  "expected": 50,
+  "answers": [
+    {
+      "id": "q002",
+      "repeat": 1,
+      "question": "3336a1a45b43aff60daeca85a75660c0ee54aace2cbdce5fca2a3989b8b8b165",
+      "error": null,
+      "answer": "Quantity sets in Bonsai use the standard `Qto_` prefix, for example `Qto_WallBaseQuantities` or `Qto_SpaceBaseQuantities` [1][5]. They hold measured quantities such as length, height, volume, floor area, perimeter, and similar values [1][2][4][5]. After changing the geometry, you should run `Perform Quantity Take-off` again, because quantities do not update themselves when the shape changes [2][3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "4e279ec3-8055-5ac9-8962-768fec50fe8a",
+          "source": "001-bim-ifc-and-native-authoring.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 5,
+          "chunk_id": "23bbebb4-526d-50dd-979b-bd1e1a2187aa",
+          "source": "070-area-measurement-and-the-accommodation-brief.pdf",
+          "page_number": 3,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 2,
+          "chunk_id": "dfa9d7b0-082d-574b-8866-551e277ad9b4",
+          "source": "030-property-sets-templates-and-shared-values.pdf",
+          "page_number": 9,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "8c4c2a8b-7eb2-50af-807c-f179abb464bb",
+          "source": "041-quantity-take-off-and-measurement-rules.pdf",
+          "page_number": 2,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 3,
+          "chunk_id": "7254a22f-ab4c-590c-868a-934a0b96dd0b",
+          "source": "175-object-information.pdf",
+          "page_number": 15,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "4e279ec3-8055-5ac9-8962-768fec50fe8a",
+          "page_number": 3,
+          "text": "871104983276750035d8da8a6999fc610e934d5b69fc06fe04df5a2f63cb7606"
+        },
+        {
+          "chunk_id": "dfa9d7b0-082d-574b-8866-551e277ad9b4",
+          "page_number": 9,
+          "text": "d9c182afe254d6967ccebdc88ee80dd7ddaddabe42f87ff9a11d6f9f957f524f"
+        },
+        {
+          "chunk_id": "7254a22f-ab4c-590c-868a-934a0b96dd0b",
+          "page_number": 15,
+          "text": "7916e120def2d34ffc124c673435765fcaddf9706a6e8f9d40874496d80e3531"
+        },
+        {
+          "chunk_id": "8c4c2a8b-7eb2-50af-807c-f179abb464bb",
+          "page_number": 2,
+          "text": "3e4c454113dc2efad484720be89d4df4944bc432476804fbbf3888c456bff4ed"
+        },
+        {
+          "chunk_id": "23bbebb4-526d-50dd-979b-bd1e1a2187aa",
+          "page_number": 3,
+          "text": "cef62bb4c84616c8bbd73a50f285a5cf6bb82038f67ed431356e3a6e11cdbb98"
+        }
+      ],
+      "latency_s": 4.747857800015481
+    },
+    {
+      "id": "q003",
+      "repeat": 1,
+      "question": "587bd2da5f1fd004b17e3b4e558f0090ddeab1c1fa7831aa4e3731be0e384838",
+      "error": null,
+      "answer": "To verify the save, first save the IFC as `save-study.ifc` in a separate exercise folder, read the active IFC path back, then close and reopen the study IFC; stop if the path still names the original. Keep the original closed until you compare the files. Also save the Blender scene as `view-study.blend` beside the study IFC and record both paths. Then edit the element’s Name to `Save study A`, confirm the attribute edit, and use `Save IFC Project` while leaving the GlobalId unchanged. Add an ordinary Blender camera named `Window check` and save the Blender scene. In a fresh session, open only `save-study.ifc`, locate the element by its GlobalId, and read its name; check whether the camera arrived. Then open `view-study.blend` and check both the camera and the IFC path that Bonsai resolved. The expected result is: original IFC has the original element name and ID; the study IFC has the same ID with the changed name and no ordinary Blender camera; the study scene has the named camera and a link to the intended IFC [1][2].\n\nFor safe recovery, keep the untouched IFC as the way back. If Blender offers an autosave, recover it into a separate scene name, check the time, active IFC path, and the element before saving anything. If the scene points back to the original, close it without writing to that IFC. Reopen the study IFC independently and use its last verified state. A recovered view cannot prove that a later edit reached the IFC. If a recovered backup is involved, check it first and then use `Save IFC Project As` with a new name before replacing anything [3][4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "fb2edeee-a012-5189-9be6-28217bcf5452",
+          "source": "006-what-survives-a-save.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "91a08103-80b7-5ed4-b4dc-fe8c2e181cb1",
+          "source": "006-what-survives-a-save.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "d07ab69b-2890-580e-8372-2d15cea77cbe",
+          "source": "006-what-survives-a-save.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "ce6f5583-ba99-5856-a5e5-52c5359adee7",
+          "source": "005-your-first-native-ifc-project.pdf",
+          "page_number": 6,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "fb2edeee-a012-5189-9be6-28217bcf5452",
+          "page_number": 1,
+          "text": "e51a53b334e971baae76779d3fbe084296ff10db180c4fbf8665273e2c2eb3c4"
+        },
+        {
+          "chunk_id": "91a08103-80b7-5ed4-b4dc-fe8c2e181cb1",
+          "page_number": 1,
+          "text": "47bfa94c392c69d624f958054c2538e15303182af56379d9ba6374395943ade9"
+        },
+        {
+          "chunk_id": "d07ab69b-2890-580e-8372-2d15cea77cbe",
+          "page_number": 1,
+          "text": "6fbf776e06f7e82875dbf323d9ce8753a13ab7d00163e11f54e91476bf29ef96"
+        },
+        {
+          "chunk_id": "ce6f5583-ba99-5856-a5e5-52c5359adee7",
+          "page_number": 6,
+          "text": "5889a03a377d6ac536d3274d27a12d68ccb91f4f9a0d342ab367745965221189"
+        },
+        {
+          "chunk_id": "bf7b104a-0b55-5a4a-b166-64b542b75b5b",
+          "page_number": 4,
+          "text": "c4be9f523e22a7a31ddda41e2f612e0b3330cd217267cfed98e00cefb99243d9"
+        }
+      ],
+      "latency_s": 3.902760400029365
+    },
+    {
+      "id": "q005",
+      "repeat": 1,
+      "question": "52eadf716b85242685646082c5a06471468e19aa629495f42d371815058e54d6",
+      "error": null,
+      "answer": "Bonsai’s hotkeys are context-sensitive, so what a key does depends on where the mouse pointer is; unless stated otherwise, hotkeys assume the pointer is over the 3D Viewport [1]. In the 3D Viewport, Bonsai changes several Blender shortcuts in Object Mode, including `G` for IFC Move, `Shift+D` for IFC Duplicate, `Alt+D` for IFC Duplicate Linked, `Ctrl+Shift+D` for IFC Duplicate and Move Linked Aggregate, and `Ctrl+J` for IFC Join [3]. Over the Outliner, `X` and `Delete` run IFC Delete, and `Ctrl+V` runs IFC Paste [4]. Over the Properties panel, `Ctrl+Tab` switches between the last two tabs [4]. For mode controls in the Viewport header, Bonsai adds an IFC mode drop-down that changes how you interact with the active element: IFC Object Mode for viewing and moving whole elements, IFC Item Mode for working with representation items one by one, and IFC Edit Mode for editing certain shapes directly [2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "3ba0f6b1-540d-5922-bdc4-9470387679da",
+          "source": "008-the-workspace-snapping-and-cad-navigation.pdf",
+          "page_number": 15,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "9f6aa444-2f08-5f81-9624-016f3050b5b5",
+          "source": "008-the-workspace-snapping-and-cad-navigation.pdf",
+          "page_number": 19,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "b86664b4-0f69-5fc0-bc59-6f26c42e8999",
+          "source": "008-the-workspace-snapping-and-cad-navigation.pdf",
+          "page_number": 19,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 2,
+          "chunk_id": "ca371712-7cb5-5ae2-be6a-ddebf74569f1",
+          "source": "008-the-workspace-snapping-and-cad-navigation.pdf",
+          "page_number": 11,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "3ba0f6b1-540d-5922-bdc4-9470387679da",
+          "page_number": 15,
+          "text": "3ffaab14e5aa2185a7e985a0dd741a6a92c1725e08d87746d1d2e20d8560cfb1"
+        },
+        {
+          "chunk_id": "ca371712-7cb5-5ae2-be6a-ddebf74569f1",
+          "page_number": 11,
+          "text": "1117c97516b7e7b8ac80c92aa3dc9f55c3b2fa330b8dfea958f9679d9ba122ff"
+        },
+        {
+          "chunk_id": "9f6aa444-2f08-5f81-9624-016f3050b5b5",
+          "page_number": 19,
+          "text": "efe0e86d00e3cba844f971be1a65da135c22a6186be5c361a432a296e91776bd"
+        },
+        {
+          "chunk_id": "b86664b4-0f69-5fc0-bc59-6f26c42e8999",
+          "page_number": 19,
+          "text": "cf6e23b02d2e7bf52d685ab8f3eecebd1122be153f6d381c340eef7b68b700f7"
+        },
+        {
+          "chunk_id": "75f40c80-07af-55ff-b5a8-09db166cb8cf",
+          "page_number": 13,
+          "text": "81822e2ef3bd2f84f1dbb495500575fbb04361527e34995eb488cfea0ce5f4a1"
+        }
+      ],
+      "latency_s": 3.496253900026204
+    },
+    {
+      "id": "q007",
+      "repeat": 1,
+      "question": "23b2eed854a53c9100536a07254c883098380b1e27d5d3cd010f11b7e6791bfc",
+      "error": null,
+      "answer": "To add storeys under a building, highlight the building row, choose `IfcBuildingStorey` in the drop-down above the list, and click `+` beside the drop-down to add storeys; click `+` twice more to make four storeys total, then rename them as needed [2]. If `IfcBuildingStorey` is missing from the drop-down, the highlighted row is not a building; storeys can only go under buildings or other storeys, so highlight the correct building row and try again, deleting any stray storey first if one was added in the wrong place [4]. To record elevations, double-click each storey's value in the right-hand column and enter the height (you can include units like `4m` or `4000mm`), or set the same value in `Object Information › Object Attributes` by editing the `Elevation` field and clicking Save Attributes [2][3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "e92685b1-808a-53e5-85b9-95a0da1352bb",
+          "source": "010-sites-buildings-storeys-and-containment.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "a051ba28-1616-5a08-86c8-e8d17ed70ec6",
+          "source": "010-sites-buildings-storeys-and-containment.pdf",
+          "page_number": 5,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 3,
+          "chunk_id": "10c6624e-c7ed-58bf-b494-d04a3bb8d5f2",
+          "source": "010-sites-buildings-storeys-and-containment.pdf",
+          "page_number": 3,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "94485ffe-46b9-5a3a-8e30-e145e30aaeb8",
+          "page_number": 2,
+          "text": "5a0283b19f5690f4367ae68cb5d245661b2bf1af879e3a472adca441adcc4b25"
+        },
+        {
+          "chunk_id": "e92685b1-808a-53e5-85b9-95a0da1352bb",
+          "page_number": 3,
+          "text": "89272c2c1a80792ab94434d1a30a298a806cbfda61addbee6a281041142cc08b"
+        },
+        {
+          "chunk_id": "10c6624e-c7ed-58bf-b494-d04a3bb8d5f2",
+          "page_number": 3,
+          "text": "26f9680748195ddcd2bd5ca9b3d69aabbaa07ec0c8a1b56b9a26b2ca93ae174e"
+        },
+        {
+          "chunk_id": "a051ba28-1616-5a08-86c8-e8d17ed70ec6",
+          "page_number": 5,
+          "text": "15548b796451d7ef88948fcd8f8c0be63fe9d0838cf0151e50051543de4b765b"
+        },
+        {
+          "chunk_id": "fa4f35a5-79ce-59ee-a079-23054b221fbd",
+          "page_number": 4,
+          "text": "f4699ecb13462c6d7c44e1ce85e0fe2d6d6034d4fbed60f2c71efbed1d86b469"
+        }
+      ],
+      "latency_s": 3.093414600007236
+    },
+    {
+      "id": "q010",
+      "repeat": 1,
+      "question": "3c2964683e09e3c292c468b88b7528be001612e8cea01448d0a6ac34fe519908",
+      "error": null,
+      "answer": "After copying the ground-floor walls to each upper storey with Copy to Container, select the copied upper-floor walls and use the Wall Tool’s Wall Edit Tools to set Height to 3.2 m, then click the refresh icon to apply it. The wall face on the reference line is controlled by the Offset setting: Exterior means the face of the first layer runs along the line, while Centreline means the middle of the wall does [1][2][4]. To restore the corner joins, select two walls that meet at each corner and press Shift+T for Trim; repeat for all four corners on both floors, since Copy to Container copies walls but not their connections [1][2][5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "7625f044-abfc-5113-b731-b8ff8a37c25d",
+          "source": "016-walls-reference-lines-and-offsets.pdf",
+          "page_number": 5,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "0b3f029c-668e-5bfd-8fd9-ecf48fcde73b",
+          "source": "016-walls-reference-lines-and-offsets.pdf",
+          "page_number": 6,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "40b60e53-126b-569c-b9ed-699998445117",
+          "source": "016-walls-reference-lines-and-offsets.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "8b03fbf1-f804-57fb-ad46-3cb7752543c2",
+          "source": "017-joining-extending-and-repairing-walls.pdf",
+          "page_number": 1,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "7625f044-abfc-5113-b731-b8ff8a37c25d",
+          "page_number": 5,
+          "text": "9ed3c1d4520c78e4bc7497920b956817efaec83bafb0b36c976c0d7d968a68b9"
+        },
+        {
+          "chunk_id": "0b3f029c-668e-5bfd-8fd9-ecf48fcde73b",
+          "page_number": 6,
+          "text": "9be162201cdc56bca0ff767e2e38816e3915960854fc1c018041721b5ae6f7e5"
+        },
+        {
+          "chunk_id": "b74dcd6a-c6c1-5d59-a1cf-a5f681093720",
+          "page_number": 5,
+          "text": "32ef54b55720d1e162dcf8084aec61422535b04690bde7de4ed910da6566e62b"
+        },
+        {
+          "chunk_id": "40b60e53-126b-569c-b9ed-699998445117",
+          "page_number": 1,
+          "text": "1e2c142d19bd4fa4d56bdd33eef692938d196d561c732c30967ddd5dec11683a"
+        },
+        {
+          "chunk_id": "8b03fbf1-f804-57fb-ad46-3cb7752543c2",
+          "page_number": 1,
+          "text": "47c6e93248f76198c08394b938266dd7e783ed7d4bbdc75a93fb4cd7246a3087"
+        }
+      ],
+      "latency_s": 3.145566699997289
+    },
+    {
+      "id": "q011",
+      "repeat": 1,
+      "question": "f5067f37346bbff4b243378facf7d105136ece95dfa4ef7a239134ecc99dfe25",
+      "error": null,
+      "answer": "For slabs, set `DirectionSense` to NEGATIVE so they build down from the reference plane; for floor slabs, the top of the structural slab sits at the storey elevation and the slab hangs below it, which in Bonsai means NEGATIVE [2]. If you are drawing the slab outline, pressing `F` once while drawing flips the layers to hanging down (NEGATIVE) from the outline [3]. If a slab is already traced from walls, select only the slab before editing it, then set `DirectionSense` to NEGATIVE and click the tick [1]. For a ramp flight, draw it flat and then tilt it; the example says a ramp flight is drawn flat and then tilted, and you should use the slope your local accessibility rules require [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "09ad42e5-cef2-5801-987c-c95008d6f873",
+          "source": "018-slabs-and-floors.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "5b106851-4e71-52a9-8191-af00869b2770",
+          "source": "018-slabs-and-floors.pdf",
+          "page_number": 2,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 1,
+          "chunk_id": "d13b8196-edef-56d7-aae7-fa57cb16eba7",
+          "source": "018-slabs-and-floors.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 4,
+          "chunk_id": "d76144e3-309a-5d2e-9823-c43d7abd3a9f",
+          "source": "022-stairs-ramps-and-railings.pdf",
+          "page_number": 6,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "d13b8196-edef-56d7-aae7-fa57cb16eba7",
+          "page_number": 3,
+          "text": "d6b8b63a711e52bae66aaeffbdb6ff0486b7d097bfbf7c2dd60748e8a5c983bc"
+        },
+        {
+          "chunk_id": "09ad42e5-cef2-5801-987c-c95008d6f873",
+          "page_number": 1,
+          "text": "28d3c4e2c09abe7a2651d6272d99953e4d4af932eb4d78b7f755f8bbddfc71ca"
+        },
+        {
+          "chunk_id": "5b106851-4e71-52a9-8191-af00869b2770",
+          "page_number": 2,
+          "text": "e1ea57bb277d468e0b428ecf20c18b7749e336c8cd82b00f09ca85c87e5df9f7"
+        },
+        {
+          "chunk_id": "d76144e3-309a-5d2e-9823-c43d7abd3a9f",
+          "page_number": 6,
+          "text": "e86a0efd32c75f9ce10bd89079df37cc462b7ab9e91a92f27de8bc6837e44d11"
+        },
+        {
+          "chunk_id": "6647534d-8fcd-5851-bfe8-0c29d2c61a92",
+          "page_number": 4,
+          "text": "14ff861324a1899ec87139274792e54c32555d24416cd3c074ed3cae0375aee7"
+        }
+      ],
+      "latency_s": 2.721470999997109
+    },
+    {
+      "id": "q013",
+      "repeat": 1,
+      "question": "059fcaf22a1183b3e9f52540af3b82f8df5cfc9055dce53a91abb45c551d6acf",
+      "error": null,
+      "answer": "Make the door type by opening `17-structure.ifc`, clicking the Door Tool, launching Type Manager, and creating a new `IfcDoorType` named `D01` with description `Shop entrance door`, `Predefined Type` left as `DOOR`, and `Representation` set to `Door` [1]. To place it, make sure the default container is `Ground Floor`, set `D01` as the active type, leave `Relative Level` at `0`, orbit to the south wall, press `Shift+A`, and click the south wall between grids `02` and `03`; Bonsai places the door and cuts an opening in the wall [2]. If the wall does not get a hole, select the door, Shift-click the wall, and press `Shift+O` (`Apply Void`) to create the opening and relationships [3]. Then set the size and operation by selecting the door, opening `Geometry and Materials › Parametric Geometry › Door`, clicking edit, setting `Door Operation Type` to `DOUBLE_DOOR_SINGLE_SWING`, `Overall Width` to `1.8 m`, and `Overall Height` to `2.3 m`, and finishing editing [3]. To correct placement, select the door and set `X` to `8.1` in `Geometry and Materials › Placement` so the door is centered at `x = 9.0 m`; if the opening stays behind, select the door and wall and press `Shift+O` again to move the opening to the door [4]. If the door opens outward, press `Shift+F` with the Door Tool active to flip it [5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "7aae369e-76a5-5243-8d1f-91088aa253a9",
+          "source": "021-openings-doors-and-windows.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "1cd9afbc-1a03-5624-abaf-7b44c029810d",
+          "source": "021-openings-doors-and-windows.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "af952b8f-b709-5383-9295-0b9bd1ccd793",
+          "source": "021-openings-doors-and-windows.pdf",
+          "page_number": 3,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "be5c0e09-f929-5811-b4f0-af10e8c743f8",
+          "source": "021-openings-doors-and-windows.pdf",
+          "page_number": 4,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "aad3e794-3f41-52a6-a895-a282937f497e",
+          "source": "021-openings-doors-and-windows.pdf",
+          "page_number": 12,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "7aae369e-76a5-5243-8d1f-91088aa253a9",
+          "page_number": 1,
+          "text": "99f855635c3471cb0fa550fe36cec7ff2b1486b1fd2cfa046da7999aa83728f0"
+        },
+        {
+          "chunk_id": "1cd9afbc-1a03-5624-abaf-7b44c029810d",
+          "page_number": 3,
+          "text": "6f8fbccff50ce6e7967ecc1ab3a9bd201321dc55ee6357860104658fa6e6c326"
+        },
+        {
+          "chunk_id": "af952b8f-b709-5383-9295-0b9bd1ccd793",
+          "page_number": 3,
+          "text": "60113da104d70aae720b12866b0d8a6fea589a1214c01ea0ffe74b324430bd44"
+        },
+        {
+          "chunk_id": "be5c0e09-f929-5811-b4f0-af10e8c743f8",
+          "page_number": 4,
+          "text": "7395f3c50527e114c96685ae8a5588aa90dac79beb79c3c27f2bd6dd6751f0eb"
+        },
+        {
+          "chunk_id": "aad3e794-3f41-52a6-a895-a282937f497e",
+          "page_number": 12,
+          "text": "21695ed9a9b826a3da39efddedde7874379650e37e45a40f92f5ece32b3d8cde"
+        }
+      ],
+      "latency_s": 3.363943200005451
+    },
+    {
+      "id": "q016",
+      "repeat": 1,
+      "question": "08eef67c79ce565af101d7c7406282298a626a7d70fe937bf7cb9fa921b4e738",
+      "error": null,
+      "answer": "Save the counter checkpoint. In Object Mode identify the host and the object that will cut it. Enter IFC Item Mode on the host, inspect the failed cutter and its direction, and repeat the repaired cut. Then exit to Object Mode, reopen the saved study, inspect the void from both sides, and return to the Chapter 26 baseline. If the boolean keeps coming back after removal, mark booleans as manual first, because Bonsai otherwise recalculates some booleans itself and keeps ones it makes until you remove the connection that causes them. [1][3]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "a68a5afd-973f-5368-83f1-e753e26854c1",
+          "source": "028-booleans-representation-items-and-repair.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "e877c39c-8237-56dc-ade2-bc3a6b3bf5c1",
+          "source": "176-geometry-and-materials.pdf",
+          "page_number": 12,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "a68a5afd-973f-5368-83f1-e753e26854c1",
+          "page_number": 1,
+          "text": "c1d8066ac07c8dc58f78dd2841cb8ba085a657f72bce8b104f4d5e04ecb35f1d"
+        },
+        {
+          "chunk_id": "227eb590-97b7-5bd3-8864-05b998ca4d3b",
+          "page_number": 4,
+          "text": "9010544f92299d51a0f4f11c5c628132f1ee89e36c60c5e7dc0f15fd912f157d"
+        },
+        {
+          "chunk_id": "e877c39c-8237-56dc-ade2-bc3a6b3bf5c1",
+          "page_number": 12,
+          "text": "6dfd7b3f882f0856ee98c5324cc6742317f320d9ea541b53ee7ffcbf8097016f"
+        },
+        {
+          "chunk_id": "e8d02fb7-4120-5432-a0bd-022a9000358a",
+          "page_number": 3,
+          "text": "dc44c2ecc44b1c2119b2656a69b1bd6f198d2fc055255e603bff3b3d59779830"
+        },
+        {
+          "chunk_id": "e706e3fa-52ae-5f40-bcdb-49ab13b9a3d7",
+          "page_number": 4,
+          "text": "0af94d23ee11ce268e9ac38870af54e0ee24bbf771b83146673c7937f742ada5"
+        }
+      ],
+      "latency_s": 2.887426500004949
+    },
+    {
+      "id": "q017",
+      "repeat": 1,
+      "question": "5419fd98f0ec17ed08d678c25b1e970ee025fc85dd76c08fa6e43b45e4f9c217",
+      "error": null,
+      "answer": "`Auto Rename Occurrences` is on the type’s panel, so first click `Select Type`. If it seems missing, check that `Occurrence Name Style` is not still `By Class`; change the preference to `By Type` before renaming. Then select a wall, click `Auto Rename Occurrences`, and the names will follow the type naming rule instead of reverting to `Wall` [2][3][5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "f7274b57-bc3f-5923-978a-598386985d4f",
+          "source": "029-auditing-types-occurrences-and-material-assignments.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "1a02ad21-182e-5a86-abb3-0e22d712d6f9",
+          "source": "175-object-information.pdf",
+          "page_number": 6,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 5,
+          "chunk_id": "5cbde062-586a-5421-bb91-89f7130a0a62",
+          "source": "029-auditing-types-occurrences-and-material-assignments.pdf",
+          "page_number": 2,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "2c0a7d17-791e-5c44-9327-01a68b64b6d2",
+          "page_number": 3,
+          "text": "395b3c9ca509a1bf57bd6150e11779a74fe73918fe9debdab984e27c5d0badfd"
+        },
+        {
+          "chunk_id": "f7274b57-bc3f-5923-978a-598386985d4f",
+          "page_number": 1,
+          "text": "c005de45da9c6a6cf7753bec2e1ed8b23ce55d600de6cd3e7d5ec6ffe7d7ed21"
+        },
+        {
+          "chunk_id": "1a02ad21-182e-5a86-abb3-0e22d712d6f9",
+          "page_number": 6,
+          "text": "7d72245a2c6042b84ab0cd7ce6b291269ead6e06545c753c0568e5197765801b"
+        },
+        {
+          "chunk_id": "be3c29ff-7ca6-50e3-bd63-79d67e4bcec9",
+          "page_number": 2,
+          "text": "78d775003c68ec4202296564845a844ae8d261bf5a1b206cd2e378064345b748"
+        },
+        {
+          "chunk_id": "5cbde062-586a-5421-bb91-89f7130a0a62",
+          "page_number": 2,
+          "text": "c750d553da59b1709afc2d3e20b413f5447de3beabd78d7340fcb0bbfeeb1494"
+        }
+      ],
+      "latency_s": 3.2117158999899402
+    },
+    {
+      "id": "q019",
+      "repeat": 1,
+      "question": "335f9ecd2858d0b563fd457b7f0e9f5354c9e9c45f5742404bc006f094983ec0",
+      "error": null,
+      "answer": "Because hiding skipped specifications removes the evidence of rules that matched nothing, and those zero-match cases are important for understanding applicability and whether an empty or incomplete model should pass. The passages say a required specification with nothing to check counts as 0% and fails, while optional specifications can make an empty or half-exported file look “all clear.” They also say the results show each specification’s tick/cross and the passed count, and skipped specifications are otherwise hidden from the results. So if you hide skipped specifications before checking how many elements each rule applied to, you may miss that a rule applied to nothing and should have failed or been written differently. [1][2][4][5]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "f8eb7573-1467-559d-a949-eb71d5d881b7",
+          "source": "069-writing-ids-from-client-requirements.pdf",
+          "page_number": 6,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "0ea0abb8-ef15-5a26-bb48-0c27297b89bb",
+          "source": "033-validating-an-ifc-with-ids.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "995d7088-f79f-5ae6-a4fd-3de03f846124",
+          "source": "069-writing-ids-from-client-requirements.pdf",
+          "page_number": 2,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "542830ce-58fc-5252-b7d3-b908e3cb4262",
+          "source": "033-validating-an-ifc-with-ids.pdf",
+          "page_number": 5,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "f8eb7573-1467-559d-a949-eb71d5d881b7",
+          "page_number": 6,
+          "text": "cc7faf853a0205e1f7a859a37aa104eaed7ffd98c82a45cec27015e1b5e17a56"
+        },
+        {
+          "chunk_id": "0ea0abb8-ef15-5a26-bb48-0c27297b89bb",
+          "page_number": 3,
+          "text": "232bf7a85f93fef15148db22e3a98171e67960465d747ae8b0970f46ce348819"
+        },
+        {
+          "chunk_id": "cfa876f1-07d0-5d0e-8af1-a686f2115a99",
+          "page_number": 6,
+          "text": "d8ecc9e1d419fde1c495bf6564a2beea4db231f25b3bd08265b0fb27758f10e2"
+        },
+        {
+          "chunk_id": "995d7088-f79f-5ae6-a4fd-3de03f846124",
+          "page_number": 2,
+          "text": "beaca105b1d7c4e10addf31322adc1e7fdf0c3404bb92c03a9bf318571701b48"
+        },
+        {
+          "chunk_id": "542830ce-58fc-5252-b7d3-b908e3cb4262",
+          "page_number": 5,
+          "text": "3bb860fe7ce7253f01113f38ab7b1c5b3d98205bf34faa4456aa0985c502183b"
+        }
+      ],
+      "latency_s": 3.042026600014651
+    },
+    {
+      "id": "q022",
+      "repeat": 1,
+      "question": "74d433545f71928628b013a55bec0d90ccd4d80c54b5575744d452d336bbe53b",
+      "error": null,
+      "answer": "To move drawings on a sheet, highlight the sheet and click Open Layout, then move the drawings and their view titles in the SVG editor and save the layout. Bonsai places new drawings at the top left by default, so if a drawing is in the wrong place you edit its x and y in the layout and create the sheet again. To make section marks show the new sheet number, create the drawings again first, because section and elevation marks need to pick up their new sheet numbers; after the target drawings are on sheets, create the drawings that contain the marks again. When a drawing is placed on a sheet, it gets a number on that sheet and marks pointing to it then show both numbers, such as `2 / A-201`. [2][3][4]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "092074bc-c6dd-575f-8b68-14eb756ac660",
+          "source": "038-layouts-title-blocks-and-sheets.pdf",
+          "page_number": 2,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "a6eda1eb-de42-564e-8c93-b0d26ba14c2b",
+          "source": "038-layouts-title-blocks-and-sheets.pdf",
+          "page_number": 5,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "6b41958b-6d51-5f5f-abf8-86193b8192cc",
+          "source": "038-layouts-title-blocks-and-sheets.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "6b9a6486-0d0b-5fd4-82dd-dc749fe232e2",
+          "page_number": 2,
+          "text": "19f97e17c690eac97a484326d1b30b73a6bf7d20b67a19e52895be2cb051b049"
+        },
+        {
+          "chunk_id": "092074bc-c6dd-575f-8b68-14eb756ac660",
+          "page_number": 2,
+          "text": "6d6593736d03a3212b5f5adbe3c1a5d9e586fb3b04ecc8a9388b7eff27ceb147"
+        },
+        {
+          "chunk_id": "a6eda1eb-de42-564e-8c93-b0d26ba14c2b",
+          "page_number": 5,
+          "text": "52ad4b0d0f36b5b175a936faebc322c1b33da52bc0ee952c78ebef5b26f84d6d"
+        },
+        {
+          "chunk_id": "6b41958b-6d51-5f5f-abf8-86193b8192cc",
+          "page_number": 1,
+          "text": "8956a6211ac08357c2aca0c2d56cfd8dfc8aa25aa38607a21acd0f91524a02e6"
+        },
+        {
+          "chunk_id": "bb59071f-c326-5ac6-ab1f-238c368d93a1",
+          "page_number": 1,
+          "text": "5b360a3071b6ab543bd00f361e8b562ba2107ff52b024c0afaec6c299926fe06"
+        }
+      ],
+      "latency_s": 3.0024947999918368
+    },
+    {
+      "id": "q024",
+      "repeat": 1,
+      "question": "f7cb46e7c56ebfc4828c520870e5f2e0ddaa028c878ee5b1d4efcbdbd6fca431",
+      "error": null,
+      "answer": "Select the building element, then in Task ICOM use `Assign Process (+)` to make it an input or `Assign Product (+)` to make it an output, depending on whether the task uses or builds the element [3]. To work out the task’s duration from a crew, go to `Resources`, set the crew’s `Schedule Work` and `Schedule Usage`, then in Task ICOM click `Calculate Task Duration`; Bonsai divides each labour or equipment resource’s work by its usage and takes the longest [4][5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "6446195e-59a8-5ef9-bcdd-dcbc250894d9",
+          "source": "180-costing-and-scheduling.pdf",
+          "page_number": 27,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "e3823029-15e2-557b-8c05-7e9e83ff44b0",
+          "source": "043-work-schedules-crews-resources-and-4d.pdf",
+          "page_number": 10,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "be6eba85-374a-5b3d-8941-556bc8897fc0",
+          "source": "180-costing-and-scheduling.pdf",
+          "page_number": 7,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "159b4a00-dcf7-5e65-8adf-a320797bae26",
+          "page_number": 7,
+          "text": "eddf12accdd0c9537518115ad247afcc77bd71aed34beabda8669fad115636bb"
+        },
+        {
+          "chunk_id": "09755516-940b-5057-ae60-7f8351edbfe0",
+          "page_number": 24,
+          "text": "273a7b5b91c5757b4687e9b8d76504ee32a072e7542bfdda21c584e0e98029c8"
+        },
+        {
+          "chunk_id": "6446195e-59a8-5ef9-bcdd-dcbc250894d9",
+          "page_number": 27,
+          "text": "bfdf361c7c46d5579f72cf0d8ca1ad1651202d574b9aedd52f313d380d3b05f4"
+        },
+        {
+          "chunk_id": "e3823029-15e2-557b-8c05-7e9e83ff44b0",
+          "page_number": 10,
+          "text": "49f743f99e2bfa60d064e3d9d89632882a9757e5a135587975a9265f8b052012"
+        },
+        {
+          "chunk_id": "be6eba85-374a-5b3d-8941-556bc8897fc0",
+          "page_number": 7,
+          "text": "226177786ff17e042872a5cc3137cf0527b3867871f9443083ee1dbcaf3c7867"
+        }
+      ],
+      "latency_s": 2.5934126999636646
+    },
+    {
+      "id": "q026",
+      "repeat": 1,
+      "question": "f7d88c9185d1cdeec77396e5605ddbe60f4b98cd2d8627843a703a9839c99d5b",
+      "error": null,
+      "answer": "For a shadow study, use Services and Systems › Solar Analysis › Solar Access / Shadow, set the place from the site coordinates or type the coordinates, set True North, set the date and time, then click Shaded and tick Display Sun Path [3][4]. If you need a surface for shadows, add a plane as ground because the reference building has no terrain [3]. For planning-grade sunlight-hours results, the panel itself is not enough: it shows shadows but does not measure them, and it gives no hours of sunlight or square metres in shade; export the model to an analysis tool or run a Radiance simulation [2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "5e4b8153-13be-5e1a-a9b8-2cbbf3a3f7de",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "a8253755-f46d-50e6-a6d1-e3d681d1571d",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 2,
+          "chunk_id": "24dd50c7-e1d7-5e0b-a181-ec802ee3a8a1",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 2,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "a8273084-004c-5bae-b031-e085d8898ab6",
+          "page_number": 1,
+          "text": "45895c886d0606cde9fb27ebf4c68401dff2a612d4be545e573a449f40d05f89"
+        },
+        {
+          "chunk_id": "24dd50c7-e1d7-5e0b-a181-ec802ee3a8a1",
+          "page_number": 2,
+          "text": "61974790d5ff42e092297d3b94ae62b0d686cbc208076afb9c64d3a48a669c43"
+        },
+        {
+          "chunk_id": "5e4b8153-13be-5e1a-a9b8-2cbbf3a3f7de",
+          "page_number": 1,
+          "text": "46d2f55c0b47bfcb0fcec3e1bf056e2d0dcf5344169a98e4ea5f47d7aff453b6"
+        },
+        {
+          "chunk_id": "a8253755-f46d-50e6-a6d1-e3d681d1571d",
+          "page_number": 1,
+          "text": "6e34e69aa3bbcfe34a41ea076aa50dd3a4827d275d5d5dbb13ebfb6101fd3057"
+        },
+        {
+          "chunk_id": "b89e1362-e544-51cc-871e-86cf33985bce",
+          "page_number": 10,
+          "text": "50144191815c9c6b8fb9f64bbecd0480bd5fc46434e161a8076024100a459968"
+        }
+      ],
+      "latency_s": 3.0496010999777354
+    },
+    {
+      "id": "q027",
+      "repeat": 1,
+      "question": "2997e3cc6aaed1085ec9a6e52b9a9f3164de5dd6565626da37a1b1d99e07d848",
+      "error": null,
+      "answer": "Bonsai’s Viewport panel can add Brick relations, but in this version the relation type list only offers `label`, because Bonsai looks for Brick relations differently than the Brick schema it ships declares them. Until that is fixed, add the relations in Blender’s Python Console using `BrickStore.graph` and `BRICK = Namespace(\"https://brickschema.org/schema/Brick#\")` [2]. The example shown adds relations inside `with BrickStore.new_changeset() as cs:` as a PROJECT changeset: `cs.add((ahu, BRICK.isPartOf, system))`, `cs.add((ahu, BRICK.feeds, room))`, and `cs.add((sensor, BRICK.isPointOf, room))` [3]. Relations must be added in a changeset on the PROJECT graph, because if you add them directly with `g.add`, they appear in the Viewer but are not saved and are gone when you reopen the project [3]. After running the script, save in Project Info so the relations remain after reopening [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "31cac01d-8740-5789-aa32-50ff09695ff7",
+          "source": "047-facility-management-assets-and-brick.pdf",
+          "page_number": 7,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "18207479-60d8-5c88-a44a-1377c4baba42",
+          "source": "047-facility-management-assets-and-brick.pdf",
+          "page_number": 7,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "8654240d-da1b-5763-bfd7-5d92db0aba61",
+          "source": "047-facility-management-assets-and-brick.pdf",
+          "page_number": 8,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "56c75abf-cf45-56fe-a521-9e1d34b4d39c",
+          "page_number": 7,
+          "text": "50d4946fd47a9493f87b547e09538fce387847ae00d52fb6cdbc02d9a97381d0"
+        },
+        {
+          "chunk_id": "31cac01d-8740-5789-aa32-50ff09695ff7",
+          "page_number": 7,
+          "text": "449be8fc84a14a3c0c7bb3194146ff4d7aa0d87351206ebd0d0a0a057bff226b"
+        },
+        {
+          "chunk_id": "18207479-60d8-5c88-a44a-1377c4baba42",
+          "page_number": 7,
+          "text": "64f22597e284e9fa6f58847f03eff8f76c9b7c62e3a5bf90638291418925ed62"
+        },
+        {
+          "chunk_id": "8654240d-da1b-5763-bfd7-5d92db0aba61",
+          "page_number": 8,
+          "text": "f7a36927bbe85bc176b817aef4ef9b9cc53dfb04e132fd8abedfa1ac87a8bfe7"
+        },
+        {
+          "chunk_id": "971f55c0-8818-5f5c-9757-ed429a187431",
+          "page_number": 6,
+          "text": "4638e0ae2060eeabdbe900b595074658dce1f1676382051eb53676f1b7697089"
+        }
+      ],
+      "latency_s": 3.152717200020561
+    },
+    {
+      "id": "q029",
+      "repeat": 1,
+      "question": "1570f7be0fc6dacb913e84a0dc200871349b9659cef202420c943b89e6c86d24",
+      "error": null,
+      "answer": "Open `42-render.ifc`, then use Blender Save As to make a separate scene file. Add the sky texture in the World shader, connect it to the Background colour, set strength to 0.04, add a Sun light with strength 3.5 and angle 0.6°, and aim it from the south-east at 35° elevation. Add a 200 m square plane at Z = −0.26 m and keep it outside the IFC hierarchy. Add a camera at (−6, −13, 1.6) m with XYZ rotation (90°, 0°, −38.29°), a 22 mm lens, and Shift Y 0.2, then make it active. Check Shade Auto Smooth at 30° on the render geometry, set Cycles and 1920 × 1200, press F12, and save the image. The IFC stays the single source of truth, while the lights and camera stay out of it; the render scene can be kept in a `.blend` file or rebuilt with a script, and the external render materials are recorded in IFC styles [3][4][5][2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "74b144c1-a6e9-5f60-9edf-66413d08a42c",
+          "source": "050-a-first-architectural-image-in-cycles.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "b86c5a31-071a-5c7c-b0de-e4da7937b368",
+          "source": "050-a-first-architectural-image-in-cycles.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "bf7b104a-0b55-5a4a-b166-64b542b75b5b",
+          "source": "050-a-first-architectural-image-in-cycles.pdf",
+          "page_number": 4,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 2,
+          "chunk_id": "e26d9753-4643-5179-8d09-8bb9d07b52ec",
+          "source": "050-a-first-architectural-image-in-cycles.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "55da0775-9cd1-5299-b2a0-ee959a27d2b9",
+          "page_number": 2,
+          "text": "333c1990b6d180dc0a531f5e690ca84ece929c6baabba18ab1f859bf8073190f"
+        },
+        {
+          "chunk_id": "e26d9753-4643-5179-8d09-8bb9d07b52ec",
+          "page_number": 1,
+          "text": "0997c28fa5fc3e12e96346037d97b6948b24b9c8c531ccaae033d7ebc29172ca"
+        },
+        {
+          "chunk_id": "74b144c1-a6e9-5f60-9edf-66413d08a42c",
+          "page_number": 1,
+          "text": "bfc2fd494eb09b1fdec148c079421544db20039204ce6fffaea691e8e02b6447"
+        },
+        {
+          "chunk_id": "b86c5a31-071a-5c7c-b0de-e4da7937b368",
+          "page_number": 1,
+          "text": "15afe02b20605bf0ddce53f7968fd82b540428e2cb28ddd98e859624bd747644"
+        },
+        {
+          "chunk_id": "bf7b104a-0b55-5a4a-b166-64b542b75b5b",
+          "page_number": 4,
+          "text": "c4be9f523e22a7a31ddda41e2f612e0b3330cd217267cfed98e00cefb99243d9"
+        }
+      ],
+      "latency_s": 5.766513799986569
+    },
+    {
+      "id": "q031",
+      "repeat": 1,
+      "question": "2f0a852f1c6ce064596dcd67c422f9d431f5bab5b83d15f080e3f75052d3fb5a",
+      "error": null,
+      "answer": "Select the building and its storeys together before anything is placed on them, because moving only the building leaves its storeys at the project origin [1]. Then georeference on the rotated grid by going to Project Overview › Geometry › Georeferencing, clicking + and the pencil on the Projected CRS row, and setting Projected CRS to EPSG:25832 with Description ETRS89 / UTM zone 32N, GeodeticDatum ETRS89, VerticalDatum DHHN2016, and MapProjection UTM [1]. Keep the two buildings as separate buildings with their own storeys, since each building gets its own storeys and the warehouse’s gallery height is separate from Building A’s Level 1 [3][4]. Do not align the first floors, because the warehouse storeys do not line up with Building A’s and you are told to stop a routine that offers to align them [3][4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "6885bdab-8392-588a-9c04-cc3484ee21df",
+          "source": "055-establishing-the-common-origin-and-two-spatial-trees.pdf",
+          "page_number": 5,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "27f470b7-47df-50b1-ad62-1525903997a3",
+          "source": "055-establishing-the-common-origin-and-two-spatial-trees.pdf",
+          "page_number": 2,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "29263992-d8c5-56c4-af5b-0a80b5ba5939",
+          "source": "055-establishing-the-common-origin-and-two-spatial-trees.pdf",
+          "page_number": 11,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "6885bdab-8392-588a-9c04-cc3484ee21df",
+          "page_number": 5,
+          "text": "3e50835088d60bc6ca1d51046e01be22a81182bef4986cfd00e4df3cc89ef6f3"
+        },
+        {
+          "chunk_id": "dd527d68-b1ea-5d7c-896c-479effc75164",
+          "page_number": 2,
+          "text": "7e2c93167c1e231cf917357e01a5bedd697b1b53e913611b1a4703e94d516928"
+        },
+        {
+          "chunk_id": "27f470b7-47df-50b1-ad62-1525903997a3",
+          "page_number": 2,
+          "text": "d567764e8e3bc9346ab0a4dc85ae8728afae426d04db7b8a6d6be6430f5e047b"
+        },
+        {
+          "chunk_id": "29263992-d8c5-56c4-af5b-0a80b5ba5939",
+          "page_number": 11,
+          "text": "6bab86dc8d2cbb2de8a6f934f06ca1ff4d30df9926338af914ed96db08ac856c"
+        },
+        {
+          "chunk_id": "bf43f51b-f56f-57f9-a338-d31537ddb379",
+          "page_number": 8,
+          "text": "c6a6ae4d850407375e15423ada9723dab798bbc3cf099989558ffce59cb07c6c"
+        }
+      ],
+      "latency_s": 2.904564099997515
+    },
+    {
+      "id": "q033",
+      "repeat": 1,
+      "question": "07819d756788ea354870a8825ca312967a6e1722c17b96fd819e0e2815433ea1",
+      "error": null,
+      "answer": "Model the apartment lift car as one `IfcTransportElement` per core, starting with the west car in B1. Set the default container to B1, add a cube, set its Location to `14.5, 15.165, -2.25` and Dimensions to `2.1, 1.6, 2.3`, scale it, then add an IFC Element named West core lift with Class `IfcTransportElement` and Predefined Type `ELEVATOR` [1]. Use the cube as a size check, then form a `50 mm` floor and roof inside it, make the back, sides and front returns `40 mm` thick, add the guides, face the entrance south, and keep the origin at the centre of the car in B1; the inner-face dimensions should be `2,020 mm` wide, `1,520 mm` deep, and `2,200 mm` high [2]. Set `CapacityPeople` to `18`, `CapacityWeight` to `1,350 kg`, and `ClearWidth, ClearDepth, ClearHeight` to `2.02, 1.52, 2.20 m` in the listed property sets [2][4]. To copy it to the east core, make a spare cube for the next floor by pressing `Shift+D`, `Z`, `3.4`, `Enter`, then reference the lifts: the west lift is referenced in each storey it serves above B1 from Ground floor to Level 3, and the east lift is referenced from Ground floor to Roof [3]. The finished model check shows two `IfcTransportElement` occurrences contained in B1, with five west stops through Level 3 and eight east stops through the roof [5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "49b2b54d-aa0c-54e4-b383-347f87dfe92a",
+          "source": "058-cores-lifts-and-vertical-circulation.pdf",
+          "page_number": 5,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "49b78819-14f3-5d7f-83a0-5b321eaf3347",
+          "source": "058-cores-lifts-and-vertical-circulation.pdf",
+          "page_number": 5,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "23ca3018-09d2-5a2c-98cb-c7cfadf64526",
+          "source": "058-cores-lifts-and-vertical-circulation.pdf",
+          "page_number": 6,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 3,
+          "chunk_id": "f9ba828a-0cd7-5ada-84c3-427ccaf916b3",
+          "source": "058-cores-lifts-and-vertical-circulation.pdf",
+          "page_number": 9,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 5,
+          "chunk_id": "c1f40f9c-548c-5cf4-87de-07ba2a0a9f3e",
+          "source": "058-cores-lifts-and-vertical-circulation.pdf",
+          "page_number": 9,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "49b2b54d-aa0c-54e4-b383-347f87dfe92a",
+          "page_number": 5,
+          "text": "ae25883778172a8d4f155b3e7d01720118b6fb4bc95a1f4275afbfd8155131c6"
+        },
+        {
+          "chunk_id": "49b78819-14f3-5d7f-83a0-5b321eaf3347",
+          "page_number": 5,
+          "text": "5fb09bc11ee87bc795b13e1d871e6ca6d9395335d297f243d46bbe4d2c12c39c"
+        },
+        {
+          "chunk_id": "f9ba828a-0cd7-5ada-84c3-427ccaf916b3",
+          "page_number": 9,
+          "text": "ed60e30dbf77c50cff311742b6eda1b9d28d6f13fdb1a0bb898c1b93407352a0"
+        },
+        {
+          "chunk_id": "23ca3018-09d2-5a2c-98cb-c7cfadf64526",
+          "page_number": 6,
+          "text": "6f8c80cfab362999468d1294700a8b19437c145fda40441551e84c3dde6d0dc9"
+        },
+        {
+          "chunk_id": "c1f40f9c-548c-5cf4-87de-07ba2a0a9f3e",
+          "page_number": 9,
+          "text": "9d3167604a0073f202d84cbefef437e503b5569b8816594e006dcf4e939117ec"
+        }
+      ],
+      "latency_s": 3.5048463999992236
+    },
+    {
+      "id": "q036",
+      "repeat": 1,
+      "question": "0888ac967c0c26b7bc882e536f7c59491d2b3a7d9f99dedc9075c1759a6e8765",
+      "error": null,
+      "answer": "Build it as a new IFC project, not inside the project you are working on: start a new project with the IFC4 template, save it as `KMU-Library.ifc` in the library folder, then in Project Setup use `Custom Library` to open the source IFC and append the needed types with the paperclip so each type brings along its materials, profiles, and parameters. A library file is a normal IFC project, so you can also add a project library inside it for organizing the contents. To keep it ready for later updates, keep the library under version control and append, don’t link, because appended types are snapshots and project updates should be made on purpose. To make it available as an office template later, save an IFC file with your office’s types into the `templates/projects` folder under the name you want shown in the list, such as `KMU office.ifc`. [1][2][3][4][5]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "e2d9a1e3-7007-515f-9e43-19a659a70213",
+          "source": "064-type-libraries-manufacturer-content-and-revit-families.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "14ddd9a2-a52e-59e2-a307-94558e6bc500",
+          "source": "014-libraries-reusable-types-and-occurrences.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "c6b708fc-64be-5fff-95fd-1cee4f883074",
+          "source": "174-project-overview.pdf",
+          "page_number": 19,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "a828c383-0c1d-5e08-8389-48082e48be99",
+          "source": "014-libraries-reusable-types-and-occurrences.pdf",
+          "page_number": 3,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "871362bf-b290-5a8b-a9f0-aa69dc0fb9e7",
+          "source": "055-establishing-the-common-origin-and-two-spatial-trees.pdf",
+          "page_number": 3,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "e2d9a1e3-7007-515f-9e43-19a659a70213",
+          "page_number": 3,
+          "text": "4febfe010a3a852198d18f2ab0bcbe59fb2218c80f679d5933bd012709581e8b"
+        },
+        {
+          "chunk_id": "14ddd9a2-a52e-59e2-a307-94558e6bc500",
+          "page_number": 3,
+          "text": "8bf9517ee1ae29a09f1f704271454631ad70f1166099a5eae5ed22ae2083fede"
+        },
+        {
+          "chunk_id": "c6b708fc-64be-5fff-95fd-1cee4f883074",
+          "page_number": 19,
+          "text": "6f336c61c96e9bd69d0e455b776549e410a4d266aa6602e92b0a72dff2abb3b5"
+        },
+        {
+          "chunk_id": "a828c383-0c1d-5e08-8389-48082e48be99",
+          "page_number": 3,
+          "text": "99d307794234d37c892e670c0b2efc4a0d9361f9cea9f9f6529e2f3ae6895424"
+        },
+        {
+          "chunk_id": "871362bf-b290-5a8b-a9f0-aa69dc0fb9e7",
+          "page_number": 3,
+          "text": "b53241e7b57af4aee66328f3e239f8072612fad5372507421c91995585f8524b"
+        }
+      ],
+      "latency_s": 2.88558830000693
+    },
+    {
+      "id": "q037",
+      "repeat": 1,
+      "question": "95a1fc1d3684792aa25410a87596ef4c519fc9452ad6ebe82b65e0490f11b4b3",
+      "error": null,
+      "answer": "Make a reusable door type by opening a practice library, using the door tool to create a new door type, setting its width and name, and placing it twice on a test wall [1]. Then edit one type parameter and inspect both occurrences and their insertion points to confirm both placements update, and check the host cuts before saving [1]. For publishing, a library check may still report missing declarations in the library, a description, a material, a body, a plan symbol for symbol-drawn types, and the class’s common property set such as `Pset_WallCommon` [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "c4e9b7b4-da53-5731-8e51-35a43c169817",
+          "source": "065-building-reusable-procedural-assets.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 4,
+          "chunk_id": "61e3fcb1-2e5d-50d7-9e8f-ac401af1fbb3",
+          "source": "065-building-reusable-procedural-assets.pdf",
+          "page_number": 4,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "c4e9b7b4-da53-5731-8e51-35a43c169817",
+          "page_number": 1,
+          "text": "85f2d140cad39ab6e9db0117d9ae22dd3e68589023093eeb8f424f5d7b73b6db"
+        },
+        {
+          "chunk_id": "b26fea1d-fb5a-58f8-a9d3-266132d1ffa3",
+          "page_number": 6,
+          "text": "6465e51086ca690d35429c8e824e17dd4d9c04efa73299528f5708c7e36dc6ba"
+        },
+        {
+          "chunk_id": "7aae369e-76a5-5243-8d1f-91088aa253a9",
+          "page_number": 1,
+          "text": "99f855635c3471cb0fa550fe36cec7ff2b1486b1fd2cfa046da7999aa83728f0"
+        },
+        {
+          "chunk_id": "61e3fcb1-2e5d-50d7-9e8f-ac401af1fbb3",
+          "page_number": 4,
+          "text": "22618eaa9d43d76f3456d369e002dc8c4d8f2c0429a86eaa656d79db4ae09c0e"
+        },
+        {
+          "chunk_id": "60b350dd-9c54-5df6-bd71-ea343beabf47",
+          "page_number": 4,
+          "text": "7d151bb625773db7f984bd7de4f8cc80e33a2397947af714dd5c2eb1204887bd"
+        }
+      ],
+      "latency_s": 2.747945199982496
+    },
+    {
+      "id": "q039",
+      "repeat": 1,
+      "question": "fb5f8ea4b1c97ceaf8f5d6e323aa8114c041c4d9108d70b8f5829c5c37dc8078",
+      "error": null,
+      "answer": "Use separate classification libraries: Bonsai holds one classification library open at a time, and loading another file replaces the active one without affecting codes already in the model [1]. To work in two systems, classify through one library, then load the other [1]. If a type needs the same code in both systems, keep the references in their respective systems because a reference on a type applies to all its occurrences, and an element can carry references from several systems at once [2]. Do not edit a shared reference to create a different meaning; instead, add a new reference for the other system or element so the meanings stay separate [3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "6d5b3301-b851-51be-b239-6d3f42d40c28",
+          "source": "067-managing-multiple-classification-systems.pdf",
+          "page_number": 2,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "dc35c315-6aa8-5bd1-8105-08c3b7ae72ee",
+          "source": "031-classification-and-the-buildingsmart-data-dictionary.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "1a287309-4ac2-5b50-b7fa-77f4d52e7c5e",
+          "source": "067-managing-multiple-classification-systems.pdf",
+          "page_number": 8,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "6d5b3301-b851-51be-b239-6d3f42d40c28",
+          "page_number": 2,
+          "text": "b201fee07619712f5d729097ad21c2aab5aae1be85e1b58cfcc6bf1ddca5ec2f"
+        },
+        {
+          "chunk_id": "dc35c315-6aa8-5bd1-8105-08c3b7ae72ee",
+          "page_number": 1,
+          "text": "6242b4aa173cf421d80c0fe0a47da227d017485365987c3a850f4d97e69d3538"
+        },
+        {
+          "chunk_id": "1a287309-4ac2-5b50-b7fa-77f4d52e7c5e",
+          "page_number": 8,
+          "text": "1497b5dae021b3dd80648bcac0654423ecb73c7b282e47fb4d9cf82f2b646b6e"
+        },
+        {
+          "chunk_id": "4f109141-6ee4-5689-a47e-f850dbb6051a",
+          "page_number": 3,
+          "text": "c112f359e09e5cc1252b1459f6bc821e22583afdc5021054a2a4996a19bb8e7e"
+        },
+        {
+          "chunk_id": "b9b10cc6-43a1-51aa-bae0-495a66f288a2",
+          "page_number": 4,
+          "text": "0a373f06ec8383a2886316a3dfb083bbf7f18fd2a3cae2707f578bbad2dd6f2f"
+        }
+      ],
+      "latency_s": 2.308736500010127
+    },
+    {
+      "id": "q041",
+      "repeat": 1,
+      "question": "58f734cb8fd97316463a0699b023c5eee556d40c62203b482493bfde5ef82829",
+      "error": null,
+      "answer": "Set up the pre-commit hook by downloading the office’s `standard/pre-commit` script, saving it as `.git/hooks/pre-commit` with no extension, and on macOS/Linux making it executable with `chmod +x .git/hooks/pre-commit` [1]. If your hooks are configured elsewhere, keep both hooks in the same folder and check the active folder with `git config core.hooksPath` (no output means `.git/hooks`) [2]. The hook runs before every commit and can refuse the commit if a check fails [1]. When a check fails, it appears as a red cross on the commit and the script’s output is shown in the log; the script also exits with an error if anything failed, which lets Git refuse the commit [3, 5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "0015ba28-3198-5465-9639-07fd2929a893",
+          "source": "071-the-design-issue-check.pdf",
+          "page_number": 5,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "81154219-bbf4-5f43-8c55-7d4644a7f998",
+          "source": "071-the-design-issue-check.pdf",
+          "page_number": 6,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "375fc61c-8443-5ab9-b213-2bb8a31ca354",
+          "source": "071-the-design-issue-check.pdf",
+          "page_number": 8,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 5,
+          "chunk_id": "41506b9b-d989-5366-a6d4-209db726db70",
+          "source": "071-the-design-issue-check.pdf",
+          "page_number": 2,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "0015ba28-3198-5465-9639-07fd2929a893",
+          "page_number": 5,
+          "text": "1493c24085f3c718d07469780df8fe8497c945e91090bd613568b1ec1a2bd348"
+        },
+        {
+          "chunk_id": "81154219-bbf4-5f43-8c55-7d4644a7f998",
+          "page_number": 6,
+          "text": "0194ac8ddc0f280ffc6caa4ed8d1084929a958ddae64e110ec2da349fe940639"
+        },
+        {
+          "chunk_id": "375fc61c-8443-5ab9-b213-2bb8a31ca354",
+          "page_number": 8,
+          "text": "2858f67c642e2bf8a73366b98cb487361491498ce93c876a58291b4e58d372c2"
+        },
+        {
+          "chunk_id": "429d37af-21fc-5529-b477-e5259ed091f3",
+          "page_number": 7,
+          "text": "60f5836f3a492e455439c0416c84ff40cc483b629f851baa8739f7f560e9ae14"
+        },
+        {
+          "chunk_id": "41506b9b-d989-5366-a6d4-209db726db70",
+          "page_number": 2,
+          "text": "3af6524fb6254283070d92fe811447f7f97efe8500940708942c42d5915afa98"
+        }
+      ],
+      "latency_s": 2.953369400027441
+    },
+    {
+      "id": "q043",
+      "repeat": 1,
+      "question": "942888f6255e70c00eb61354d2bb7c5c4cf145be04e357b6cd2dc478277c8960",
+      "error": null,
+      "answer": "To bulk-tag the ground-floor doors and windows, open `ARC-19-more-views.ifc`, activate `A GROUND FLOOR PLAN`, select every ground-floor door and window, and make sure to include the curtain-wall entrance doors by expanding the curtain wall in the Outliner or by searching for `IfcDoor` and `IfcWindow` in two groups; then use the Annotation Tool with Text, click `Filter by Camera`, and press `Bulk Tag` (`Shift+T`) so one tag is added to each selected element and assigned to it [1][2]. To exclude demolished openings, use a Property filter on `Pset_WindowCommon`, `Status`, not equal to, `DEMOLISH`, since demolished elements have no tag and should be left out of the selection [4][5]. To check for omissions, use the supplied check that compares the tagged openings on the plan against the storey’s marked doors and windows, including curtain-wall parts, and it will list any marked door or window on that storey that has no tag on the plan [3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "1d08bcf3-1acc-5305-9132-f56aee208e65",
+          "source": "074-annotation-presets-revision-clouds-and-spot-levels.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "6be6cbef-8430-5783-ba36-011dce72208a",
+          "source": "074-annotation-presets-revision-clouds-and-spot-levels.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "cde0e464-ab20-51e0-a2b9-cf463ffae0c1",
+          "source": "074-annotation-presets-revision-clouds-and-spot-levels.pdf",
+          "page_number": 4,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "48481c58-b5b5-5d90-8643-2e350867f5e0",
+          "source": "169-a-bim-execution-plan-based-on-open-standards.pdf",
+          "page_number": 4,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 3,
+          "chunk_id": "8e18acf0-7b3e-5a4d-98b2-f86d4e2ce4c4",
+          "source": "074-annotation-presets-revision-clouds-and-spot-levels.pdf",
+          "page_number": 4,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "1d08bcf3-1acc-5305-9132-f56aee208e65",
+          "page_number": 3,
+          "text": "304a815918e570a0612f20c258210e3b0b409d0b9d24df20e8c17f9b1b1a35f5"
+        },
+        {
+          "chunk_id": "6be6cbef-8430-5783-ba36-011dce72208a",
+          "page_number": 3,
+          "text": "fc6030db9f692e37cfa700ba6f8a61c0ec828621c541efc16927bf375b2c30f8"
+        },
+        {
+          "chunk_id": "8e18acf0-7b3e-5a4d-98b2-f86d4e2ce4c4",
+          "page_number": 4,
+          "text": "b7e1a5219691abaf24aebe762b55982de91edc257ed1c29b2ae27e74f801b7c9"
+        },
+        {
+          "chunk_id": "cde0e464-ab20-51e0-a2b9-cf463ffae0c1",
+          "page_number": 4,
+          "text": "9cd80c3c388e9b9baeadb1f484b50e7eb850fc28c53e790f4679fa9d36a22466"
+        },
+        {
+          "chunk_id": "48481c58-b5b5-5d90-8643-2e350867f5e0",
+          "page_number": 4,
+          "text": "aef405c7d6fce1d273c8c5feca879956fc93aac55e73a1d550adfc3467af4251"
+        }
+      ],
+      "latency_s": 3.135993400006555
+    },
+    {
+      "id": "q046",
+      "repeat": 1,
+      "question": "c02acd4e75bb342914723688539c7430f17135b5a00f6ea26f7e5487b33feeac",
+      "error": null,
+      "answer": "Before linking, compare the two files’ placement from the project folder to check whether they agree on where they are; both models need the same map conversion and the same coordinates for the link to land where it belongs [1][3]. The georeferencing indicator can be misleading with `Use Relative Path`, because it may show `No Georef` even when both models are georeferenced; the model can still be placed correctly [2]. You can also inspect `Selected Model Georeferencing` to see the file’s own position details, or use `Model Transformations` to correct a model that is in the wrong place without changing the file [5]. If the model has a different origin, rotation, or height, do not move the link by hand; ask the surveyor to issue the model on the project’s agreed georeferencing instead [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "77dd7025-6bf8-5297-b744-bbcddf5579f6",
+          "source": "079-drawing-linked-models.pdf",
+          "page_number": 2,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "70848b8f-b0f0-5bd8-a240-5b13b3d11b17",
+          "source": "048-linking-models-and-grouping-clashes.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 2,
+          "chunk_id": "4fe867ba-e0d0-538f-9bcd-be2b81556601",
+          "source": "048-linking-models-and-grouping-clashes.pdf",
+          "page_number": 4,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 5,
+          "chunk_id": "d0b61828-f904-5fa5-a165-f20d9c741716",
+          "source": "007-bonsai-viewer-and-browser-based-review.pdf",
+          "page_number": 6,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 4,
+          "chunk_id": "eb69c44e-04fd-5d62-860a-14f3379ce9a7",
+          "source": "079-drawing-linked-models.pdf",
+          "page_number": 3,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "77dd7025-6bf8-5297-b744-bbcddf5579f6",
+          "page_number": 2,
+          "text": "95d018d1256d7513d4469075501893ffa1fbe25b587afe75cea6b293e86ec0d3"
+        },
+        {
+          "chunk_id": "4fe867ba-e0d0-538f-9bcd-be2b81556601",
+          "page_number": 4,
+          "text": "ca8f9c7055a8d6c9841de1eecd5542e6d9a84db5d3860fdd4c61bbd12a8e53fa"
+        },
+        {
+          "chunk_id": "70848b8f-b0f0-5bd8-a240-5b13b3d11b17",
+          "page_number": 1,
+          "text": "baa2841dc7f69cb40bfc8749c4786eef8c7d8e3b193f7aafe3e24f28b6111fca"
+        },
+        {
+          "chunk_id": "eb69c44e-04fd-5d62-860a-14f3379ce9a7",
+          "page_number": 3,
+          "text": "c421b05898d43fbcf1cfb22bd99df1cde4dfd7467bcd251bf855eddf5a11a44b"
+        },
+        {
+          "chunk_id": "d0b61828-f904-5fa5-a165-f20d9c741716",
+          "page_number": 6,
+          "text": "6d5ce5940dd5cd50493e34719aa47bc67cf9aae6e41c07ebc1ac38f39bf2adf1"
+        }
+      ],
+      "latency_s": 3.134920800017426
+    },
+    {
+      "id": "q047",
+      "repeat": 1,
+      "question": "3e0f4564944ab1596183f37882aa82fa17842b70bc1ab6937c8e67f58f8ee314",
+      "error": null,
+      "answer": "In the weekly routine, first check the position of every new version against a few known points in the Viewer, because georeferencing alone may not catch a model that is set out wrongly [3][5]. Then, when the new version is in the project and checked, move the old file out of the firm’s folder or keep it in the Archive group hidden, so the project never shows two versions of the same model at once [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "c35ec791-3daa-57bd-955e-271aa79bc8d1",
+          "source": "080-federation-and-coordinate-acceptance.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 5,
+          "chunk_id": "21f6594f-8c58-5ac4-b114-12eaa88a3ea8",
+          "source": "080-federation-and-coordinate-acceptance.pdf",
+          "page_number": 2,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 4,
+          "chunk_id": "20d34085-795a-529d-917d-877c3314004a",
+          "source": "080-federation-and-coordinate-acceptance.pdf",
+          "page_number": 6,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "85dc5127-07fc-51c5-b548-e733ae99b7a9",
+          "page_number": 5,
+          "text": "884608a63977c7615a70d15f6ebc7a493736db4f5535ff72c18b1134b3a1fd9e"
+        },
+        {
+          "chunk_id": "9684f58e-fad4-550d-8f34-45749a059b16",
+          "page_number": 5,
+          "text": "0304a03872ffb58737f8b82d91ff39db3728a4fa4ab1225ad1c2e5219c432fd5"
+        },
+        {
+          "chunk_id": "c35ec791-3daa-57bd-955e-271aa79bc8d1",
+          "page_number": 1,
+          "text": "b18f67db65211e6b5a5e1399ea503cf0aa131d99e5cefff678f0f9b3a220ed44"
+        },
+        {
+          "chunk_id": "20d34085-795a-529d-917d-877c3314004a",
+          "page_number": 6,
+          "text": "62909737023a3aed7a69b227c249751b13a79e63f056fd99387c2d8916df7004"
+        },
+        {
+          "chunk_id": "21f6594f-8c58-5ac4-b114-12eaa88a3ea8",
+          "page_number": 2,
+          "text": "731ca35ae2b0632456ed3e247c53fe44bb04e6a4aaf576c8dc29a5c122f7ee4e"
+        }
+      ],
+      "latency_s": 3.7536375999916345
+    },
+    {
+      "id": "q050",
+      "repeat": 1,
+      "question": "8493c2a242bd89bb508cb6bce95de73f890f43376c167bbc3bbbf59aeee96a52",
+      "error": null,
+      "answer": "The Git History sub-panel includes Selected Object History, which shows the commits that changed the selected element, and Git Diff, which shows the differences between the file on disk and the last commit; Alt-clicking Git Diff saves its output to a file in the temp directory. The passages also say the selected object’s history is displayed by the Selected Object History button, and Git Diff runs `git diff` for the current version of the IFC file and the last saved one. However, the passages do not explicitly say that you can jump to that object’s revision from the selected-object history view itself.",
+      "covered": false,
+      "citations": [],
+      "passages": [
+        {
+          "chunk_id": "baed60b1-be23-52d9-be09-005a2e743662",
+          "page_number": 8,
+          "text": "878ba1925f2d426670d8bd4236ede82ad24fe544f4a42cbc1c9b0cc3b5e04e0b"
+        },
+        {
+          "chunk_id": "da3ac7c9-43ff-54ed-8839-335203d1fb42",
+          "page_number": 6,
+          "text": "6ed4c7c0e63970445f16ddfac5265c4159a443a130e6c76546b5ee218fbf6b4a"
+        },
+        {
+          "chunk_id": "737f622c-6130-5159-83ce-f42a61607701",
+          "page_number": 6,
+          "text": "0567eb0059ef7437ef743f1fc285d0c37bace744b582f00272ea61c23117aebf"
+        },
+        {
+          "chunk_id": "afdc27fb-7965-5c51-8996-38b790e47268",
+          "page_number": 6,
+          "text": "c8bcf5ad7b02c7b0b221bc068cca1996c347015134dfece5ef9232a415e9d764"
+        },
+        {
+          "chunk_id": "7a5bc19b-77a7-5318-8cec-3b8e7b76a6a3",
+          "page_number": 6,
+          "text": "d6925107800b82945d23e19beb90bc04ce6014b3cb49c5597a500e74d89304fd"
+        }
+      ],
+      "latency_s": 2.6126803000224754
+    },
+    {
+      "id": "q052",
+      "repeat": 1,
+      "question": "bd3ea486e9e23aa22041bbfde56b27f8398f87d2c144ee61f93dc412cd6e6b4f",
+      "error": null,
+      "answer": "After importing the contractor programme, first select the schedule’s first task and Re-calculate Schedule so the finish dates are recalculated from durations and predecessors, because imported dates can be stale if the planner’s tool was not recalculated before saving [1][5]. Then assign outputs to the new tasks by selecting the elements built by the matching tender tasks and assigning them, because imported programmes carry tasks and dates but not outputs [1][2][4]. Finally, set the schedule’s purpose in its attributes to `PredefinedType PLANNED`, because Microsoft Project XML does not include the schedule’s purpose and the import leaves it as `NOTDEFINED` [3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "168d5876-2f3b-50d6-add3-d630a729fa44",
+          "source": "090-importing-programmes-from-p6-and-microsoft-project.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 5,
+          "chunk_id": "2ac7a1c0-988e-5bdc-970b-c901e9f5d73d",
+          "source": "090-importing-programmes-from-p6-and-microsoft-project.pdf",
+          "page_number": 7,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 2,
+          "chunk_id": "1f866928-0a22-57af-ab62-f0778abb3299",
+          "source": "043-work-schedules-crews-resources-and-4d.pdf",
+          "page_number": 5,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "0c521956-e4eb-5e47-957a-5b92395fbe7e",
+          "source": "090-importing-programmes-from-p6-and-microsoft-project.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 3,
+          "chunk_id": "6c027722-5d93-5b51-91ef-6d2912d841c7",
+          "source": "090-importing-programmes-from-p6-and-microsoft-project.pdf",
+          "page_number": 4,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "168d5876-2f3b-50d6-add3-d630a729fa44",
+          "page_number": 3,
+          "text": "6db94cc91f09d428f9b71990c9a7cc4e426fd198b806c50139003aa3bbacfb04"
+        },
+        {
+          "chunk_id": "1f866928-0a22-57af-ab62-f0778abb3299",
+          "page_number": 5,
+          "text": "39b6bf875d20911d4b8a46e24acd28aece96d79a146b54a1ba35da3b2cd10558"
+        },
+        {
+          "chunk_id": "6c027722-5d93-5b51-91ef-6d2912d841c7",
+          "page_number": 4,
+          "text": "16e7c522a50c3a070314056a8eb5181e3a7efa68c4e4eb8b439ec91580224961"
+        },
+        {
+          "chunk_id": "0c521956-e4eb-5e47-957a-5b92395fbe7e",
+          "page_number": 1,
+          "text": "db5f1b75a050b4b6e5c59124aecb0a74912dfb1bbdead3ed0d07f4cb9034e109"
+        },
+        {
+          "chunk_id": "2ac7a1c0-988e-5bdc-970b-c901e9f5d73d",
+          "page_number": 7,
+          "text": "232fe61dca16a684d88ad27192ae60085642909a84110701e83b7c147f9d13ad"
+        }
+      ],
+      "latency_s": 2.7476696000085212
+    },
+    {
+      "id": "q053",
+      "repeat": 1,
+      "question": "986cb5a6b9a5be347309db6d7f0318f9320fde276433b24d5d242d79be853e21",
+      "error": null,
+      "answer": "To inspect S-01, isolate the transfer member and its supports, reveal the reinforcing bars, and place a section at the S-01 detail location. Then select one bar and record its mark, diameter, and position relative to the beam face, matching it to the detail. Save a viewpoint and both object IDs for review. To check a sleeve, create a clash set of `IfcReinforcingBar` against the services to see whether a proposed sleeve would cut a bar before anyone drills [1][2][3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "1f189b6b-bf21-5a8c-9553-c7e4c16c1a71",
+          "source": "094-connections-reinforcement-and-structural-drawings.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "7087490d-67fa-5d69-83ac-15195e513a9f",
+          "source": "094-connections-reinforcement-and-structural-drawings.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "1c99564a-b661-5063-8a07-9b8fa3c5b542",
+          "source": "094-connections-reinforcement-and-structural-drawings.pdf",
+          "page_number": 4,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "1f189b6b-bf21-5a8c-9553-c7e4c16c1a71",
+          "page_number": 1,
+          "text": "6e482dcdf6a64a6d402f99dab31a5dcc0f2dd614346d9104e69224443f5f4397"
+        },
+        {
+          "chunk_id": "7087490d-67fa-5d69-83ac-15195e513a9f",
+          "page_number": 3,
+          "text": "5d28f312e983d91cf55b923aaf10a1be4c7d0868191ec752a6965e297f599b76"
+        },
+        {
+          "chunk_id": "1c99564a-b661-5063-8a07-9b8fa3c5b542",
+          "page_number": 4,
+          "text": "502804f87d07755aa952e000ca97df86edc5ccf29eed59bc959481a669469026"
+        },
+        {
+          "chunk_id": "e7749b33-6d57-5845-8f96-02adb6386007",
+          "page_number": 5,
+          "text": "54c8444a3e0e50545d5385452df87386d187e0af455f79e4c7e40770e31e57eb"
+        },
+        {
+          "chunk_id": "bcdca106-5009-5d37-9547-c57068277de5",
+          "page_number": 4,
+          "text": "81475f4183b6a9b73db45b695b070d01c26729af56926dcf649704fda855df26"
+        }
+      ],
+      "latency_s": 2.624482100014575
+    },
+    {
+      "id": "q055",
+      "repeat": 1,
+      "question": "3a4db77f2a4e44d9d8d4b62824d0ee8d264164fba60d17154989afb2749a5cc6",
+      "error": null,
+      "answer": "To check apartment balance, isolate one apartment in `MEC-04`, trace the supply from the intake to the room, then follow the extract to the exhaust louvre, and write intake, supply, extract, and exhaust in four columns; in the example the first case is 135, 135, 85, and 85 m³/h, and you locate the 50 m³/h shortfall. Then open `MEC-05` and repeat; there all four values are 135 m³/h, and you should sum the other apartments on the floor before comparing the floor total, while preserving the change in the extract path. [1] For heating loops, `checks/apartments.py` checks every room of every apartment for a heating loop, using the area of loop inside the room as the share covered, and reporting loop outside its room as spill. [2]\n\nIf the apartment or airflow checks look wrong, the passages say to use `apartments.py` rather than `airflow.py` for apartments with no ports, because `airflow.py` sees only what is connected by ports. `apartments.py` adds up the valves and louvres by name, reports flats with no terminals at all, and checks each flat’s terminals by role; it stops on a terminal with no airflow instead of counting it as zero, compares unrounded totals within a tolerance of 1 m³/h by default, and also checks every room for heating-loop spill. [2, 3, 4] If `apartments.py` lists an apartment you didn’t expect, the passages say to check that you gave it the architecture issue that matches the mechanical one, because it takes apartments and rooms from the architecture model’s apartment zones. [3] If airflow dropped after a change, look at the unconnected ports line; deleting a duct deletes its ports, so change the duct’s geometry instead, or reconnect the new duct’s ports. [3, 4] If `airflow.py` stops with \"which is it?\", the duct type’s name and its `Pset_DuctSegmentTypeCommon` give different sizes, so fix whichever is stale. [3]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "40967679-97a4-5b3c-a915-c1975d25337c",
+          "source": "101-extract-heat-recovery-and-apartment-balance.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "d59abb53-b840-5358-a86b-d758788cdf6d",
+          "source": "101-extract-heat-recovery-and-apartment-balance.pdf",
+          "page_number": 4,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "eabfbe9e-507a-5e9b-bf0a-c28d46dacfcc",
+          "source": "101-extract-heat-recovery-and-apartment-balance.pdf",
+          "page_number": 5,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "8e076fe6-a109-59ad-9cb1-02f43c73079c",
+          "source": "101-extract-heat-recovery-and-apartment-balance.pdf",
+          "page_number": 3,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "40967679-97a4-5b3c-a915-c1975d25337c",
+          "page_number": 1,
+          "text": "215841e4b595301a4d43a9ae729348bbfdcdaf0c569982e6a75e3f69d002cbac"
+        },
+        {
+          "chunk_id": "d59abb53-b840-5358-a86b-d758788cdf6d",
+          "page_number": 4,
+          "text": "4345b4273346e2439b8ffe6ee663013980d3a4be042793db5704231ecaeb9ee4"
+        },
+        {
+          "chunk_id": "eabfbe9e-507a-5e9b-bf0a-c28d46dacfcc",
+          "page_number": 5,
+          "text": "38bcfdee71e573a2dea7fcda36e66b8465188a155d7a41179c20aaefb96e0320"
+        },
+        {
+          "chunk_id": "8e076fe6-a109-59ad-9cb1-02f43c73079c",
+          "page_number": 3,
+          "text": "3d8f23d48fd7ef40bfbdd817e2d85324cfef4b4acb66ae4487437ffd03ad8382"
+        },
+        {
+          "chunk_id": "5e3fa7b9-3dca-5987-b403-57e7d0ff2864",
+          "page_number": 4,
+          "text": "e1fd357d26fb15cf23902a029b60e0f1ed682a00420668c7a863374f9f94a911"
+        }
+      ],
+      "latency_s": 4.078277100023115
+    },
+    {
+      "id": "q058",
+      "repeat": 1,
+      "question": "ea4a347db02d377eb3a2d75226bc04a785204ca5c38b1e68e7945ff71e765417",
+      "error": null,
+      "answer": "In IFC, the circuit should be modeled as a group with the board, its breaker, and its fittings; the circuit data should go in `Pset_DistributionSystemTypeElectrical` for items like the earthing arrangement, number of live conductors, and maximum allowed voltage drop, while the breaker rating and cable cross-section go in the office-specific set `KMU_Circuit` [4]. The model should also use the circuit names from the board schedules, so the name an electrician sees on the board matches the model [1]. The distribution check verifies that the boards form a tree, meaning every board except the main switchboard is fed by exactly one sub-main, and that every circuit has one breaker and a board that exists [2]. It also runs a voltage-drop estimate on every lighting and emergency circuit [2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 4,
+          "chunk_id": "64492c6d-8e8a-5338-9312-3a87f992048d",
+          "source": "108-boards-circuits-and-electrical-loads.pdf",
+          "page_number": 2,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 1,
+          "chunk_id": "c91dbcb8-f974-5fc3-a1e3-5596f5104eed",
+          "source": "109-containment-lighting-alarms-and-photovoltaics.pdf",
+          "page_number": 2,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "236f8b41-16f0-5b11-9172-8fb213a33ff6",
+          "source": "110-the-electrical-construction-issue.pdf",
+          "page_number": 2,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "c91dbcb8-f974-5fc3-a1e3-5596f5104eed",
+          "page_number": 2,
+          "text": "19ea96934f3b1c3e78caae909cc4a997c9a39f4350bd2bc169e969aa9c1fb67a"
+        },
+        {
+          "chunk_id": "236f8b41-16f0-5b11-9172-8fb213a33ff6",
+          "page_number": 2,
+          "text": "d25f9410a551a8e27b35e2bfa97aaff4bfa4a43cd9063d71fb041273410c804a"
+        },
+        {
+          "chunk_id": "251b5577-8c39-5e7d-b6d9-29afa194fa67",
+          "page_number": 2,
+          "text": "12d99c1cb64d52dde4a8c5f51fcfc00fdb14a934e9d944b9a0a779f2665333d8"
+        },
+        {
+          "chunk_id": "64492c6d-8e8a-5338-9312-3a87f992048d",
+          "page_number": 2,
+          "text": "6481849930e2ace4436285a2fe58d35dc66b3d74901ff4fa726a5865f44b3328"
+        },
+        {
+          "chunk_id": "5018c437-ddab-5a5b-91f2-9bc69f93b41d",
+          "page_number": 1,
+          "text": "15937081025d0b886f9f9cf71955073523a5bcaf04e6930897862463a800c557"
+        }
+      ],
+      "latency_s": 2.7997663999849465
+    },
+    {
+      "id": "q060",
+      "repeat": 1,
+      "question": "de4a3334c037ebd13fe2fe04449d8d65618b0b9b4849340bdc9461058e21c579",
+      "error": null,
+      "answer": "Prepare the consultant drawing register as the spreadsheet `drawings/register.csv` in the consultant’s folder; the build step writes it, and it goes with the set as the transmittal [4]. The architect’s register is different: it is a schedule on sheet A-000 that lists every sheet’s revisions in the order they were issued [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 4,
+          "chunk_id": "45d5020b-38bc-5809-9a45-cc0791797fd7",
+          "source": "112-building-the-multidisciplinary-c01-set.pdf",
+          "page_number": 7,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "6f2433f1-0c0f-534f-999e-1305c3ee21b2",
+          "page_number": 2,
+          "text": "4c3b15bd86c7dabd51359c5f90af0a4189ff53293c220b511551ef9bf76d0fd2"
+        },
+        {
+          "chunk_id": "eaff70c6-5fea-57a5-beb0-9682204d27f1",
+          "page_number": 4,
+          "text": "82bef6a604bf84c4d1459163ab9fd02de941216de5442e592e6cb0f8e58ba882"
+        },
+        {
+          "chunk_id": "f1be48f7-f02a-559c-813a-2afd2993ecc8",
+          "page_number": 3,
+          "text": "e9616b92c8f8fc502343807b6ab6d7e3b0d450d6dd35adf5cad55216541134d4"
+        },
+        {
+          "chunk_id": "45d5020b-38bc-5809-9a45-cc0791797fd7",
+          "page_number": 7,
+          "text": "71b7e5e9d02385e6d8cdf0b57b73aef63dec25c1b9db0780a7921750d71459e6"
+        },
+        {
+          "chunk_id": "c625370b-965a-5f23-b328-044b8dba293d",
+          "page_number": 1,
+          "text": "c4ec2814c2112736bf8e254a2b95ddfe9ddd82be920de5bf7835e80967e4d830"
+        }
+      ],
+      "latency_s": 2.317887500015786
+    },
+    {
+      "id": "q062",
+      "repeat": 1,
+      "question": "7c3fd1764d639d59f34d2dcc64b3a228ed0adf68315aeae8f5e4069ddb34ce2e",
+      "error": null,
+      "answer": "The bridge survey brief should request a strip around both proposed abutments, the full width of the road, kerb returns, faces and tops of the walls, joints, drainage covers and inverts, a series of levels on the receiving road beyond the proposed tie, independent control on both sides, the measurement epoch, the vertical reference, and a separate bed survey [2]. The support drawing should show both walls, the navigation corridor, access for construction, the available ground information, and a clear-span alternative before placing an intermediate support; it should also keep the request for bed levels, ground investigation and wall condition with the support drawing [3]. The points that stay out of the fit are W1 and W2 [1].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "7a05b666-368b-5ed2-8fcb-8982469f5e84",
+          "source": "117-point-clouds-and-survey-to-bim.pdf",
+          "page_number": 9,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "bb95b321-74f9-518e-a815-1373b39cb5c8",
+          "source": "125-bridge-design.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 1,
+          "chunk_id": "ba073529-5524-58fa-b647-6c348cb815be",
+          "source": "117-point-clouds-and-survey-to-bim.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "ba073529-5524-58fa-b647-6c348cb815be",
+          "page_number": 1,
+          "text": "ead8d93015a013c2fe51a4fb0feda76fb6d143bd3e59c2c57571e71c63eab7cb"
+        },
+        {
+          "chunk_id": "7a05b666-368b-5ed2-8fcb-8982469f5e84",
+          "page_number": 9,
+          "text": "748b8fd41b3d8825eaf09e86db411cb95aa5165424ddcd69662143d275114536"
+        },
+        {
+          "chunk_id": "bb95b321-74f9-518e-a815-1373b39cb5c8",
+          "page_number": 1,
+          "text": "549c4b6cc69d2d66f2312806a175da41c7d5f5a1fa72fadba13d045b4c98015f"
+        },
+        {
+          "chunk_id": "3e361fa5-cdf8-512f-9d02-b8c6a8b08c87",
+          "page_number": 1,
+          "text": "6864c7e3cfff76021a66fbc69b3c5df332c54f2dad0f964a590d3c4019cd0d3a"
+        },
+        {
+          "chunk_id": "50606389-5ae1-5324-9a47-d08a054a5358",
+          "page_number": 1,
+          "text": "384986c4d7a2a48a7b1d96cc3b0ba3a75cbbb3c4181a7bbc0d5188d05eab9ebd"
+        }
+      ],
+      "latency_s": 2.5734977000101935
+    },
+    {
+      "id": "q064",
+      "repeat": 1,
+      "question": "42d2bcbdf28deab5047833b655d3f00f23f0b2d2805808f52307b6afca603a5a",
+      "error": null,
+      "answer": "Export separate layers for the roof projection, the outside face of the walls, and the footprint at ground contact, and include the building ID plus fields for the boundary rule, issue, phase, and CRS [2]. Keep an existing layer and a proposed layer; for a phased model use retained plus demolition for the earlier state and retained plus new for the proposal [3]. Reopen the export in a fresh folder or after moving the project so the old location is unavailable, then run the phase check / export check and compare areas, geometry, three controls, and shed presence [4]. The controls can all pass even when the shed is wrongly included, so diagnose the error by checking the boundary rule and selection rule, and use the fact that the shed must be caught in the wrong layer [3][5][1].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "7f8a833f-0b8e-52b9-9a8f-15fc06a4b9ac",
+          "source": "122-which-footprint-does-the-city-need.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "31161863-42ed-5617-ae27-554d917a4258",
+          "source": "122-which-footprint-does-the-city-need.pdf",
+          "page_number": 2,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "28b4feed-5432-5f6a-a193-54f21af571bd",
+          "source": "122-which-footprint-does-the-city-need.pdf",
+          "page_number": 3,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "86aa2c98-d379-5b07-b871-1f436a16a997",
+          "source": "122-which-footprint-does-the-city-need.pdf",
+          "page_number": 1,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 1,
+          "chunk_id": "8856c771-b6d8-5c41-b4ee-fd5fc1b5c920",
+          "source": "122-which-footprint-does-the-city-need.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "8856c771-b6d8-5c41-b4ee-fd5fc1b5c920",
+          "page_number": 1,
+          "text": "e1b494ea5dc3f127d67cd158c7eb86152b06a5b92dfd2e3ce27ecc9279f7b7d1"
+        },
+        {
+          "chunk_id": "7f8a833f-0b8e-52b9-9a8f-15fc06a4b9ac",
+          "page_number": 1,
+          "text": "5ce234a92ab2e49d11978bf5c0f4a4def141c826996b8cb2fdab85efe94fb15b"
+        },
+        {
+          "chunk_id": "31161863-42ed-5617-ae27-554d917a4258",
+          "page_number": 2,
+          "text": "1af9b898dfb705c911c17ba01bf9555574d3af8e0966397f3f02fb777ed60025"
+        },
+        {
+          "chunk_id": "28b4feed-5432-5f6a-a193-54f21af571bd",
+          "page_number": 3,
+          "text": "6eec4fd580f5f75ec2de6d64f9e9ed3539ed39f9a3e0c60c2722cdc20e75daa2"
+        },
+        {
+          "chunk_id": "86aa2c98-d379-5b07-b871-1f436a16a997",
+          "page_number": 1,
+          "text": "8f3145936d35f3e6187e1588805f895beda51df3082e1a1d094cbbea6043ad88"
+        }
+      ],
+      "latency_s": 2.894268000003649
+    },
+    {
+      "id": "q065",
+      "repeat": 1,
+      "question": "3298cac150cb70a74f3983891e24c821d1a666c47f4576e1eb37f6e583388d27",
+      "error": null,
+      "answer": "To check the bridge opening profile, draw the crossing in elevation using distance along the alignment as the horizontal dimension. Keep option B in `reference/supports.csv`, mark AB1 and AB2 at the joints and the two piers between them, plot the three soffit levels at every support, join the intermediate samples from `clearance-B.csv` within the study window, identify the lower outer line at each station, and add the imposed levels 103.850 and 104.500 m NHN while leaving the bed blank [1]. When higher water reduces the north-end clearance, mark both affected reaches before asking for a new span or profile; the bridge case says the opening at 1+240 falls from 2.326 to 1.619 m, the number of flagged sections rises from 24 to 30, and the minimum remains unchanged because it occurs at the south end [3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "3e361fa5-cdf8-512f-9d02-b8c6a8b08c87",
+          "source": "125-bridge-design.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "a2c5213b-258b-5ef9-b0f5-53c8a09217be",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 7,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "3e361fa5-cdf8-512f-9d02-b8c6a8b08c87",
+          "page_number": 1,
+          "text": "6864c7e3cfff76021a66fbc69b3c5df332c54f2dad0f964a590d3c4019cd0d3a"
+        },
+        {
+          "chunk_id": "1950b457-f147-5605-8b73-57560726d51e",
+          "page_number": 4,
+          "text": "fc79a71eed33fc0db797667cc40f04bbc016abed00ae24d18b0ac252e02c28e4"
+        },
+        {
+          "chunk_id": "a2c5213b-258b-5ef9-b0f5-53c8a09217be",
+          "page_number": 7,
+          "text": "34ac0ad8817a76599a5df0a608bfc0e45f9cf91fb08ec0e0cf88284307d581e5"
+        },
+        {
+          "chunk_id": "a10bb9ea-9e40-58a9-93c6-1b8dead9bde0",
+          "page_number": 3,
+          "text": "0739848f638adcde35d03e8eafd21263bf35dc5d471728f4502bedf292bd8263"
+        },
+        {
+          "chunk_id": "97e927b1-a196-5270-ace9-45ff3771ca22",
+          "page_number": 8,
+          "text": "560f05e6a9af1862b4fdc8f61a7667b1c650aab51066a9aeb04947edbf4af400"
+        }
+      ],
+      "latency_s": 2.444027899968205
+    },
+    {
+      "id": "q067",
+      "repeat": 1,
+      "question": "208f7f5f9f94add94844584a3127485aae3c0e2ab9db5e53b232532b2aa1846f",
+      "error": null,
+      "answer": "The revised report should show the W12 crossing at 1+040 with a gap of 0.440 m and duct cover of 0.450 m, and the status should return to review; the bridge clearance and electrical demand should remain unchanged [1]. The atlas should return the revised band and the three exceptions with the study identifier, keeping the original atlas identified as the earlier geometry [2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "9c2b43c5-2202-5e9f-a7da-f43f24e7218c",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 8,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "68c4890e-b919-526d-8b8f-a997a524af5e",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 7,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "9c2b43c5-2202-5e9f-a7da-f43f24e7218c",
+          "page_number": 8,
+          "text": "e9e5dc5e6ac0739800f83cf0cdf223cb1fe092232724c07cc060cdb0ec8a5a62"
+        },
+        {
+          "chunk_id": "68c4890e-b919-526d-8b8f-a997a524af5e",
+          "page_number": 7,
+          "text": "1073ba58a2a15ae502b7f24c4e736df0e9d08dc4bcbf86686a4583430d4cdbbf"
+        },
+        {
+          "chunk_id": "ec97e00c-f76f-5b16-8f43-eb84137dd0a4",
+          "page_number": 3,
+          "text": "56ecfa82c55d5d906a02892c4b62dfbd3acc0bf5da8761ab737d2874efa63351"
+        },
+        {
+          "chunk_id": "86ea0426-8f41-53d6-a555-bf9b21a5d380",
+          "page_number": 1,
+          "text": "dd22ee32b2022c9327f5105e49eecb05f878c4860fc9fc45a3047456872f5ea2"
+        },
+        {
+          "chunk_id": "535a61e4-c700-5155-a3f9-668bc87fd8df",
+          "page_number": 1,
+          "text": "68c64fc45685c8afa20f6ac81d9b8d90263b2ce497f060c2aedda68a8ae6ba7d"
+        }
+      ],
+      "latency_s": 2.2611322999873664
+    },
+    {
+      "id": "q070",
+      "repeat": 1,
+      "question": "6f1e129a7735f946d3bc9c01e7ca79109736aeeee3ac8a378bce8840f25ba49f",
+      "error": null,
+      "answer": "Short loose pipe pieces should be treated as separate loose items, not merged into the spools. A short pipe between a nozzle and a valve is treated as a pup and is supplied with the valve [1]. When making the spool list, count loose pieces separately and include one row for each loose pup in `line-spools.csv` [2, 3]. The overall counts also keep loose pups separate from spools and field joints [4]. For spool labels, use the generated spool labels only after comparing the total with the site package, and remember that the sketch marks each site joint separately while numbering each spool [2, 3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "b4783777-bb09-5d8c-b283-a6c079a94781",
+          "source": "137-spools-field-joints-and-loose-items.pdf",
+          "page_number": 2,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "1bb0c6bc-cca6-51cb-aebf-314f68b96f4a",
+          "source": "137-spools-field-joints-and-loose-items.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "b07dd1b1-8fe1-5d3d-9023-88e359c41452",
+          "source": "137-spools-field-joints-and-loose-items.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "fa762e61-18e5-506a-8e7e-2fbae6c06a7c",
+          "source": "137-spools-field-joints-and-loose-items.pdf",
+          "page_number": 2,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "b4783777-bb09-5d8c-b283-a6c079a94781",
+          "page_number": 2,
+          "text": "5559a2cdc643db7f7b08e5aaa41c4b78cf2efa241060e01300e0ce401a0874f2"
+        },
+        {
+          "chunk_id": "1bb0c6bc-cca6-51cb-aebf-314f68b96f4a",
+          "page_number": 1,
+          "text": "099ae2a1e599c4ea01ba984fea37db8dcefd91607038ae407533b20358cb0578"
+        },
+        {
+          "chunk_id": "b07dd1b1-8fe1-5d3d-9023-88e359c41452",
+          "page_number": 1,
+          "text": "960c0cb6eac47961cdcad2a13f561823942b7ef9b6693fbb6119e913565b41bc"
+        },
+        {
+          "chunk_id": "fa762e61-18e5-506a-8e7e-2fbae6c06a7c",
+          "page_number": 2,
+          "text": "93f7ade04b4f55e292231f182618c16ae85b59e3849ed5a52b075d099ef8c6ac"
+        },
+        {
+          "chunk_id": "39308037-6f37-5330-9a94-016c3568e63a",
+          "page_number": 2,
+          "text": "1246adf71dff7a631380cd8d34020109a3c935c5cc9fe0792b8d42857ca6a8b0"
+        }
+      ],
+      "latency_s": 2.774364099954255
+    },
+    {
+      "id": "q072",
+      "repeat": 1,
+      "question": "1239473ae08f8d98936eb687736b5b6ab92083b1e5deb6dc42200e7447a00ef4",
+      "error": null,
+      "answer": "Split a large IFC model when different people need to edit different parts, when most of the model is unedited context such as existing buildings, the site, or a furniture library, or when the loaded set routinely passes 20,000 objects on your hardware [1]. If openings are missing when you load it, the elements likely have more openings than the void limit; click `Apply Openings`, or raise `Void Limit` in advanced mode [2][5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "7c5d2fe4-9d5b-5ffb-9902-ded00aec315e",
+          "source": "140-large-models-memory-caches-and-performance.pdf",
+          "page_number": 7,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "52189c34-9d0e-5f7a-9b08-ffaf955fe622",
+          "source": "140-large-models-memory-caches-and-performance.pdf",
+          "page_number": 7,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 5,
+          "chunk_id": "42212007-ecfa-527f-8c0f-b52b5edec46c",
+          "source": "174-project-overview.pdf",
+          "page_number": 3,
+          "relevance_score": 0.2
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "7c5d2fe4-9d5b-5ffb-9902-ded00aec315e",
+          "page_number": 7,
+          "text": "5776f145c1127f5e51a9a2cfe1827ee82452fc42a225b37477523f3b990d1cf1"
+        },
+        {
+          "chunk_id": "52189c34-9d0e-5f7a-9b08-ffaf955fe622",
+          "page_number": 7,
+          "text": "6bcbd1ca44c5d700fde356bc2d9eee9e8469541bdbaeae325494186f54cdd59f"
+        },
+        {
+          "chunk_id": "84365133-99d2-50e6-9ce9-4faafc0bdd05",
+          "page_number": 3,
+          "text": "7a72b2db28b84dfdb4559b10310f3c8eac9bee2f5be43408a6e1a09a218654bb"
+        },
+        {
+          "chunk_id": "64ba373d-0002-5de7-83cd-b7a7a3406e82",
+          "page_number": 3,
+          "text": "5b723d734dced6cf47dc20a066ce9383e20e3fb252b53d2a89949e801f716ac0"
+        },
+        {
+          "chunk_id": "42212007-ecfa-527f-8c0f-b52b5edec46c",
+          "page_number": 3,
+          "text": "5043d92c2d68ff7b9673e7dfc465b23c60ecc33e40223def2cd9369900531a27"
+        }
+      ],
+      "latency_s": 2.8302892000356223
+    },
+    {
+      "id": "q074",
+      "repeat": 1,
+      "question": "132086ac9ba335879f65d4fce15ed2a0969ce4f241951eace081d5ee6bc9564e",
+      "error": null,
+      "answer": "First, use an isolated working IFC and record the source path and fingerprint, the working file, the selected level, two runs, and the expected corner rule [2]. Start the bridge with `Start, With Edits`, since edits are turned off by default [2][5]. Before allowing the corner edit, test an out-of-scope request like moving the stair and require a refusal or a stop with no change [1]. Only permit the single corner after the proposed inputs match your drawing, and stop if a run is missing, the corner already exists, or the change would touch another object [1]. After the edit, inspect the new identities, reopen the result, and repeat the geometry tests to confirm it stayed in the model [1]. If the tool cannot enforce the boundary, keep the exercise manual and use a colleague to review and perform the permitted operation manually [1][2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "6287d7f4-bb60-5d2f-b6dc-188e7572cb2e",
+          "source": "145-making-a-bonsai-tool-available-to-an-ai-assistant.pdf",
+          "page_number": 7,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 5,
+          "chunk_id": "dff26db2-f249-5d16-90df-89c5e5cd5bcc",
+          "source": "145-making-a-bonsai-tool-available-to-an-ai-assistant.pdf",
+          "page_number": 2,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 1,
+          "chunk_id": "0314b827-3912-5f5b-813c-ed298ac619b2",
+          "source": "145-making-a-bonsai-tool-available-to-an-ai-assistant.pdf",
+          "page_number": 7,
+          "relevance_score": 1.0
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "0314b827-3912-5f5b-813c-ed298ac619b2",
+          "page_number": 7,
+          "text": "41b15dd4f955f987e70fc7e9d34803f3c96b9f6001eba6fe3b1e0c4a2b9d0961"
+        },
+        {
+          "chunk_id": "6287d7f4-bb60-5d2f-b6dc-188e7572cb2e",
+          "page_number": 7,
+          "text": "f0701867cec3ee5e6f71cfed2b3d811284da6407c8f2055dba48b5b95ffbca0e"
+        },
+        {
+          "chunk_id": "ed8a7e9a-fe80-51d7-ac37-586af00e39ec",
+          "page_number": 6,
+          "text": "a721aeb042498d55fc15719df371f7f4ba18b9abc8b6278911d3fbde561705aa"
+        },
+        {
+          "chunk_id": "9626b08a-48d5-55d4-a20e-8d9b41d18c4a",
+          "page_number": 1,
+          "text": "d2106bed9f97d7949623aa987ba4b2203766a80940588d3e49d057aa91fffeb2"
+        },
+        {
+          "chunk_id": "dff26db2-f249-5d16-90df-89c5e5cd5bcc",
+          "page_number": 2,
+          "text": "f075eb6ba05ef3ecf35a0c3765bd6e6f78f20ec8018771279eedd301912d302b"
+        }
+      ],
+      "latency_s": 3.4959573000087403
+    },
+    {
+      "id": "q075",
+      "repeat": 1,
+      "question": "423586b33a17e458fdba84fe1c139816197aa003dd54e26d980ea19f421096f5",
+      "error": null,
+      "answer": "If the proposed curtain wall fails the guard IDS, the tool removes the new elements again before any Blender object is made, and it reports which rule failed and on what [1]. The passage also says that a refused or removed edit is reported as an error, so if the agent's client hid that, it should ask to show tool results [3]. Afterward, the agent should read the model to verify what is actually there [3].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "50044315-483d-56dc-be96-952ed98ec0a2",
+          "source": "145-making-a-bonsai-tool-available-to-an-ai-assistant.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "6287d7f4-bb60-5d2f-b6dc-188e7572cb2e",
+          "source": "145-making-a-bonsai-tool-available-to-an-ai-assistant.pdf",
+          "page_number": 7,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "50044315-483d-56dc-be96-952ed98ec0a2",
+          "page_number": 3,
+          "text": "59d68777745f91e757a7085d91649c396103f6d7e2b72c3d19601058d4db9115"
+        },
+        {
+          "chunk_id": "e0c2db0a-5172-5b7d-920d-7fb36330d621",
+          "page_number": 6,
+          "text": "f30ebebfba04525e4ce5398243c6f79dcc0f930e8f7f347459c6ed91fc78aa69"
+        },
+        {
+          "chunk_id": "6287d7f4-bb60-5d2f-b6dc-188e7572cb2e",
+          "page_number": 7,
+          "text": "f0701867cec3ee5e6f71cfed2b3d811284da6407c8f2055dba48b5b95ffbca0e"
+        },
+        {
+          "chunk_id": "258d3ef0-a20c-52f4-a753-95d6021e3917",
+          "page_number": 1,
+          "text": "49ce5df90430cfb8d7662347202f30413538a12f4aec83f8b02880f3f368f824"
+        },
+        {
+          "chunk_id": "51a4cb29-c11b-5f32-8035-ceac12f2213d",
+          "page_number": 3,
+          "text": "147ed0e3d897bba463cbd6b5c9d4ad2a1e1ba3abb0260047a06298836ee69b5e"
+        }
+      ],
+      "latency_s": 2.2659731000021566
+    },
+    {
+      "id": "q077",
+      "repeat": 1,
+      "question": "9430b240f86441afcce324f95aaaa01933f86ea578cc23e6fb047d9cc62bf554",
+      "error": null,
+      "answer": "To make a shadow study in Bonsai’s Solar Analysis panel, first add a plane as ground if the reference building has no terrain, since shadows need something to fall on [2]. Then open `Services and Systems › Solar Analysis › Solar Access / Shadow` and set the place, north, and time: enter the coordinates if the site has none, set True North, and choose the date and time for the study [2][3]. For a winter/noon example, the passages set Year 2026, month 12, Date 21, Hour 12, Minute 0, then click `Shaded` and tick `Display Sun Path` [3]. The panel shows shadows in the Viewport, with the sun correctly placed for any place, date, and time [1]. A shadow study is plans of the site at set dates and times — the equinox and the two solstices, morning, noon and afternoon — so people can see which spaces are in shade, and when [5]. You need a separate sunlight-hours study when you want figures for hours of sunlight on a window or square metres in shade, because the panel does not measure shadows or write those results to the IFC model [4]. For a sunlight-hours or daylight-factor study that a planning authority will rely on, export the model to an analysis tool or run a Radiance simulation [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "5e4b8153-13be-5e1a-a9b8-2cbbf3a3f7de",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "a8253755-f46d-50e6-a6d1-e3d681d1571d",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 1,
+          "chunk_id": "a8273084-004c-5bae-b031-e085d8898ab6",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 5,
+          "chunk_id": "744fec37-af45-5fd4-bedb-7aaca3387b4a",
+          "source": "150-surveyed-context-terrain-sun-and-water.pdf",
+          "page_number": 4,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 4,
+          "chunk_id": "24dd50c7-e1d7-5e0b-a181-ec802ee3a8a1",
+          "source": "046-solar-access-and-shadow-studies.pdf",
+          "page_number": 2,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "a8273084-004c-5bae-b031-e085d8898ab6",
+          "page_number": 1,
+          "text": "45895c886d0606cde9fb27ebf4c68401dff2a612d4be545e573a449f40d05f89"
+        },
+        {
+          "chunk_id": "5e4b8153-13be-5e1a-a9b8-2cbbf3a3f7de",
+          "page_number": 1,
+          "text": "46d2f55c0b47bfcb0fcec3e1bf056e2d0dcf5344169a98e4ea5f47d7aff453b6"
+        },
+        {
+          "chunk_id": "a8253755-f46d-50e6-a6d1-e3d681d1571d",
+          "page_number": 1,
+          "text": "6e34e69aa3bbcfe34a41ea076aa50dd3a4827d275d5d5dbb13ebfb6101fd3057"
+        },
+        {
+          "chunk_id": "24dd50c7-e1d7-5e0b-a181-ec802ee3a8a1",
+          "page_number": 2,
+          "text": "61974790d5ff42e092297d3b94ae62b0d686cbc208076afb9c64d3a48a669c43"
+        },
+        {
+          "chunk_id": "744fec37-af45-5fd4-bedb-7aaca3387b4a",
+          "page_number": 4,
+          "text": "3538eef2a64ba2d1fcc66977ac1c0309786bd833429dea241b3c7d201fedde25"
+        }
+      ],
+      "latency_s": 3.248901399958413
+    },
+    {
+      "id": "q079",
+      "repeat": 1,
+      "question": "8570257fcc31929b49f5477589eb94f35459ccfa0c23612128aff90c1eabc322",
+      "error": null,
+      "answer": "Block out the first stall in a separate Blender collection as a 2 m by 0.90 m counter, 0.90 m high, centered at (79, 3.15) m in plan, with its feet on the floor, facing +Y, and place three shallow trays on the counter leaving one half empty [2]. Keep this prototype separate so the two tests do not occupy the same space [2]. To review it, compare the relevant proof images side by side, check how much of the nearest tray or fruit is visible, and preserve the camera and other settings while testing only one change at a time [2, 3]. If the fruit disappears behind the front board, decide whether to raise the camera or lower one board before asking for a review [3]. When reviewing, compare the frame edges as well as the fruit and make sure the column stays in exactly the same place in the frame; if the change affects the walk, review those frames again [3]. Keep the decision with the picture and record what passed, what changed, and which version you saw [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "723e554c-8295-504c-bbb9-8abf6d761ecb",
+          "source": "153-a-finished-market-hall-image-by-hand.pdf",
+          "page_number": 6,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "ab8cbe72-52b5-5baa-ad16-9042d1157138",
+          "source": "155-camera-sets-batch-rendering-and-image-review.pdf",
+          "page_number": 34,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "02882936-8952-5918-8fcd-85f4c9d42c1b",
+          "source": "155-camera-sets-batch-rendering-and-image-review.pdf",
+          "page_number": 34,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "80e91ef8-3604-52b0-93c5-f1c6d6bdf66f",
+          "page_number": 6,
+          "text": "8e4ee2f0107d9ed606ce328a94ec91c07de47e55595752ad296ac1c081a41f8f"
+        },
+        {
+          "chunk_id": "723e554c-8295-504c-bbb9-8abf6d761ecb",
+          "page_number": 6,
+          "text": "a58017b5b20e7527c783f0eefe55842ca77ace72053a5d17255861d72d5c31f4"
+        },
+        {
+          "chunk_id": "ab8cbe72-52b5-5baa-ad16-9042d1157138",
+          "page_number": 34,
+          "text": "7ab90d0d9745ecae85b1cfb002db33dbf43e6cb8df6591396bd265163c8afdba"
+        },
+        {
+          "chunk_id": "02882936-8952-5918-8fcd-85f4c9d42c1b",
+          "page_number": 34,
+          "text": "8403a6915c35bd5babff43cda9f91a87c18909c3efff2ac224adaa39dd3db5a0"
+        },
+        {
+          "chunk_id": "92972f4d-ad32-5bf4-91d7-fd9bf4a0723f",
+          "page_number": 2,
+          "text": "7cc667e7f9d79ffab94ff53ad60e9fbbe81a0bc6a05a625ade8110da752ec9fd"
+        }
+      ],
+      "latency_s": 3.21350239997264
+    },
+    {
+      "id": "q081",
+      "repeat": 1,
+      "question": "fb89600aabd63cdd01a19705ab0112f05aea6916f5fbf17bd3f1ae617fd1a345",
+      "error": null,
+      "answer": "Use the map and model cross-checks before deciding on E12. In QGIS, open `reference/map-B/Hafenstrasse.qgs` beside its GeoPackage, open the crossings table, and for W12 copy `ifc_id` and `duct_id` [1]. In Studio, open `reference/RHQ-B.ifc`, find W12 and E12 in the Outliner, and read each `GlobalId` in Object Attributes; stop if either does not match the copied keys [1]. For the atlas, generate the crossing sheets with the crossings layer as the atlas coverage layer, use `option` || `-` || `asset` as the page name, and sort W12, S21, F21 with the given expression [2][4]. Then export the atlas as PDF and compare it with the reference PDFs, checking the two IDs and the signed gap on all pages; W12 and E12 are identified on the sheets, and you should use the two GlobalIds to select the matching objects in the B model before deciding on any change [3][4]. The map note also says the main lies below the duct, so moving the main up would reduce the available gap [4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "535a61e4-c700-5155-a3f9-668bc87fd8df",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 1,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "b9b784b4-301f-50a2-a60f-07e1ab1652ef",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 3,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 4,
+          "chunk_id": "13d5bf35-f725-5eda-984d-9244eb8a821e",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 4,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 3,
+          "chunk_id": "ce025429-ac70-5e9b-b11b-63b0667eafa9",
+          "source": "130-qgis-integration-and-reporting.pdf",
+          "page_number": 4,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "535a61e4-c700-5155-a3f9-668bc87fd8df",
+          "page_number": 1,
+          "text": "68c64fc45685c8afa20f6ac81d9b8d90263b2ce497f060c2aedda68a8ae6ba7d"
+        },
+        {
+          "chunk_id": "b9b784b4-301f-50a2-a60f-07e1ab1652ef",
+          "page_number": 3,
+          "text": "d2314f2d6372e2914bfc38db79181bef798936669b51f5ffb387c898974bd1a9"
+        },
+        {
+          "chunk_id": "ce025429-ac70-5e9b-b11b-63b0667eafa9",
+          "page_number": 4,
+          "text": "bcc560aca5f5ae07bfb5c42fd502808bcf3bad782fcb9fefa38209766be54c41"
+        },
+        {
+          "chunk_id": "13d5bf35-f725-5eda-984d-9244eb8a821e",
+          "page_number": 4,
+          "text": "427d35082bdb33e200098b62e7f22184367c6ace24a0aa2c30413268cd775e07"
+        },
+        {
+          "chunk_id": "6219bc24-2f95-55db-8716-4a2c7b805b3a",
+          "page_number": 2,
+          "text": "ef172f5cf06fd722f5ec54fd09cd2b96d90310fc236aebcc4eb074012d265d6c"
+        }
+      ],
+      "latency_s": 3.5029977999802213
+    },
+    {
+      "id": "q084",
+      "repeat": 1,
+      "question": "60848240629cf18b53b44c3409c36828292154152d259ce2313fcce173e741f6",
+      "error": null,
+      "answer": "Hold the join until the owner confirms the effective time and replacement identity, and require a dated owner-confirmed mapping before the new occurrence inherits future readings [2][5]. Keep stale or ambiguous matches visible as unresolved [5]. Keep historic readings under the old identity and do not move the old history [4][5]. When replaying, restore the sample or approved crosswalk, remove any trial override, and replay from the last verified observation [5].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 2,
+          "chunk_id": "5259502a-08ad-56f7-8855-84cd14df03f5",
+          "source": "164-stale-data-failed-joins-and-changed-assets.pdf",
+          "page_number": 1,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 5,
+          "chunk_id": "7c9f0a0c-d955-5152-bc36-3d3f606a4d4b",
+          "source": "164-stale-data-failed-joins-and-changed-assets.pdf",
+          "page_number": 2,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 4,
+          "chunk_id": "581f5248-ee33-588d-969e-258566277109",
+          "source": "160-brick-asset-identity-and-replacement-history.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "2ffcc48c-c5aa-5c39-bdee-0886e208f434",
+          "page_number": 2,
+          "text": "efa1e8e4cc04d006dec0e7786573e6f68bd55a388a24d360aca0591b2e1c78a0"
+        },
+        {
+          "chunk_id": "5259502a-08ad-56f7-8855-84cd14df03f5",
+          "page_number": 1,
+          "text": "294c708d8b5cc267d29a892f016529751bcef4ba1f0923689c4d57975b9aff87"
+        },
+        {
+          "chunk_id": "851755f9-e0e0-50a4-9e19-b0b450ed580a",
+          "page_number": 2,
+          "text": "b4af797bf450113b8ba4f1bc0486a4a5a77f6f9742d0ea684766ff92eb8f02ea"
+        },
+        {
+          "chunk_id": "581f5248-ee33-588d-969e-258566277109",
+          "page_number": 1,
+          "text": "8f856e259721a1441bec54982170a96edf358200a8f298ed15b26b62f711f2dd"
+        },
+        {
+          "chunk_id": "7c9f0a0c-d955-5152-bc36-3d3f606a4d4b",
+          "page_number": 2,
+          "text": "853e05b1d52dfd8b118ac040ca6545f765c479f4d8cadd90bebb83fd823a8f68"
+        }
+      ],
+      "latency_s": 4.490647400001762
+    },
+    {
+      "id": "q085",
+      "repeat": 1,
+      "question": "fc11586d441b497624da2b266776923eb6374a1233c9e100dd9628e540a6a85f",
+      "error": null,
+      "answer": "To rehearse a read-only live pilot locally, use a local mock or simulated source and keep live claims reserved for a separately demonstrated connection [3][5]. Write each timestamped record completely before it becomes visible, include the sequence number, source time, tag, value, unit, and a clear simulation label, and as reviewer note the arrival time separately, resolve the ID, check the unit, and record the last accepted sequence [4]. You can also run the same exercise with two local processes, or use the supplied example and compare it with a manual check [1].\n\nIf it goes stale, pause the sender, advance the test clock past the agreed limit, and verify that the display shows how old the value is and that no new observation appears; the value should become unknown before the first valid reading and stale after the limit until a valid fresh event arrives [4][5].\n\nFor rollback, stop the reader or isolate the feed, preserve the log or audit file, and show the last accepted replay or last valid timestamp with its original timestamp and source label [1][2]. Then restore the signed base and mapping, reimport in a clean session, replay the failed case before proposing reconnection, and record who authorised the return and which revision passed [2]. Also check that no downstream view still presents the disconnected input as current [1].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "911fc465-f766-5065-a26c-fabcb28b8154",
+          "source": "167-from-a-recorded-replay-to-a-read-only-live-pilot.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 5,
+          "chunk_id": "5b0e0b34-8514-5c21-abc0-973302a50e4a",
+          "source": "167-from-a-recorded-replay-to-a-read-only-live-pilot.pdf",
+          "page_number": 1,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 4,
+          "chunk_id": "4896265d-0394-59a1-acbf-2b51c7e1a4d6",
+          "source": "167-from-a-recorded-replay-to-a-read-only-live-pilot.pdf",
+          "page_number": 1,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 1,
+          "chunk_id": "70077052-ff28-5204-8599-9b28021ce27c",
+          "source": "167-from-a-recorded-replay-to-a-read-only-live-pilot.pdf",
+          "page_number": 2,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "c2cb48ed-3380-53cc-8266-f398f6e75b55",
+          "source": "168-operational-acceptance-and-model-updates.pdf",
+          "page_number": 2,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "70077052-ff28-5204-8599-9b28021ce27c",
+          "page_number": 2,
+          "text": "eca075a8b96c5f897e03e9e2c9f0e757d3712424b80716f15249f3eedb902f8f"
+        },
+        {
+          "chunk_id": "c2cb48ed-3380-53cc-8266-f398f6e75b55",
+          "page_number": 2,
+          "text": "445dc4f99953dffae0dfdf373ba273935f9e0e950c89c1f8098043965ba5071f"
+        },
+        {
+          "chunk_id": "911fc465-f766-5065-a26c-fabcb28b8154",
+          "page_number": 1,
+          "text": "fe2037a547a587be47c5ade5eabfe7203128b140e842afd9c53e329aca16bc73"
+        },
+        {
+          "chunk_id": "4896265d-0394-59a1-acbf-2b51c7e1a4d6",
+          "page_number": 1,
+          "text": "f29141965abbeda00ed6d7b755061a3fd2d02203cd6da144cb278e10f05fd82f"
+        },
+        {
+          "chunk_id": "5b0e0b34-8514-5c21-abc0-973302a50e4a",
+          "page_number": 1,
+          "text": "4abcdd317ae969aca864bdd271dc44bb7e639dac870a85509481aaa1fc192e03"
+        }
+      ],
+      "latency_s": 3.1969253999996
+    },
+    {
+      "id": "q087",
+      "repeat": 1,
+      "question": "0122088f4a3c7efff7f21a8871fe2fafd09bef77d75fe5cd2198028f082d7dff",
+      "error": null,
+      "answer": "With no IFC project open, open File › New IFC Project › New Project Wizard, then in Project Overview set IFC Schema to IFC4, Unit System to Metric, Length Unit to Meters, Area Unit to Square Metre, Volume Unit to Cubic Metre, Mass Unit and Time Unit to None, and Template to Blank Project, then click Create Project. [1][2][3]",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "aa98fb3b-ff8d-5711-b7d7-608731c1613a",
+          "source": "009-schemas-templates-units-and-project-records.pdf",
+          "page_number": 2,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "baed60b1-be23-52d9-be09-005a2e743662",
+          "source": "174-project-overview.pdf",
+          "page_number": 8,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "4b889e31-ee95-5939-ae70-3e4d65769df1",
+          "source": "005-your-first-native-ifc-project.pdf",
+          "page_number": 2,
+          "relevance_score": 0.3333333333333333
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "aa98fb3b-ff8d-5711-b7d7-608731c1613a",
+          "page_number": 2,
+          "text": "3d6c9b61e62fe5de24754085388c01bc65bd822515788e1a882874899e18aae9"
+        },
+        {
+          "chunk_id": "baed60b1-be23-52d9-be09-005a2e743662",
+          "page_number": 8,
+          "text": "878ba1925f2d426670d8bd4236ede82ad24fe544f4a42cbc1c9b0cc3b5e04e0b"
+        },
+        {
+          "chunk_id": "4b889e31-ee95-5939-ae70-3e4d65769df1",
+          "page_number": 2,
+          "text": "a63ed93a28186ab4622b76ea9f775424b4a1db00320aa4299abb995f1aff4877"
+        },
+        {
+          "chunk_id": "7c5fbb5c-dac9-5d9e-a574-b2c9fb83f13a",
+          "page_number": 1,
+          "text": "e3b5033847258775989ab34fbc408dd164870e0c8aec7d39f447d97bbaec82dd"
+        },
+        {
+          "chunk_id": "c9d065b7-d8f4-5cc3-a19d-06045d38d776",
+          "page_number": 1,
+          "text": "3bdd8295adb29f458291cc0ffe5fba97790e404d4a73a396f1eb3b600b6b0b98"
+        }
+      ],
+      "latency_s": 2.1770275000017136
+    },
+    {
+      "id": "q089",
+      "repeat": 1,
+      "question": "085be82c46a54a1cab6740c4460eeda203671c9a1146dd554666c924f5809877",
+      "error": null,
+      "answer": "You organise IFC shapes by putting them in a representation context, and an element can have several representations such as a 3D Body, a 2D Axis line, a Box, plan symbols, and so on; each representation belongs to a representation context [3]. To add a new top-level context, use the drop-down and + at the top, which adds a Model or Plan context [1]. To add a sub-context, use the two drop-downs and + inside a box: choose an identifier such as `Body`, `Axis`, `Box`, `FootPrint`, `Reference`, `Clearance`, `CoG`, `Profile`, `SurveyPoints` or `Lighting`, and a target view such as `MODEL_VIEW`, `PLAN_VIEW`, `SECTION_VIEW` or `ELEVATION_VIEW` [1]. To add another representation, select a context and use Add Representation (+); a dialog lets you make it as Trace Outline, Bounding Box, Full Representation, or From Object [3]. Removing a context removes the context, its sub-contexts, and every shape stored in them; if the context has geometry, removing it also removes every shape in that context and every subcontext of it [1][4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "c2199467-5bfe-549b-a15f-197e2dea5a57",
+          "source": "176-geometry-and-materials.pdf",
+          "page_number": 3,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 1,
+          "chunk_id": "335e64f7-ad91-5031-af05-2c326f47ee95",
+          "source": "009-schemas-templates-units-and-project-records.pdf",
+          "page_number": 5,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 4,
+          "chunk_id": "e462d1e0-3809-5bad-bf9b-258efb67e298",
+          "source": "174-project-overview.pdf",
+          "page_number": 35,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "335e64f7-ad91-5031-af05-2c326f47ee95",
+          "page_number": 5,
+          "text": "45626340028e333a3dd0cae5a24d86bf9baecfa509e0a1b1994d399fd0795d76"
+        },
+        {
+          "chunk_id": "a03c6a6b-bf88-5c33-bf15-95184681ae9c",
+          "page_number": 3,
+          "text": "5d9ce04a07b7c5d1c6f9f9021e27c05d9075db02c63db08f46e04565d1a78588"
+        },
+        {
+          "chunk_id": "c2199467-5bfe-549b-a15f-197e2dea5a57",
+          "page_number": 3,
+          "text": "1258e3d20faceda66dbb3cc5a02dfd772e44817ed27353dd29659ae08d86c8ac"
+        },
+        {
+          "chunk_id": "e462d1e0-3809-5bad-bf9b-258efb67e298",
+          "page_number": 35,
+          "text": "2d7098ccfc992c8f6330b7c7394a223aaac037f737dcfb3ffe49df71d8c76b07"
+        },
+        {
+          "chunk_id": "11bffa90-7bfe-5a3b-b189-f04bbee5c53e",
+          "page_number": 3,
+          "text": "8d0869fe6ed68a76c8efa3ce31762eeb6922273205d14c6bd7867986c103e96a"
+        }
+      ],
+      "latency_s": 3.309176099981414
+    },
+    {
+      "id": "q092",
+      "repeat": 1,
+      "question": "01f2682596185f326954a7007616a3c24be72cd5ef1937859672bf6c9a38e776",
+      "error": null,
+      "answer": "Open `Active Drawing › Element Filters`, click `+` next to `No Exclude Filter Found`, then click `Add Search Group` and `Add Filter` with `Class` selected to build an exclude filter that leaves floor coverings out of the drawing. The filter editor is the same search editor used elsewhere, and saving it as `Save Exclude Filter` keeps it on the drawing [1][3][4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "4178ac1e-45fc-5301-a956-361618ceb6d4",
+          "source": "035-drawing-cameras-views-and-presentation-layers.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "1669ae38-5f72-58c7-8bc2-599ffc5722dd",
+          "source": "035-drawing-cameras-views-and-presentation-layers.pdf",
+          "page_number": 6,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "ca3f90be-8c11-5824-94b8-3281a6332648",
+          "source": "177-drawings-and-documents.pdf",
+          "page_number": 9,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "4178ac1e-45fc-5301-a956-361618ceb6d4",
+          "page_number": 3,
+          "text": "50dab39f2ab6cdcb96134d7c65bf2596b66479ecce3d4ba983f880fe006faea5"
+        },
+        {
+          "chunk_id": "fb646118-4cf0-527d-8a53-f18cd93f7329",
+          "page_number": 9,
+          "text": "a96c14ccfb3a1e4159cdc2bae9ce1fb90db76915832cf65933150a0500f69559"
+        },
+        {
+          "chunk_id": "1669ae38-5f72-58c7-8bc2-599ffc5722dd",
+          "page_number": 6,
+          "text": "737d215bfcb5873095cdfa0fe6af9737dfd44107021ce7c0c2e632983977d489"
+        },
+        {
+          "chunk_id": "ca3f90be-8c11-5824-94b8-3281a6332648",
+          "page_number": 9,
+          "text": "7086fdb9e7906faba50549e9490b4d9cde92e7e6182a700c241864cba743380c"
+        },
+        {
+          "chunk_id": "1cf9d494-ca2d-5844-a2fd-f05c4f066b1d",
+          "page_number": 6,
+          "text": "a8604bc4709c678d912ac1b2d1fcea22dd358f831a93d53cd81f24162b643b34"
+        }
+      ],
+      "latency_s": 2.410219999990659
+    },
+    {
+      "id": "q094",
+      "repeat": 1,
+      "question": "972ecb148978a4f78b30d9acf93512054359f54e27fa3e8fff80007d08f065a0",
+      "error": null,
+      "answer": "In Manual Quantification, choose a Calculator (`IfcOpenShell` or `Blender`), choose the Function that matches what you want to measure, pick a Unit if the function returns a measured value, then type the Quantity set and quantity names you want to write to, and click `Calculate Single Quantity` to write the quantity to the selected elements [1][2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "3dec6739-c2ea-5486-ad4c-842a41a7d116",
+          "source": "180-costing-and-scheduling.pdf",
+          "page_number": 3,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "235a169e-0a10-50a6-8c06-cfbf7d6ada80",
+          "source": "041-quantity-take-off-and-measurement-rules.pdf",
+          "page_number": 5,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "3dec6739-c2ea-5486-ad4c-842a41a7d116",
+          "page_number": 3,
+          "text": "2af641e40e0ef26670ca6b6a57469413a3bbda313b0ecbf55002f52e3f55ad78"
+        },
+        {
+          "chunk_id": "235a169e-0a10-50a6-8c06-cfbf7d6ada80",
+          "page_number": 5,
+          "text": "8ce9185f77343aba0fbc3e373d51435a3a338b272406d3ff01ee40c184b7cec7"
+        },
+        {
+          "chunk_id": "6cd95aca-fb6b-5c3e-8f35-db68670c0297",
+          "page_number": 3,
+          "text": "2a715dffe031e540d1ecbe82740d02a27398ea22fe0b9097c88051b49b09f4ce"
+        },
+        {
+          "chunk_id": "7254a22f-ab4c-590c-868a-934a0b96dd0b",
+          "page_number": 15,
+          "text": "7916e120def2d34ffc124c673435765fcaddf9706a6e8f9d40874496d80e3531"
+        },
+        {
+          "chunk_id": "f5ec6bbd-dd4a-511e-89d0-5911d2d535aa",
+          "page_number": 5,
+          "text": "9ec62564ed2e773498a72abf2c1e695e89452a639c7b8dd9ead820a89b2d5f17"
+        }
+      ],
+      "latency_s": 2.2003844999999274
+    },
+    {
+      "id": "q096",
+      "repeat": 1,
+      "question": "a23545c117919e01ce7a32a95a14758752cb7a9fbf01bb594b94738b58285859",
+      "error": null,
+      "answer": "The cove.tool sandbox panel sends the model to cove.tool, an online energy and daylight analysis service, and it requires a cove.tool account [1]. After signing in, the panel shows `Run Analysis` and `Run Simple Analysis`; the listed operators are `bim.covetool_run_analysis` and `bim.covetool_run_simple_analysis`, with `Login to cove.tool` using `bim.covetool_login` [1, 2]. The Augin sandbox panel uploads the model to Augin for viewing in augmented reality on a phone or tablet, and it requires an Augin account [2]. After signing in, it asks for a project name and has `Create New Augin Model`, which uploads the saved IFC file; `Login to Augin` uses `bim.augin_login` [2]. To look up their commands in the operator index, use the operator index page, where every operator is grouped by the part of Bonsai it belongs to, the label is what menus and buttons show, the identifier is what you call from Python, and you can search the page for a label or identifier [3][4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "69fe37ae-ecbb-5b61-8745-547fa656e897",
+          "source": "182-quality-and-coordination.pdf",
+          "page_number": 29,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 2,
+          "chunk_id": "c7d49bba-ee8d-54ff-9965-6ef5f3f278ef",
+          "source": "182-quality-and-coordination.pdf",
+          "page_number": 29,
+          "relevance_score": 0.5
+        },
+        {
+          "number": 3,
+          "chunk_id": "03ff89a6-0d1e-508c-a61e-4a94d43565b3",
+          "source": "186-operator-index.pdf",
+          "page_number": 1,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "92573cd5-e802-5791-a563-b8cb48f76c9d",
+          "source": "173-reference.pdf",
+          "page_number": 2,
+          "relevance_score": 0.25
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "69fe37ae-ecbb-5b61-8745-547fa656e897",
+          "page_number": 29,
+          "text": "eb022f5f91b010bd9b5fecab0146b393f3b0c2aba1a4e7ee3030b81d5361794a"
+        },
+        {
+          "chunk_id": "c7d49bba-ee8d-54ff-9965-6ef5f3f278ef",
+          "page_number": 29,
+          "text": "4dfbd8191d1caf949309e5df5c0c5773f6915374bba1af44bb34626a3640a48c"
+        },
+        {
+          "chunk_id": "03ff89a6-0d1e-508c-a61e-4a94d43565b3",
+          "page_number": 1,
+          "text": "c3893eb61ddd98f8e71223f94145d662d1d823c8bca2476923d5e567232ad40d"
+        },
+        {
+          "chunk_id": "92573cd5-e802-5791-a563-b8cb48f76c9d",
+          "page_number": 2,
+          "text": "82ae2be9582565a0a87c9fc2200ad5c1ce24b3529d502a6f70107248913c7d71"
+        },
+        {
+          "chunk_id": "92b2a37c-099e-5e56-9697-98b0c809a7e1",
+          "page_number": 1,
+          "text": "fe550779d002fa0a9173542f17e4d6b26aa4d4ae5a9f9c1de19f193f4c03471b"
+        }
+      ],
+      "latency_s": 3.361486900015734
+    },
+    {
+      "id": "q098",
+      "repeat": 1,
+      "question": "5fde98b403a90ae983124d4f8c97c78099da221b0db841b716f53f80cda3e8af",
+      "error": null,
+      "answer": "In Object Information, select the element and in the Property Sets drop-down choose a bSDD dictionary, or choose `All Data Dictionaries` to search every ticked one [3]. Then use the search: by keyword, type a word and click the magnifying glass, pick a result, and click `Add Classification Reference` [3][5]. If you use the bSDD source, the reference keeps its bSDD URI in its `Location`, and the globe icon next to the reference opens its definition in your browser [4]. If class properties are loaded, they are also assigned as `psets/qsets` [2].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 3,
+          "chunk_id": "af4b0d53-b6e8-5c8e-b799-24f9e9225136",
+          "source": "031-classification-and-the-buildingsmart-data-dictionary.pdf",
+          "page_number": 4,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 5,
+          "chunk_id": "a1de4bf6-0431-50e9-b0e2-f72863ac6dc3",
+          "source": "175-object-information.pdf",
+          "page_number": 17,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 4,
+          "chunk_id": "9154d933-b4ed-5f74-b4ae-718cfb34c67d",
+          "source": "031-classification-and-the-buildingsmart-data-dictionary.pdf",
+          "page_number": 4,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 2,
+          "chunk_id": "77c261c3-803e-5cf6-a12c-b94c638f77c5",
+          "source": "186-operator-index.pdf",
+          "page_number": 10,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "b003b522-6773-5004-a430-0eccd6e5446e",
+          "page_number": 5,
+          "text": "2eccba17d69d181bbad2003bda42c223992ecbd790889ae5a531bff3b32de35b"
+        },
+        {
+          "chunk_id": "77c261c3-803e-5cf6-a12c-b94c638f77c5",
+          "page_number": 10,
+          "text": "ee0024e5dce2eb7f499f27a0f659ce08fb5d108dace8d9f3d2cfc5a6c45c3d22"
+        },
+        {
+          "chunk_id": "af4b0d53-b6e8-5c8e-b799-24f9e9225136",
+          "page_number": 4,
+          "text": "987939014eb3c80f92357bddc19ac2d378b323273b8ec451fa9847302e690e25"
+        },
+        {
+          "chunk_id": "9154d933-b4ed-5f74-b4ae-718cfb34c67d",
+          "page_number": 4,
+          "text": "f0db490e31854b5cfde98899af280d6035b56b892011af4b273170b39747dfa0"
+        },
+        {
+          "chunk_id": "a1de4bf6-0431-50e9-b0e2-f72863ac6dc3",
+          "page_number": 17,
+          "text": "7ce446cc5c8bcc60e5986a37fa04df525570a0af74f9e0f1f79a06f6a588af75"
+        }
+      ],
+      "latency_s": 2.305520699999761
+    },
+    {
+      "id": "q100",
+      "repeat": 1,
+      "question": "d6c0ed4e6d01de3cefe90cae769524d82b966128425d750c49b2cf8950802ff0",
+      "error": null,
+      "answer": "To build a search, use the Search panel to add filters: add a filter group, choose a facet such as Class, Attribute, Property, Material, Classification, Location, Type, Group, Parent, or Query, then add the filter fields you need. The search builds from those filters and can be run to add the found elements to the current selection [1][3][4]. To save it, use Save Search; Bonsai saves the search as an IFC group, puts the query in the group’s description, and assigns the found elements to that group. The Load Search and Remove Search icons appear once a search is saved [1][5]. To narrow the current selection, use Filter by Class to list the IFC classes in the selection and untick rows to deselect them, or use Filter by Container to list storeys (and None) and untick rows to deselect those elements; both let you reselect by ticking rows again, and Select All/Deselect All affect every row [2][4].",
+      "covered": true,
+      "citations": [
+        {
+          "number": 1,
+          "chunk_id": "95f66767-80b5-5fef-be4f-4cacb6b00bc5",
+          "source": "174-project-overview.pdf",
+          "page_number": 12,
+          "relevance_score": 1.0
+        },
+        {
+          "number": 3,
+          "chunk_id": "9b190830-71b7-5aac-8d82-c7ebbb60e5b6",
+          "source": "174-project-overview.pdf",
+          "page_number": 11,
+          "relevance_score": 0.3333333333333333
+        },
+        {
+          "number": 4,
+          "chunk_id": "c5e9ce84-8bfe-5fc9-a290-2ffbef1b63c4",
+          "source": "174-project-overview.pdf",
+          "page_number": 12,
+          "relevance_score": 0.25
+        },
+        {
+          "number": 5,
+          "chunk_id": "8f5fea37-0b99-5d37-b878-c1d78f23d140",
+          "source": "032-editing-many-elements-safely.pdf",
+          "page_number": 4,
+          "relevance_score": 0.2
+        },
+        {
+          "number": 2,
+          "chunk_id": "15ae9c7d-d1ff-5a4a-b944-9c4c77ce73f2",
+          "source": "032-editing-many-elements-safely.pdf",
+          "page_number": 5,
+          "relevance_score": 0.5
+        }
+      ],
+      "passages": [
+        {
+          "chunk_id": "95f66767-80b5-5fef-be4f-4cacb6b00bc5",
+          "page_number": 12,
+          "text": "ffbac87b01205c63f97980d598712dc1c1a59c2ba66dba36a4183d8ef7535417"
+        },
+        {
+          "chunk_id": "15ae9c7d-d1ff-5a4a-b944-9c4c77ce73f2",
+          "page_number": 5,
+          "text": "40e2cb7e21d4f332868c88f2dd4e7435fe4b529ad993f22566e1188f84a13d5a"
+        },
+        {
+          "chunk_id": "9b190830-71b7-5aac-8d82-c7ebbb60e5b6",
+          "page_number": 11,
+          "text": "d2cce7ea74d209c505b68c13042e10469d0716871ad754f57280c1f9988161f9"
+        },
+        {
+          "chunk_id": "c5e9ce84-8bfe-5fc9-a290-2ffbef1b63c4",
+          "page_number": 12,
+          "text": "88d9fc0d5a4f486cbe6f2e46344d71037521163a83c77fb0a56b6a1290114a7b"
+        },
+        {
+          "chunk_id": "8f5fea37-0b99-5d37-b878-c1d78f23d140",
+          "page_number": 4,
+          "text": "fc0e3620d8cc3b3fde8caf1085ff9a89d66f0f8beb0568f06e4da68ea6b5fe2e"
+        }
+      ],
+      "latency_s": 2.965245400002459
+    }
+  ]
+}

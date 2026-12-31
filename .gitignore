@@ -5,5 +5,24 @@ __pycache__/
 .ruff_cache/
 .env
 config/local.yaml
+# The usage file itself is kept: it is the running total that the cap is checked against.
+results/*.lock
+results/**/*.partial
+# The list of held-out runs itself is kept too.
+data/*.lock
+data/*.partial
+# What this copy has sent to paid models from the web page and scripts/serve.py.
+/local/
 # Rebuildable: indices, embedding cache, uploads. Run outputs are committed under results/.
 cache/
+# Curation output holds the full text of the book, which is licensed separately from this code.
+data/curation/
+# Built by scripts/build_pdfs.py from the curated text of the book; only data/sample/ is kept.
+data/papers/
+# Questions hold quotes from the book, and half of them are held out: neither is committed until the
+# book's text is signed off.
+data/questions/
+# Labels are made with a paid run and need the author's go; a sheet to judge holds book text.
+data/labels/
+data/labels-before-*/
+data/spotcheck/

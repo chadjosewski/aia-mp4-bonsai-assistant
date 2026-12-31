@@ -1,0 +1,11 @@
+{
+ "about": "The 195 PDFs of the book that every result here is made from, and the passages that each chunker cuts them into. All stop at 200 tokens; fixed and recursive overlap by up to 40, semantic does not overlap. Counted on 2026-12-31.",
+ "pdfs": 195,
+ "pages": 1472,
+ "words": 492056,
+ "chunkers": {
+  "fixed": {"passages": 4712, "median_tokens": 200, "mean_tokens": 196, "most_tokens": 200, "end_at_a_sentence": 0.12},
+  "recursive": {"passages": 4873, "median_tokens": 182, "mean_tokens": 170, "most_tokens": 200, "end_at_a_sentence": 0.45},
+  "semantic": {"passages": 6085, "median_tokens": 116, "mean_tokens": 123, "most_tokens": 200, "end_at_a_sentence": 0.72}
+ }
+}
