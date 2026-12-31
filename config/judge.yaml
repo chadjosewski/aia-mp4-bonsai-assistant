@@ -1,4 +1,5 @@
-# Scores the saved answers. It agrees with the author where a local model did not: see the README.
+# Scores the saved answers. Its averages come close to the author's. For single answers it failed the
+# check against him, so use it for averages only: see the README.
 model: gpt-5.4
 base_url: null
 timeout_s: 300

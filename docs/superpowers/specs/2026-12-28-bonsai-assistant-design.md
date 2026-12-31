@@ -1,5 +1,8 @@
 # Bonsai assistant: design
 
+> **A record of the plan, not of the result.** What was built differs in places, among them the book edition, the
+> labels, two additions to the search and the judge. See "Differences from the plan" in [the report](../../REPORT.md#differences-from-the-plan).
+
 Date: 2026-12-28. Project: Mini Project 4 (P2-03, aia-plan issue #11).
 
 **Approved by Chad on 2026-12-28:** broad multi-passage questions, and the design as presented in chat.

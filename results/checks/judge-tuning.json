@@ -1,0 +1,89 @@
+{
+ "about": "The three tries at a judge on the first 20 answers that the author scored (run-004/answers), on which its prompt was changed. So this shows how the judge was made, not that it agrees: that is checked on other answers. The author's own scores are in run-004/scores, in the .author.json file.",
+ "tries": [
+  {
+   "judge": "qwen3.5-122b-a10b-judge",
+   "prompt": "answer_judge_v2.md, first wording",
+   "scores": {
+    "q002": [3, 5, 2, 4],
+    "q011": [3, 4, 2, 5],
+    "q017": [4, 5, 3, 5],
+    "q024": [3, 2, 2, 4],
+    "q031": [3, 3, 2, 4],
+    "q033": [3, 2, 3, 3],
+    "q037": [4, 5, 3, 5],
+    "q039": [4, 5, 2, 5],
+    "q043": [4, 5, 3, 5],
+    "q060": [4, 4, 2, 5],
+    "q062": [3, 3, 2, 3],
+    "q072": [4, 5, 3, 4],
+    "q075": [4, 5, 2, 5],
+    "q077": [4, 3, 4, 4],
+    "q081": [2, 3, 1, 3],
+    "q087": [4, 3, 2, 4],
+    "q092": [3, 4, 2, 4],
+    "q094": [4, 5, 3, 5],
+    "q096": [5, 5, 5, 5],
+    "q098": [3, 2, 2, 3]
+   }
+  },
+  {
+   "judge": "gpt-5.4, reasoning effort medium",
+   "prompt": "answer_judge_v2.md, first wording",
+   "scores": {
+    "q002": [4, 3, 2, 4],
+    "q011": [4, 5, 2, 5],
+    "q017": [5, 5, 3, 5],
+    "q024": [5, 3, 2, 4],
+    "q031": [4, 5, 2, 5],
+    "q033": [5, 3, 3, 4],
+    "q037": [5, 5, 2, 5],
+    "q039": [5, 5, 2, 4],
+    "q043": [5, 3, 2, 4],
+    "q060": [4, 5, 1, 5],
+    "q062": [5, 3, 2, 4],
+    "q072": [5, 5, 3, 5],
+    "q075": [4, 5, 2, 5],
+    "q077": [5, 5, 3, 5],
+    "q081": [3, 5, 1, 5],
+    "q087": [5, 5, 3, 5],
+    "q092": [4, 5, 2, 5],
+    "q094": [5, 5, 2, 5],
+    "q096": [5, 5, 4, 5],
+    "q098": [3, 3, 2, 4]
+   }
+  },
+  {
+   "judge": "gpt-5.4, reasoning effort medium",
+   "prompt": "answer_judge_v2.md, as it is now",
+   "scores": {
+    "q002": [5, 5, 2, 5],
+    "q011": [5, 5, 2, 5],
+    "q017": [5, 5, 3, 3],
+    "q024": [5, 3, 2, 4],
+    "q031": [5, 5, 2, 5],
+    "q033": [5, 3, 3, 4],
+    "q037": [5, 5, 2, 5],
+    "q039": [5, 5, 2, 4],
+    "q043": [5, 3, 2, 4],
+    "q060": [4, 5, 1, 5],
+    "q062": [5, 3, 2, 4],
+    "q072": [5, 5, 2, 5],
+    "q075": [5, 5, 2, 5],
+    "q077": [5, 5, 4, 5],
+    "q081": [3, 5, 1, 5],
+    "q087": [5, 5, 4, 5],
+    "q092": [5, 5, 2, 4],
+    "q094": [5, 5, 2, 5],
+    "q096": [5, 5, 4, 3],
+    "q098": [5, 3, 2, 4]
+   }
+  }
+ ],
+ "order": [
+  "relevance",
+  "accuracy",
+  "completeness",
+  "citation_quality"
+ ]
+}

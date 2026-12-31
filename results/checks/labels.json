@@ -1,0 +1,24 @@
+{
+ "about": "How the relevance labels were made: counts from the working record of 30 and 31 December 2026. The labels themselves are not published. Two Claude reviewers judged each passage without seeing the other's verdict, and a third settled the ones on which they differed.",
+ "best_possible_scores": {
+  "about": "What a perfect search could reach on the tuning half, worked out from the labels alone before any setup was scored. The limits set for it were Precision@5 0.75 and Recall@5 0.90. Each entry replaced the one before it.",
+  "tries": [
+   {"relevant_if": "it states any point of the key; labelled by GPT-5.4 mini", "relevant_per_question": 9.5, "precision@5": 1.0, "recall@5": 0.56, "outcome": "Recall@5 too low"},
+   {"relevant_if": "it states one of 4 core points; labelled by GPT-5.4 mini", "precision@5": "0.91 to 0.95", "recall@5": "0.84 to 0.85", "outcome": "Recall@5 too low, and the model was too generous: of 126 passages it called relevant, two reviewers confirmed 30"},
+   {"relevant_if": "it states one of 4 core points; two reviewers", "fixed": [0.792, 0.965], "recursive": [0.752, 0.982], "semantic": [0.736, 0.993], "outcome": "Precision@5 too low for one chunker"},
+   {"relevant_if": "it states one of 5 core points; two reviewers", "fixed": [0.876, 0.933], "recursive": [0.852, 0.956], "semantic": [0.852, 0.965], "outcome": "within the limits, and used"}
+  ],
+  "order": ["precision@5", "recall@5"]
+ },
+ "review_rounds": [
+  {"half": "tuning", "what": "the first pool, all three chunkers, without the passages that GPT-5.4 mini had found to state no point at all", "passages": 693, "agreed": 683, "relevant": 101},
+  {"half": "tuning", "what": "passages that the trials of run-002 brought up", "passages": 150, "agreed": 148, "relevant": 8},
+  {"half": "tuning", "what": "passages that the trials of run-003 brought up", "passages": 57, "agreed": 57, "relevant": 1},
+  {"half": "tuning", "what": "passages that the GPT reranker brought up", "passages": 31, "agreed": 30, "relevant": 3},
+  {"half": "held out", "what": "the whole pool, chunker recursive, nothing set aside", "passages": 930, "agreed": 925, "relevant": 41},
+  {"half": "held out", "what": "passages that the final setup brought up", "passages": 47, "agreed": 46, "relevant": 6}
+ ],
+ "review_note": "Passages that hold the quote of a core point count as relevant without a review and are not in these counts.",
+ "set_aside_check": {"about": "Passages of the tuning half that GPT-5.4 mini had set aside, judged by two reviewers", "passages": 40, "relevant": 0},
+ "search_by_core_points": {"about": "The same index searched with a question's core points instead of the question, tuning half, on the labels of run-002. No user could do this. It shows what the index can give.", "ndcg@5": 0.88, "recall@5": 0.82, "precision@5": 0.74}
+}

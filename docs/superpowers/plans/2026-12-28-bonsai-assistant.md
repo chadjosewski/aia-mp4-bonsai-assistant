@@ -1,5 +1,8 @@
 # Bonsai Assistant Implementation Plan
 
+> **A record of the plan, not of the result.** What was built differs in places, among them the book edition, the
+> labels, two additions to the search and the judge. See "Differences from the plan" in [the report](../../REPORT.md#differences-from-the-plan).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a question-answering system over the Bonsai book with checkable citations, and measure which search settings work best.
