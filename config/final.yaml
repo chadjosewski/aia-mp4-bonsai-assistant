@@ -1,6 +1,6 @@
 # The setup that the improvement loop ended with, as a grid of this one setup.
 # Written by scripts/evaluate.py from a run's saved results. Do not edit.
-# Run: run-004
+# Run: run-005
 # Setup: recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini
 # Decisions:
 #   1. dropped: retriever.kind hybrid, retriever.alpha 0.5 to 0.3, on recursive-hybrid-a0.5-all-MiniLM-L6-v2
