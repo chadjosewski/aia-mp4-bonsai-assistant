@@ -1,5 +1,7 @@
 import json
+import os
 import re
+from pathlib import Path
 
 import pytest
 from test_experiment import GRID, Folders, grid_file, script
@@ -352,6 +354,34 @@ def test_answers_that_cannot_be_saved_are_not_listed(scored, answering, monkeypa
     (scored.root / "answer_v9.md").write_text("Other rules.", encoding="utf-8")
     assert answering.main(argv(scored, *scored.held, "--force", "Why.")) == 1
     assert "another prompt" in capsys.readouterr().err and len(listed(answering)) == 1
+
+
+@pytest.mark.parametrize("stop", [OSError("disk full"), KeyboardInterrupt()])
+def test_answers_whose_first_save_fails_are_not_listed(scored, answering, monkeypatch, stop):
+    path, real = scored.root / "answers" / f"{NAME}.held_out.json", os.replace
+
+    def replace(source, target):
+        if Path(target) == path:
+            raise stop
+        real(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", replace)
+        assert answering.main(argv(scored, *scored.held)) in (1, 130)
+    assert listed(answering) == [] and not path.exists()
+    assert answering.main(argv(scored, *scored.held)) == 0  # with no reason to give
+    assert [a["forced_because"] for a in listed(answering)] == [None]
+
+
+def test_answers_that_are_there_and_not_listed_are_listed_and_kept(scored, answering):
+    path = scored.root / "answers" / f"{NAME}.held_out.json"
+    assert answering.main(argv(scored, *scored.held)) == 0
+    run = json.loads(answering.GUARD.read_text(encoding="utf-8"))
+    run[0]["answers"] = []  # as if it stopped between the two files
+    answering.GUARD.write_text(json.dumps(run), encoding="utf-8")
+    before = path.read_bytes()
+    assert answering.main(argv(scored, *scored.held)) == 0
+    assert len(listed(answering)) == 1 and path.read_bytes() == before
 
 
 def test_a_reason_is_for_the_held_out_half_only(folders, answering, capsys):

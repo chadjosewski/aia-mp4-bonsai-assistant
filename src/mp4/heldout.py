@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -237,11 +237,14 @@ def record_answers(
     path: Path,
     made_from: Mapping[str, str],
     reason: str | None = None,
+    *,
+    start: Callable[[], None],
 ) -> None:
     """List the answers with the run that scored their search, or refuse them as above.
 
     For just before the first question is asked, so that a set that breaks off is listed too. One
-    that goes on is listed already.
+    that goes on is listed already. `start` makes the file that they go in, unless it is there. That
+    comes first, because a file that cannot be made is no set of answers.
     """
     guard = Path(guard)
     with locked(guard):
@@ -249,7 +252,7 @@ def record_answers(
         scored = _scored(listed, guard, settings)
         if not _is_new(listed, path, made_from, reason):
             return
-        Path(path).parent.mkdir(parents=True, exist_ok=True)  # one that cannot be made is no use
+        start()
         scored["answers"].append(
             {
                 "date": datetime.now().astimezone().isoformat(timespec="seconds"),

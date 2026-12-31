@@ -491,8 +491,6 @@ def test_answers_are_written_from_the_passages_that_were_scored(
 ):
     module = loaded("answer_questions", ready, monkeypatch)
     monkeypatch.setattr(module, "OpenAILLM", lambda *a: writer)
-    assert module.main(answer_argv(ready)) == 1
-    assert "--paid" in capsys.readouterr().err and gpt.calls == []
     assert module.main(answer_argv(ready, "--paid")) == 0
     printed = capsys.readouterr().out
     assert "3 answered" in printed and GPT in printed and "30 passages" in printed
@@ -504,6 +502,31 @@ def test_answers_are_written_from_the_passages_that_were_scored(
     assert len(gpt.calls) == 3
     made = load_answers(Path(again[-1]) / f"{NAME}.tune.json").answers
     assert all(50 <= a.latency_s < 60 for a in made)
+
+
+def test_an_estimate_for_a_setup_with_a_paid_ranking_sends_nothing_and_needs_no_key(
+    ready, monkeypatch, capsys
+):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(registry, "OpenAILLM", lambda *a: pytest.fail("a client was made"))
+    module = loaded("answer_questions", ready, monkeypatch)
+    assert module.main(answer_argv(ready)) == 0
+    printed = capsys.readouterr().out
+    assert "Nothing was sent. Add --paid" in printed and "3 calls" in printed
+    assert GPT in printed and "30 passages" in printed  # what the searches would send
+    assert not ready.saved.exists() and not (ready.root / "out").exists()
+
+
+def test_the_estimate_is_the_same_with_and_without_leave_to_pay(
+    ready, gpt, writer, monkeypatch, capsys
+):
+    module = loaded("answer_questions", ready, monkeypatch)
+    monkeypatch.setattr(module, "OpenAILLM", lambda *a: writer)
+    said = []
+    for more in ([], ["--paid"]):
+        assert module.main(answer_argv(ready, *more)) == 0
+        said.append(re.search(r"\d+ calls, about [\d,]+ input tokens", capsys.readouterr().out)[0])
+    assert said[0] == said[1]
 
 
 def test_questions_the_book_does_not_answer_are_searched_anew_each_time(

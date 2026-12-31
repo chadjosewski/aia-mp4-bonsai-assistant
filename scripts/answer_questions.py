@@ -39,7 +39,7 @@ from mp4.inputs import Inputs
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.load import PdfError
 from mp4.questions import FILES
-from mp4.registry import with_stand_ins
+from mp4.registry import has_hosted_reranker, with_stand_ins
 from mp4.relevance import STAND_IN
 from mp4.rerank import RerankError
 
@@ -146,7 +146,10 @@ def _run(args: argparse.Namespace) -> int:
         # Asked three times to see whether it does the same again, so the search is made again too.
         replies=None if args.not_covered else REPLIES,
     )
-    inputs.refuse_unrunnable([settings])
+    searched = settings
+    if llm is None and has_hosted_reranker(settings):  # an estimate does without what is paid for
+        searched = settings.changed(reranker={"model": None})
+    inputs.refuse_unrunnable([searched])
     questions = inputs.questions(args.half)
     if args.not_covered:
         uncovered = load_uncovered(args.not_covered)
@@ -155,7 +158,7 @@ def _run(args: argparse.Namespace) -> int:
         asked = [Asked(q.id, q.question) for q in questions]
     # The labels are what ties this search to the one that was measured.
     judged = inputs.labels([settings], args.half, questions)[settings.chunker.kind]
-    pipeline = inputs.pipeline(settings, judged)
+    pipeline = inputs.pipeline(searched, judged)
     need = estimate(asked, pipeline)
     print(
         f"{len(asked)} questions, up to {settings.top_k} passages each: {need.calls} calls, about "
@@ -184,11 +187,13 @@ def _run(args: argparse.Namespace) -> int:
         answers=[],
     )
 
+    def start() -> None:
+        if not path.exists():  # there from now on, so that one that is removed is missed
+            save_json(path, head.model_dump(mode="json"))
+
     def list_them() -> None:
         if args.half == "held_out":
-            record_answers(GUARD, settings, path, prompts, args.force)
-            if not path.exists():  # there from now on, so that one that is removed is missed
-                save_json(path, head.model_dump(mode="json"))
+            record_answers(GUARD, settings, path, prompts, args.force, start=start)
 
     made = answer_all(asked, pipeline, llm, path=path, head=head, before=list_them)
     failed = [a for a in made if a.error is not None]
