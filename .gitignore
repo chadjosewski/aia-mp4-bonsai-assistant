@@ -11,6 +11,8 @@ results/**/*.partial
 # The list of held-out runs itself is kept too.
 data/*.lock
 data/*.partial
+# What this copy has sent to paid models from the web page and scripts/serve.py.
+/local/
 # Rebuildable: indices, embedding cache, uploads. Run outputs are committed under results/.
 cache/
 # Curation output holds the full text of the book, which is licensed separately from this code.

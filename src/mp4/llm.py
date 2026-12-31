@@ -84,11 +84,16 @@ class UsageMeter:
 
     Threads may share one meter, and processes may share one file: a lock file beside it keeps
     their counts apart. The room held for calls still running is known only to its own process.
+
+    `how_to_raise` is a sentence that a refusal ends with, for a cap that the reader can change.
     """
 
-    def __init__(self, path: Path, max_input_tokens: int = 7_000_000):
+    def __init__(
+        self, path: Path, max_input_tokens: int = 7_000_000, how_to_raise: str | None = None
+    ):
         self.path = Path(path)
         self.max_input_tokens = max_input_tokens
+        self._advice = f". {how_to_raise}" if how_to_raise else ""
         self._lock = threading.Lock()
         self.recorded_here = (0, 0)  # input and output tokens that this meter itself recorded
         self._in_flight = 0  # estimated input of calls that have not been recorded yet
@@ -116,7 +121,7 @@ class UsageMeter:
                 raise CapReached(
                     f"the hosted input token cap is reached: {used:,} of "
                     f"{self.max_input_tokens:,} used, and this call may need {estimate:,} "
-                    f"(counted in {self.path})"
+                    f"(counted in {self.path}){self._advice}"
                 )
             self._in_flight += estimate
         try:

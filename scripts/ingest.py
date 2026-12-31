@@ -1,19 +1,22 @@
 """Build a search index from a folder of PDFs.
 
-python scripts/ingest.py <folder> -o <index folder> [--config config/baseline.yaml]
+python scripts/ingest.py <folder> -o <index folder> [--config config/final.yaml]
+
+The setup is the one that the web page starts from, config/final.yaml, unless another file is named:
+a settings file, or a grid of one setup. serve.py has to be given the same one. No paid model is
+called, and no key is needed.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from mp4.config import load_settings
-from mp4.llm import MissingKey, UsageMeter
+from mp4.asking import default_setup_file, load_setup
+from mp4.experiment import experiment_id
 from mp4.pipeline import IngestError, Pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG = ROOT / "config" / "baseline.yaml"
-USAGE_FILE = ROOT / "results" / "usage.json"
+DEFAULT_CONFIG = default_setup_file(ROOT / "config")
 
 
 def _print_skipped(skipped: dict[str, str]) -> None:
@@ -27,7 +30,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build a search index from a folder of PDFs.")
     parser.add_argument("folder", type=Path, help="folder holding the PDFs")
     parser.add_argument("-o", "--output", type=Path, required=True, help="index folder to write")
-    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="settings YAML")
+    parser.add_argument(
+        "--config", type=Path, default=DEFAULT_CONFIG, help="settings YAML, or a grid of one setup"
+    )
     args = parser.parse_args(argv)
     if not args.folder.is_dir():
         parser.error(f"{args.folder} is not a folder")
@@ -38,17 +43,19 @@ def main(argv: list[str] | None = None) -> int:
 
     paths = sorted(p for p in args.folder.iterdir() if p.suffix.lower() == ".pdf" and p.is_file())
     try:
-        pipeline, report = Pipeline.ingest(
-            paths, load_settings(args.config), meter=UsageMeter(USAGE_FILE)
-        )
+        settings = load_setup(args.config)
+        print(f"Setup: {experiment_id(settings)}, from {args.config}", flush=True)
+        # An index does not depend on what orders the passages later, which may need a key.
+        pipeline, report = Pipeline.ingest(paths, settings.changed(reranker={"model": None}))
+        pipeline.save(args.output)
     except IngestError as error:
         print(f"Nothing was ingested from the {len(paths)} PDF files in {args.folder}.")
         _print_skipped(error.skipped)
         return 1
-    except (MissingKey, RuntimeError) as error:  # the reranker's package or key is not there
+    # Wrong settings, a model that cannot be loaded, or an index that cannot be saved.
+    except (OSError, ValueError, RuntimeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    pipeline.save(args.output)
 
     print(
         f"Ingested {len(report.ingested)} files, {report.chunks} chunks, in {report.seconds:.1f} s"

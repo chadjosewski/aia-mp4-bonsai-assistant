@@ -339,5 +339,38 @@ def test_script_refuses_a_bad_output_before_embedding(
     assert "not an index folder" in capsys.readouterr().err
 
 
-def test_script_uses_the_baseline_config_by_default(script):
-    assert script.DEFAULT_CONFIG == BASELINE
+def test_script_takes_a_grid_of_one_setup_and_needs_no_key_for_its_reranker(
+    tmp_path, pdfs, script, config, capsys, monkeypatch
+):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    grid = config.with_name("final.yaml")
+    vary = {"retriever.kind": ["hybrid"], "reranker.model": ["gpt-5.4-mini"]}
+    grid.write_text(yaml.safe_dump({"base": config.name, "vary": vary}), encoding="utf-8")
+    args = [str(pdfs[0].parent), "-o", str(tmp_path / "index"), "--config", str(grid)]
+    assert script.main(args) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith("Setup: ") and f"-gpt-5.4-mini, from {grid}\n" in printed
+    Pipeline.load(tmp_path / "index", settings(retriever={"kind": "hybrid"}))
+
+
+@pytest.mark.parametrize("text", ["chunker: [", "[]", "", "base: nowhere.yaml\nvary: {}"])
+def test_script_names_a_wrong_settings_file_in_one_line(
+    tmp_path, pdfs, script, config, capsys, text
+):
+    config.write_text(text, encoding="utf-8")
+    args = [str(pdfs[0].parent), "-o", str(tmp_path / "index"), "--config", str(config)]
+    assert script.main(args) == 1
+    error = capsys.readouterr().err
+    assert f"Error: {config} cannot be used" in error and len(error.strip().splitlines()) == 1
+    assert not (tmp_path / "index").exists()
+
+
+def test_script_explains_a_model_that_cannot_be_loaded(
+    tmp_path, pdfs, script, config, capsys, monkeypatch
+):
+    def missing(settings):
+        raise OSError("no such model")
+
+    monkeypatch.setattr("mp4.pipeline.build_embedder", missing)
+    args = [str(pdfs[0].parent), "-o", str(tmp_path / "index"), "--config", str(config)]
+    assert script.main(args) == 1 and "Error: no such model" in capsys.readouterr().err

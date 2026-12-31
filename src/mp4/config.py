@@ -140,6 +140,12 @@ class JudgeSettings(LLMSettings):
     prompt: str = Field("answer_judge_v1.md", pattern=r"^\w[\w.-]*\.md$")  # a file of prompts/
 
 
+class UsageSettings(_Strict):
+    """How much the web page and scripts/serve.py may send to paid models, all questions together."""
+
+    max_input_tokens: int = Field(ge=0)
+
+
 class Settings(_Strict):
     chunker: ChunkerSettings
     embedder: EmbedderSettings

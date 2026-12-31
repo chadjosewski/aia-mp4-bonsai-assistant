@@ -51,6 +51,7 @@ def root(tmp_path) -> Path:
     root = tmp_path / "project"
     (root / "config").mkdir(parents=True)
     shutil.copy(ROOT / "app.py", root)
+    shutil.copy(ROOT / "config" / "usage.yaml", root / "config")
     baseline = yaml.safe_load((ROOT / "config" / "baseline.yaml").read_text(encoding="utf-8"))
     baseline["embedder"]["model"] = "hash-bow-64"
     (root / "config" / "baseline.yaml").write_text(yaml.safe_dump(baseline), encoding="utf-8")
@@ -90,6 +91,17 @@ def ingested(monkeypatch) -> list[list[str]]:
 
     monkeypatch.setattr(pipeline.Pipeline, "ingest", classmethod(ingest))
     return built
+
+
+def limit(root: Path, tokens: object) -> None:
+    text = yaml.safe_dump({"max_input_tokens": tokens})
+    (root / "config" / "usage.yaml").write_text(text, encoding="utf-8")
+
+
+def used(root: Path, tokens: int, folder: str = "local") -> None:
+    (root / folder).mkdir(exist_ok=True)
+    usage = {"input_tokens": tokens, "output_tokens": 6, "calls": []}
+    (root / folder / "usage.json").write_text(json.dumps(usage), encoding="utf-8")
 
 
 def open_page(root: Path) -> AppTest:
@@ -193,7 +205,7 @@ def test_a_gpt_model_orders_the_passages_and_its_calls_are_counted(root, model, 
     assert "two paid calls to OpenAI, or up to 8" in said
     ask(page)
     assert BOOK[DOORS] in plain(page) and not page.error
-    assert ranking.meter.path == root / "results" / "usage.json"
+    assert ranking.meter.path == root / "local" / "usage.json"
     assert not (root / "cache" / "rerank").exists()
     page.radio[0].set_value("uploads").run()
     assert "to put the best ones first" in words(page)
@@ -653,9 +665,8 @@ def test_a_call_that_is_still_running_counts_against_the_cap_for_every_visitor(r
             with meters[-1].reserve(80):
                 return super().structured(*args, **kwargs)
 
-    real = llm.UsageMeter
     monkeypatch.setattr(llm, "OpenAILLM", Metered)
-    monkeypatch.setattr(llm, "UsageMeter", lambda path: real(path, max_input_tokens=100))
+    limit(root, 100)
     one, two = open_page(root), open_page(root)
     ask(one)
     assert "layer set [1]" in plain(one)
@@ -709,16 +720,54 @@ def test_no_book_at_all_is_explained(root, model):
 
 
 def test_the_cost_and_the_tokens_used_are_shown(root, model):
-    (root / "results").mkdir()
-    usage = {"input_tokens": 12_345, "output_tokens": 6, "calls": []}
-    (root / "results" / "usage.json").write_text(json.dumps(usage), encoding="utf-8")
+    used(root, 12_345)
+    used(root, 6_000_000, "results")  # what the evaluation sent, which is no concern of a reader's
     said = words(open_page(root))
-    assert "paid" in said and "12,345 of 7,000,000" in said
+    assert "paid" in said and "12,345 of 1,000,000" in said and "config/usage.yaml" in said
+
+
+@pytest.mark.parametrize("ranked", [False, True])
+def test_at_the_limit_the_page_says_how_to_raise_it_and_goes_on_once_it_is_raised(
+    root, monkeypatch, ranked
+):
+    """With the real client, whose server is replaced."""
+    sent = []
+
+    def reply(transport, request):
+        sent.append(request)
+        ranking = "order" in json.dumps(json.loads(request.content)["response_format"])
+        content = {"order": [1]} if ranking else covered().model_dump()
+        message = {"role": "assistant", "content": json.dumps(content)}
+        body = {"id": "x", "object": "chat.completion", "created": 1, "model": "m",
+                "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
+                "usage": {"prompt_tokens": 70, "completion_tokens": 8, "total_tokens": 78}}  # fmt: skip
+        return httpx.Response(200, json=body, request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reply)
+    if ranked:
+        final(root, **{"reranker.model": ["gpt-5.4-mini"]})
+    limit(root, 500)
+    used(root, 499)
+    page = ask(open_page(root))
+    said = page.error[0].value
+    assert "token limit" in said and "local/usage.json" in said
+    assert "raise max_input_tokens in config/usage.yaml" in said and str(root) not in words(page)
+    assert not sent and BOOK[WALLS] in plain(page)
+    limit(root, 100_000)
+    ask(page)  # without starting the page again
+    assert "layer set [1]" in plain(page) and len(sent) == 1 + ranked
+    assert f"{499 + 70 * len(sent)} of 100,000" in words(page)
+
+
+def test_a_limit_that_cannot_be_read_is_named_without_a_traceback(root, model):
+    limit(root, "many")
+    page = open_page(root)
+    assert "config/usage.yaml" in page.error[0].value and str(root) not in words(page)
 
 
 def test_a_usage_file_that_cannot_be_read_is_explained_without_its_path(root, model):
-    (root / "results").mkdir()
-    (root / "results" / "usage.json").write_text("{", encoding="utf-8")
+    used(root, 0)
+    (root / "local" / "usage.json").write_text("{", encoding="utf-8")
     page = open_page(root)
     assert "tokens used" in page.warning[0].value and str(root) not in words(page)
 

@@ -14,7 +14,7 @@ import os
 import re
 import shutil
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
@@ -24,8 +24,8 @@ import streamlit as st
 import yaml
 
 from mp4.answer import AnswerError, answer
-from mp4.config import Settings, is_hosted, load_settings
-from mp4.experiment import load_grid
+from mp4.asking import SettingsError, default_setup_file, load_setup, token_limit
+from mp4.config import Settings, is_hosted
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.pipeline import IndexMismatch, IngestError, Pipeline
 from mp4.registry import has_hosted_reranker, has_llm_reranker
@@ -33,14 +33,13 @@ from mp4.rerank import RerankError
 from mp4.schemas import Chunk, QAResponse
 
 ROOT = Path(__file__).resolve().parent
-FINAL = ROOT / "config" / "final.yaml"  # the setup that won, as a grid of one
-BASELINE = ROOT / "config" / "baseline.yaml"
 BOOK = ROOT / "config" / "book.yaml"
 PAPERS = ROOT / "data" / "papers"
 SAMPLE = ROOT / "data" / "sample"
 INDICES = ROOT / "cache" / "indices"
 UPLOADS = ROOT / "cache" / "uploads"
-USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap is checked against
+USAGE_FILE = ROOT / "local" / "usage.json"  # what this page and scripts/serve.py have sent
+LIMIT_FILE = ROOT / "config" / "usage.yaml"  # how much they may send
 
 MAX_MB = 20
 MAX_FILES = 10
@@ -120,19 +119,25 @@ class Book:
     chapters: dict[str, str]  # file name -> address below `url`
 
 
-def default_settings() -> Settings:
-    path = FINAL if FINAL.is_file() else BASELINE
-    name = f"config/{path.name}"
+def shown(path: Path) -> str:
+    """How the page names a file of its own: without this computer's folders."""
+    return path.relative_to(ROOT).as_posix()
+
+
+def read_settings[T](read: Callable[[Path], T], path: Path) -> T:
     try:
-        setups = load_grid(path) if path == FINAL else [load_settings(path)]
-    except (OSError, ValueError, TypeError, yaml.YAMLError) as error:
-        log.exception("%s cannot be used", path)
+        return read(path)
+    except SettingsError as error:
+        log.exception("the page cannot use its settings")
         raise Unusable(
-            f"The settings in {name} cannot be used. The terminal window says why."
+            f"{shown(path)} {error.plain}."
+            if error.plain
+            else f"The settings in {shown(path)} cannot be used. The terminal window says why."
         ) from error
-    if len(setups) != 1:
-        raise Unusable(f"{name} must describe one setup, but it describes {len(setups)}.")
-    return setups[0]
+
+
+def default_settings() -> Settings:
+    return read_settings(load_setup, default_setup_file(ROOT / "config"))
 
 
 def lacks_ranking_key(settings: Settings) -> bool:
@@ -149,10 +154,20 @@ def edition_of(folder: Path) -> str | None:
     return found[1] if found else None
 
 
-@st.cache_resource
-def usage_meter(path: str) -> UsageMeter:
+@st.cache_resource(show_spinner=False)
+def shared_meter(path: str) -> UsageMeter:
     """One for all visitors: only a shared meter knows of the calls that are still running."""
     return UsageMeter(Path(path))
+
+
+def usage_meter() -> UsageMeter:
+    """The meter with the limit as it is now, so that raising it needs no restart.
+
+    It stays the same meter, because the ranking model of an index that is open keeps it.
+    """
+    meter = shared_meter(str(USAGE_FILE))
+    meter.max_input_tokens = read_settings(token_limit, LIMIT_FILE)
+    return meter
 
 
 @st.cache_resource
@@ -163,7 +178,11 @@ def index_lock() -> threading.Lock:
 
 @st.cache_resource(max_entries=4, show_spinner=False)
 def open_book(
-    folder: str, files: tuple[tuple[str, int, int], ...], index: str, settings_json: str
+    folder: str,
+    files: tuple[tuple[str, int, int], ...],
+    index: str,
+    settings_json: str,
+    _meter: UsageMeter,
 ) -> Collection:
     """The book's index, built if there is none that fits. `files` makes a changed book a new one."""
     settings = Settings.model_validate_json(settings_json)
@@ -171,13 +190,13 @@ def open_book(
     skipped: dict[str, str] = {}
     with index_lock():
         try:
-            pipeline = Pipeline.load(Path(index), settings, usage_meter(str(USAGE_FILE)))
+            pipeline = Pipeline.load(Path(index), settings, _meter)
             indexed = {chunk.metadata["source"] for chunk in pipeline.chunks}
             late = "it was left out when the search index was built."
             skipped = {p.name: late for p in paths if p.name not in indexed}
         except (FileNotFoundError, IndexMismatch, ValueError) as error:
             log.info("building the index: %s", error)
-            pipeline, report = Pipeline.ingest(paths, settings, meter=usage_meter(str(USAGE_FILE)))
+            pipeline, report = Pipeline.ingest(paths, settings, meter=_meter)
             pipeline.save(Path(index))
             skipped = {name: plain_reason(reason) for name, reason in report.skipped.items()}
     return Collection(pipeline, {p.name: _title(p) for p in paths}, skipped)
@@ -191,7 +210,7 @@ def _title(path: Path) -> str:
         return path.stem
 
 
-def book_collection(folder: Path, settings: Settings) -> Collection:
+def book_collection(folder: Path, settings: Settings, meter: UsageMeter) -> Collection:
     paths = sorted(p for p in folder.glob("*.pdf") if p.is_file())
     stats = [(p.name, p.stat()) for p in paths]
     files = tuple((name, s.st_size, s.st_mtime_ns) for name, s in stats)
@@ -205,7 +224,7 @@ def book_collection(folder: Path, settings: Settings) -> Collection:
         else "Opening the search index."
     )
     with st.spinner(message):
-        return open_book(str(folder), files, str(index), settings.model_dump_json())
+        return open_book(str(folder), files, str(index), settings.model_dump_json(), meter)
 
 
 # --- Uploads
@@ -249,7 +268,7 @@ def plain_reason(reason: str) -> str:
     return f"{reason}."
 
 
-def upload_collection(files: Sequence, settings: Settings) -> Collection:
+def upload_collection(files: Sequence, settings: Settings, meter: UsageMeter) -> Collection:
     """The visitor's PDFs, indexed again only when they or the settings change."""
     state = st.session_state
     key = (tuple(f.file_id for f in files), settings.model_dump_json())
@@ -274,9 +293,7 @@ def upload_collection(files: Sequence, settings: Settings) -> Collection:
     if paths:
         with st.spinner("Reading your PDFs."):
             try:
-                pipeline, report = Pipeline.ingest(
-                    paths, settings, meter=usage_meter(str(USAGE_FILE))
-                )
+                pipeline, report = Pipeline.ingest(paths, settings, meter=meter)
                 left_out = report.skipped
             except IngestError as error:
                 left_out = error.skipped
@@ -289,18 +306,19 @@ def upload_collection(files: Sequence, settings: Settings) -> Collection:
 # --- Asking
 
 
-def ask(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
+def ask(asked: Asked, pipeline: Pipeline, settings: Settings, meter: UsageMeter) -> None:
     """Answer into `asked`. Nothing here may use Streamlit: see Asked."""
     try:
-        llm = OpenAILLM(settings.llm, usage_meter(str(USAGE_FILE)))
+        llm = OpenAILLM(settings.llm, meter)
         asked.response = answer(asked.question, pipeline, llm)
         return
     except MissingKey:
         pass  # said beside the question already
     except CapReached:
         asked.problem = (
-            "The token limit is reached, so no answer was written. Search still works: these "
-            "passages are the closest to your question."
+            "The token limit is reached, so no answer was written. The count is in "
+            f"{shown(USAGE_FILE)}. To send more, raise max_input_tokens in {shown(LIMIT_FILE)}. "
+            "Search still works: these passages are the closest to your question."
         )
     except MeterError:
         log.exception("the usage file cannot be used")
@@ -343,9 +361,9 @@ def closest(question: str, pipeline: Pipeline) -> list[Chunk]:
     return [r.chunk for r in found]
 
 
-def ask_or_explain(asked: Asked, pipeline: Pipeline, settings: Settings) -> None:
+def ask_or_explain(asked: Asked, pipeline: Pipeline, settings: Settings, meter: UsageMeter) -> None:
     try:
-        ask(asked, pipeline, settings)
+        ask(asked, pipeline, settings, meter)
     except Exception:
         log.exception("the question failed")
         asked.problem = "Something went wrong with this question. The terminal window says what."
@@ -452,7 +470,7 @@ def receiver(settings: Settings) -> str | None:
     return "the answer model's server" if is_hosted(settings.llm.base_url) else None
 
 
-def cost_note(settings: Settings, has_key: bool) -> None:
+def cost_note(settings: Settings, has_key: bool, meter: UsageMeter) -> None:
     if not has_key:
         st.warning(
             "No answers can be written, because no API key is set. Search still works and is "
@@ -464,7 +482,6 @@ def cost_note(settings: Settings, has_key: bool) -> None:
     if not to:
         note("Answers are written by a model on this computer or its network, at no charge.")
         return
-    meter = usage_meter(str(USAGE_FILE))
     try:
         used = f"{meter.input_tokens:,} of {meter.max_input_tokens:,}"
     except MeterError:
@@ -477,7 +494,8 @@ def cost_note(settings: Settings, has_key: bool) -> None:
     note(
         f"Each question is {'two paid calls' if len(to) == 2 else 'a paid call'} to "
         f"{' and '.join(dict.fromkeys(to))}, or up to {4 * len(to)} if a reply cannot be used. "
-        f"Tokens sent so far: {used}. A token is a short piece of text, and the price is per token."
+        f"Tokens sent so far: {used}, a limit that is set in {shown(LIMIT_FILE)}. A token is a short "
+        "piece of text, and the price is per token."
     )
 
 
@@ -541,7 +559,7 @@ def about(book: Book, edition: str | None) -> None:
 def page(may_send: bool) -> None:
     if not may_send and withdraw():
         st.session_state.notice = NOT_SENT
-    defaults = default_settings()
+    defaults, meter = default_settings(), usage_meter()
     unranked = lacks_ranking_key(defaults)
     if unranked:
         defaults = defaults.changed(reranker={"model": None})
@@ -605,7 +623,7 @@ def page(may_send: bool) -> None:
             on_click=submitted,
             disabled=is_running() or (ready and waiting() is not None),
         )
-    cost_note(settings, has_key)
+    cost_note(settings, has_key, meter)
     if unranked and has_key:  # without any key, the note above says what to set
         st.warning(
             "The passages are not put in order by a GPT model, because OPENAI_API_KEY is not set. "
@@ -613,9 +631,9 @@ def page(may_send: bool) -> None:
         )
 
     if where == "book":
-        collection = _open_the_book(folder, opened_with)
+        collection = _open_the_book(folder, opened_with, meter)
     else:
-        collection = upload_collection(files, opened_with)
+        collection = upload_collection(files, opened_with, meter)
     st.session_state.opened = opens
     if not ready and waiting() and not is_running():
         st.session_state.may_send = True
@@ -627,11 +645,13 @@ def page(may_send: bool) -> None:
         subject = "The sample chapters do"
     # One place that is emptied at once, so that the last answer is not seen under a new question.
     with st.empty().container():
-        result(collection, settings, listed if where == "book" else None, subject)
+        result(collection, settings, meter, listed if where == "book" else None, subject)
     about(listed, edition)
 
 
-def result(collection: Collection, settings: Settings, book: Book | None, subject: str) -> None:
+def result(
+    collection: Collection, settings: Settings, meter: UsageMeter, book: Book | None, subject: str
+) -> None:
     """Answer the question that is waiting, if there is one, and show what came of the last."""
     asked = st.session_state.get("asked")
     if asked and collection.pipeline is None:
@@ -642,7 +662,7 @@ def result(collection: Collection, settings: Settings, book: Book | None, subjec
         pipeline.settings = settings
         with st.spinner("Working on your question."):
             if asked.claim.acquire(blocking=False):
-                ask_or_explain(asked, pipeline, settings)
+                ask_or_explain(asked, pipeline, settings, meter)
             else:
                 asked.done.wait()
         st.rerun()  # brings the button back, and the new count of tokens
@@ -657,11 +677,11 @@ def show_notice() -> None:
         st.warning(notice)
 
 
-def _open_the_book(folder: Path, settings: Settings) -> Collection:
+def _open_the_book(folder: Path, settings: Settings, meter: UsageMeter) -> Collection:
     if not any(folder.glob("*.pdf")):
         raise Unusable("There are no PDFs of the book in data/papers or data/sample.")
     try:
-        return book_collection(folder, settings)
+        return book_collection(folder, settings, meter)
     except Exception as error:
         log.exception("the book's index could not be opened or built")
         raise Unusable(

@@ -1053,7 +1053,7 @@ def test_serve_prints_the_answer_and_its_sources(monkeypatch, script, index, con
     assert run(script, index, config, "-q", QUERY) == 0
     out = capsys.readouterr().out
     page = Pipeline.load(index, settings()).retrieve(QUERY)[1].chunk
-    assert out.startswith("Layers [2].\n")
+    assert f"Setup: fixed-bm25, from {config}\n" in out and "\nLayers [2].\n" in out
     number = page.metadata["page_number"]
     assert f"[2] walls.pdf, page {number}: {page.content}" in out
 
@@ -1128,7 +1128,7 @@ def test_serve_stops_quietly_on_ctrl_c(monkeypatch, script, index, config, capsy
     assert capsys.readouterr().err == ""
 
 
-@pytest.mark.parametrize("module", ["yaml", "mp4.answer", "mp4.pipeline"])
+@pytest.mark.parametrize("module", ["mp4.answer", "mp4.asking", "mp4.pipeline"])
 def test_serve_stops_quietly_on_ctrl_c_during_its_imports(monkeypatch, capsys, module):
     real = builtins.__import__
 
@@ -1168,5 +1168,43 @@ def test_serve_timeout_prints_no_traceback(monkeypatch, script, index, config, c
     assert len(error.strip().splitlines()) == 1
 
 
-def test_serve_defaults(script):
-    assert script.DEFAULT_CONFIG == BASELINE
+def test_serve_takes_a_grid_of_one_setup(monkeypatch, script, index, config, capsys):
+    grid = config.with_name("final.yaml")
+    grid.write_text(f"base: {config.name}\nvary:\n  retriever.kind: [bm25]\n", encoding="utf-8")
+    fake_model(monkeypatch, script, draft("Layers [1]."))
+    assert run(script, index, grid, "-q", QUERY) == 0
+    assert f"Setup: fixed-bm25, from {grid}\n" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text", ["chunker: [", "[]", "", "base: nowhere.yaml\nvary: {}"])
+def test_serve_names_a_wrong_settings_file_in_one_line(script, index, config, capsys, text):
+    config.write_text(text, encoding="utf-8")
+    assert run(script, index, config, "-q", QUERY) == 1
+    error = capsys.readouterr().err
+    assert f"Error: {config} cannot be used" in error and len(error.strip().splitlines()) == 1
+
+
+def test_serve_counts_apart_and_says_where_and_how_to_go_on_at_the_limit(
+    monkeypatch, script, index, config, tmp_path, capsys
+):
+    limit = tmp_path / "limit.yaml"
+    limit.write_text("max_input_tokens: 9000", encoding="utf-8")
+    monkeypatch.setattr(script, "LIMIT_FILE", limit)
+    server = Server(monkeypatch, completion(tokens=(8900, 10)), completion())
+    assert run(script, index, config, "-q", QUERY) == 0
+    assert f"0 of 9,000, counted in {script.USAGE_FILE}" in capsys.readouterr().out
+    assert run(script, index, config, "-q", QUERY) == 1
+    printed, error = capsys.readouterr()
+    assert "8,900 of 9,000" in printed and str(limit) in printed
+    assert str(script.USAGE_FILE) in error and f"raise max_input_tokens in {limit}" in error
+    assert len(server.requests) == 1 and len(error.strip().splitlines()) == 1
+
+
+def test_serve_speaks_of_no_payment_for_a_model_on_this_computer(
+    monkeypatch, script, index, config, capsys
+):
+    data = settings().model_dump() | {"llm": LOCAL.model_dump()}
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    Server(monkeypatch, completion())
+    assert run(script, index, config, "-q", QUERY) == 0
+    assert "paid" not in capsys.readouterr().out and not script.USAGE_FILE.exists()

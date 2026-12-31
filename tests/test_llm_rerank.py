@@ -401,7 +401,7 @@ def test_evaluate_explains_a_search_that_fails(ready, gpt, monkeypatch, capsys, 
     assert one_message(capsys.readouterr().err)
 
 
-@pytest.mark.parametrize("name", ["evaluate", "answer_questions", "make_labels", "ingest", "serve"])
+@pytest.mark.parametrize("name", ["evaluate", "answer_questions", "make_labels", "serve"])
 def test_each_script_says_when_the_key_is_missing(ready, monkeypatch, capsys, name):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     module = loaded(name, ready, monkeypatch)
@@ -411,7 +411,6 @@ def test_each_script_says_when_the_key_is_missing(ready, monkeypatch, capsys, na
         "evaluate": evaluate_argv(ready, "--paid"),
         "answer_questions": answer_argv(ready, "--paid"),
         "make_labels": extend_argv(ready, "--reason", "r", "--paid-search", grid=ready.grid),
-        "ingest": [str(ready.papers), "-o", str(ready.root / "index"), "--config", str(config)],
         "serve": ["-i", str(ready.root / "index"), "--config", str(config), "-q", "roof?"],
     }[name]
     assert module.main(given) == 1
