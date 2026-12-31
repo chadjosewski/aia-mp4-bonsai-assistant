@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 import httpx
 import pytest
@@ -19,7 +20,7 @@ from mp4.answers import (
     question_hash,
 )
 from mp4.answersheet import COLUMNS, read_answer_sheet, sheet_ids, write_answer_sheet
-from mp4.config import load_settings
+from mp4.config import load_judge_settings, load_settings
 from mp4.judge import (
     CRITERIA,
     AnswerScore,
@@ -37,6 +38,8 @@ from mp4.llm import BadReply, CapReached, FakeLLM, LLMError, OpenAILLM, Refused
 from mp4.questions import BroadQuestion, KeyPoint
 from mp4.relevance import STAND_IN, text_hash
 from mp4.schemas import Chunk, Citation, QAResponse, stable_id
+
+ROOT = Path(__file__).resolve().parents[1]
 
 SETTINGS = load_settings(GRID.parents[1] / "baseline.yaml")
 CHUNKS = [
@@ -604,6 +607,34 @@ def test_a_hosted_judge_needs_leave_to_be_paid_for(ready, judging, capsys, monke
     assert "--paid" in capsys.readouterr().err
 
 
+def test_a_paid_judge_reasons_as_told_and_its_scores_say_so(ready, judging, monkeypatch):
+    ready.answers.write_text(
+        ready.answers.read_text().replace(f'"model": "{STAND_IN}"', '"model": "gpt-test-mini"')
+    )
+    made = []
+
+    def client(settings, meter, **options):
+        made.append((settings.base_url, meter.max_input_tokens, options["reasoning_effort"]))
+        return judging._StandIn()
+
+    monkeypatch.setattr(judging, "OpenAILLM", client)
+    path = settings_file(ready, "model: gpt-test\nbase_url: null\nreasoning_effort: medium\n")
+    assert judging.main([*argv(ready, "--judge", path), "--paid"]) == 0
+    assert made == [(None, 6_000_000, "medium")]
+    saved = ready.root / "scores" / "fixed-bm25.tune.scores.json"
+    assert load_scores(saved).judge == "gpt-test, reasoning effort medium"
+
+
+def test_the_reasons_come_before_the_scores():
+    assert next(iter(AnswerScore.model_fields)) == "reasons"
+
+
+def test_the_paid_judge_of_the_repository_is_not_the_writer_of_the_answers():
+    judge = load_judge_settings(ROOT / "config" / "judge.yaml")
+    writer = load_settings(ROOT / "config" / "baseline.yaml").llm.model
+    assert judge.model != writer and (ROOT / "prompts" / judge.prompt).is_file()
+
+
 def test_the_local_judge_gets_its_settings_and_no_leave_is_needed(ready, judging, monkeypatch):
     ready.answers.write_text(
         ready.answers.read_text().replace(f'"model": "{STAND_IN}"', '"model": "gpt-test"')
@@ -617,7 +648,9 @@ def test_the_local_judge_gets_its_settings_and_no_leave_is_needed(ready, judging
     monkeypatch.setattr(judging, "OpenAILLM", client)
     path = settings_file(ready, "model: qwen\nbase_url: http://127.0.0.1:9/v1\ntimeout_s: 700\n")
     assert judging.main(argv(ready, "--judge", path)) == 0
-    assert made == [("http://127.0.0.1:9/v1", {"timeout_s": 700, "resends": 0})]
+    assert made == [
+        ("http://127.0.0.1:9/v1", {"timeout_s": 700, "resends": 0, "reasoning_effort": None})
+    ]
 
 
 def test_no_judge_is_guessed(ready, judging, capsys):

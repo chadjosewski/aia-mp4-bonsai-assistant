@@ -10,6 +10,7 @@ uv run python scripts/judge_answers.py ANSWERS.json -p data/papers/ -q data/ques
     base_url: http://127.0.0.1:8080/v1    # an SSH tunnel's end is on this computer too
     timeout_s: 600                        # how long to wait for one reply
     prompt: answer_judge_v1.md            # a file in prompts/; another needs a folder of its own
+    reasoning_effort: medium              # for OpenAI only
 
 The key comes from LOCAL_LLM_API_KEY. A server outside this computer's network, OpenAI included,
 is refused unless --paid is given. The model that wrote the answers cannot score them.
@@ -174,7 +175,17 @@ def _run(args: argparse.Namespace) -> int:
                 "http://127.0.0.1:8080/v1"
             )
         # The judge asks again itself, so a server that hangs is not waited for 3 x 3 times.
-        llm = OpenAILLM(judge, UsageMeter(USAGE_FILE), timeout_s=judge.timeout_s, resends=0)
+        llm = OpenAILLM(
+            judge,
+            UsageMeter(USAGE_FILE),
+            timeout_s=judge.timeout_s,
+            resends=0,
+            reasoning_effort=judge.reasoning_effort,
+        )
+        if (
+            judge.base_url is None and judge.reasoning_effort
+        ):  # another effort gives other scores, so it is saved with them
+            model = f"{model}, reasoning effort {judge.reasoning_effort}"
 
     stand_in = answers.made_from["models"] == STAND_IN
     # The labels are not needed here: each passage is checked against the saved answer instead.

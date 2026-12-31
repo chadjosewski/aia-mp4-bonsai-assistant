@@ -12,7 +12,7 @@ from .passages import build_prompt
 from .pipeline import Pipeline, seconds_saved
 from .schemas import Citation, QAResponse, RetrievalResult
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "answer_v1.md"
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "answer_v2.md"
 NOTHING_FOUND = "No passage was found to answer this from."
 _NOT_COVERED = "The passages found do not answer this question."
 _SNIPPET = 200

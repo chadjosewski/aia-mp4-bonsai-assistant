@@ -56,10 +56,12 @@ class Scores(BaseModel):
         return [getattr(self, name) for name in CRITERIA]
 
 
-class AnswerScore(Scores):
-    """What the model returns."""
-
+class _Reasons(BaseModel):
     reasons: str
+
+
+class AnswerScore(Scores, _Reasons):
+    """What the model returns: the reasons first, so that the scores follow from them."""
 
 
 class ScoredAnswer(BaseModel):
