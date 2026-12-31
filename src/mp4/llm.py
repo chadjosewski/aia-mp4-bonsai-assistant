@@ -233,14 +233,18 @@ class OpenAILLM(BaseLLM):
         self.reasoning_effort = reasoning_effort if openai else None
         self.meter = meter if hosted else None
         self._key, self._timeout_s = key, timeout_s
-        # A redirect would take the request, key and all, somewhere the settings did not name.
-        elsewhere = {
-            "event_hooks": {"request": [_send_only_our_headers(key)]},
-            "follow_redirects": False,
-        }
+        http = {}
+        if not openai:
+            # A redirect would take the request, key and all, somewhere the settings did not name.
+            http |= {
+                "event_hooks": {"request": [_send_only_our_headers(key)]},
+                "follow_redirects": False,
+            }
+        if not hosted:  # and so would a proxy that is set for the rest of the world
+            http["mounts"] = dict.fromkeys(("http://", "https://", "all://"))
         client = OpenAI(
             api_key=key,
-            http_client=DefaultHttpxClient(**({} if openai else elsewhere)),
+            http_client=DefaultHttpxClient(**http),
             # Named, because the SDK would otherwise take OPENAI_BASE_URL from the environment.
             base_url=_OPENAI_URL if openai else settings.base_url,
             timeout=timeout_s,

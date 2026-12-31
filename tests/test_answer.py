@@ -638,6 +638,37 @@ def test_a_local_server_is_used_whatever_the_environment_says(monkeypatch, meter
     assert "sk-test-key" not in str(server.requests[0].headers)
 
 
+@pytest.mark.parametrize("name", ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"])
+@pytest.mark.parametrize(
+    ("url", "through_it"),
+    [
+        ("http://localhost:8080/v1", False),
+        ("https://127.0.0.1:8080/v1", False),
+        ("http://192.168.1.20:8080/v1", False),
+        ("https://models.example/v1", True),
+        (None, True),
+    ],
+)
+def test_a_proxy_never_sees_what_is_sent_to_a_local_server(
+    monkeypatch, meter, name, url, through_it
+):
+    for other in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(other, raising=False)
+        monkeypatch.delenv(other.lower(), raising=False)
+    monkeypatch.setenv(name, "http://proxy.example:3128")
+    pools = []
+
+    def handle(transport, request):
+        pools.append(type(transport._pool).__name__)
+        return httpx.Response(200, json=completion().json(), request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    config = HOSTED if url is None else LLMSettings(model="m", base_url=url)
+    OpenAILLM(config, meter).structured("p", "s", DraftAnswer)
+    through_it = through_it and name != "HTTP_PROXY"  # which is not for https
+    assert pools == ["HTTPProxy" if through_it else "ConnectionPool"]
+
+
 # --- OpenAILLM, over a fake HTTP transport ---
 
 GOOD = json.dumps({"answer": "Layers [1].", "covered": True})
