@@ -43,9 +43,14 @@ LIMIT_FILE = ROOT / "config" / "usage.yaml"  # how much they may send
 
 MAX_MB = 20
 MAX_FILES = 10
+MAX_NAME_BYTES = 200  # of an upload without ".pdf"; a disk may allow 255 for the whole name
 MAX_QUESTION = 500  # characters
 MOST_PASSAGES = 20
 NOT_SENT = "Your question was not sent. To send it, ask it again."
+STILL_BUSY = (
+    "Your new question was not sent, because the last one was still being answered. To send it, "
+    "ask it again."
+)
 
 CHUNKERS = {
     "fixed": "Into equal lengths",
@@ -245,7 +250,8 @@ def remove_folder(folder: Path) -> None:
 def safe_name(name: str, taken: set[str]) -> str:
     """A file name that is safe on any system and differs from those in `taken`, which it joins."""
     stem = re.sub(r"\.pdf$", "", re.split(r"[/\\]", name)[-1], flags=re.IGNORECASE)
-    stem = re.sub(r"[^\w .()-]+", "_", stem)[:80].strip(" .") or "file"
+    stem = re.sub(r"[^\w .()-]+", "_", stem)[:80]
+    stem = stem.encode()[:MAX_NAME_BYTES].decode(errors="ignore").strip(" .") or "file"
     if _WINDOWS_DEVICE.match(stem):
         stem = f"_{stem}"
     unique, number = f"{stem}.pdf", 1
@@ -383,11 +389,14 @@ def is_running() -> bool:
 
 
 def submitted() -> None:
-    if is_running():
-        return  # a double click, which would be charged twice
-    forget_answer()
+    question = st.session_state.question.strip()
+    if (asked := waiting()) and not withdraw():  # it is being answered
+        if question not in ("", asked.question):  # and not a double click, which says the same
+            st.session_state.notice = STILL_BUSY
+        return
+    st.session_state.pop("asked", None)
     st.session_state.pop("notice", None)  # about the question that this one replaces
-    if question := st.session_state.question.strip():
+    if question:
         st.session_state.asked = Asked(question)
         st.session_state.may_send = True  # for the run that this click starts, and no other
     else:
@@ -656,7 +665,8 @@ def result(
     asked = st.session_state.get("asked")
     if asked and collection.pipeline is None:
         forget_answer()
-        asked, st.session_state.notice = None, "Add a PDF with text in it first."
+        st.session_state.notice = "Add a PDF with text in it first."
+        st.rerun()  # brings the button back, which was drawn as off for the question
     if asked and not asked.done.is_set():
         pipeline = copy.copy(collection.pipeline)  # the original is shared between visitors
         pipeline.settings = settings

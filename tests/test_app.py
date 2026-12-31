@@ -3,10 +3,12 @@
 import importlib.util
 import json
 import logging
+import os
 import shutil
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pymupdf
@@ -296,12 +298,13 @@ def test_a_saved_index_is_opened_again_and_a_changed_book_is_not_served_from_it(
     assert len(ingested) == 2
 
 
-def test_a_damaged_index_is_built_again(root, model, ingested):
+@pytest.mark.parametrize("emptied", ["chunks.jsonl", "vectors.npy"])
+def test_a_damaged_index_is_built_again(root, model, ingested, emptied):
     import streamlit as st
 
     open_page(root)
-    for chunks in (root / "cache" / "indices").glob("*/chunks.jsonl"):
-        chunks.write_text("", encoding="utf-8")
+    [file] = (root / "cache" / "indices").glob(f"*/{emptied}")
+    file.write_bytes(b"")
     st.cache_resource.clear()
     open_page(root)
     assert len(ingested) == 2
@@ -443,13 +446,18 @@ def test_two_visitors_do_not_see_each_others_answers(root, model):
     assert "You asked" in plain(one) and "You asked" not in plain(two)
 
 
-def unfinished(root: Path):
-    """A question that another run of the page has claimed and is still working on."""
+def the_page(root: Path):
+    """The page's code, without running it."""
     spec = importlib.util.spec_from_file_location("the_page", root / "app.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # where dataclasses look up their own module
     spec.loader.exec_module(module)
-    asked = module.Asked("an earlier question")
+    return module
+
+
+def unfinished(root: Path):
+    """A question that another run of the page has claimed and is still working on."""
+    asked = the_page(root).Asked("an earlier question")
     asked.claim.acquire()
     return asked
 
@@ -480,6 +488,41 @@ def test_a_question_sent_while_one_is_running_is_not_charged(root, model):
     timer.join()
     assert "You asked: an earlier question" in plain(page)
     assert not model.calls
+    assert "new question was not sent" in page.warning[0].value
+    assert page.text_input[0].value == "a second question" and not page.button[0].disabled
+
+
+def test_a_double_click_is_not_charged_twice_and_says_nothing(root, model):
+    page = open_page(root)
+    asked = page.session_state["asked"] = unfinished(root)
+    timer = threading.Timer(0.5, asked.done.set)
+    timer.start()
+    ask(page, " an earlier question ")
+    timer.join()
+    assert not model.calls and not page.warning
+
+
+def test_a_question_that_is_sent_at_the_moment_of_a_second_click_is_not_replaced(root, model):
+    page = open_page(root)
+    asked = page.session_state["asked"] = unfinished(root)
+    # Not claimed when the click is looked at, and claimed by the first run just before it is taken.
+    asked.claim = SimpleNamespace(locked=lambda: False, acquire=lambda blocking: False)
+    timer = threading.Timer(0.5, asked.done.set)
+    timer.start()
+    ask(page, "a second question")
+    timer.join()
+    assert page.session_state["asked"] is asked and not model.calls
+
+
+def test_answering_uses_nothing_of_streamlit(root, model):
+    module = the_page(root)
+    module.st = None  # another thread may have stopped the run, which ends at its next use
+    settings = module.default_settings()
+    book = pipeline.Pipeline.ingest(sorted((root / "data" / "papers").glob("*.pdf")), settings)[0]
+    model._replies.append(covered())
+    asked = module.Asked(QUESTION)
+    module.ask(asked, book, settings, llm.UsageMeter(root / "count.json"))
+    assert asked.response.covered and asked.problem is None
 
 
 def broken_chunker(monkeypatch, kind: str) -> None:
@@ -846,6 +889,16 @@ def test_with_only_unreadable_uploads_there_is_nothing_to_ask(root, model):
     assert "scan.pdf" in plain(page) and "fake.pdf" in plain(page)
     ask(page)
     assert "Add a PDF" in page.warning[-1].value
+    assert not model.calls and not page.button[0].disabled
+
+
+def test_without_a_pdf_the_page_asks_for_one_and_can_be_asked_again(root, model):
+    page = open_page(root)
+    page.radio[0].set_value("uploads").run()
+    for _ in range(2):
+        ask(page)
+        assert [w.value for w in page.warning] == ["Add a PDF with text in it first."]
+        assert not page.button[0].disabled and page.text_input[0].value == QUESTION
     assert not model.calls
 
 
@@ -862,18 +915,24 @@ def test_too_many_files_are_refused(root, model):
     assert "10.pdf" in plain(page) and "10 files" in plain(page)
 
 
+def with_a_colon(*names: str):
+    """A name that Streamlit itself refuses on Windows, before the page sees it."""
+    return pytest.param(*names, marks=pytest.mark.skipif(os.name == "nt", reason="has a colon"))
+
+
 @pytest.mark.parametrize(
     ("given", "kept"),
     [
         ("../../../evil.pdf", "evil.pdf"),
         ("..\\..\\evil.pdf", "evil.pdf"),
-        ("C:\\Users\\someone\\a.pdf", "a.pdf"),
+        with_a_colon("C:\\Users\\someone\\a.pdf", "a.pdf"),
         ("CON.pdf", "_CON.pdf"),
         ("<b>x</b>.pdf", "b_.pdf"),
-        ("a:b|c?.PDF", "a_b_c_.pdf"),
+        with_a_colon("a:b|c?.PDF", "a_b_c_.pdf"),
         ("...pdf", "file.pdf"),
         ("Grundriß Büro.pdf", "Grundriß Büro.pdf"),
         ("n" * 300 + ".pdf", "n" * 80 + ".pdf"),
+        pytest.param("\U00020000" * 300 + ".pdf", "\U00020000" * 50 + ".pdf", id="4 bytes each"),
     ],
 )
 def test_file_names_are_made_safe(root, model, given, kept):

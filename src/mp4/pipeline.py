@@ -159,7 +159,12 @@ class Pipeline:
                 f"the index in {dir} is damaged: {len(chunks)} chunks, not {manifest['chunks']}"
             )
         dense = settings.retriever.kind != "bm25"
-        vectors = np.load(dir / _VECTORS, allow_pickle=False) if manifest["has_vectors"] else None
+        try:
+            vectors = (
+                np.load(dir / _VECTORS, allow_pickle=False) if manifest["has_vectors"] else None
+            )
+        except EOFError as error:  # what NumPy says of an empty file
+            raise ValueError(f"the index in {dir} is damaged: {_VECTORS} is empty") from error
         embedder = build_embedder(settings) if dense else None
         return cls(settings, chunks, vectors, embedder, build_reranker(settings, meter))
 
