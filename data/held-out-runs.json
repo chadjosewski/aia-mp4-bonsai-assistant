@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "date": "2026-12-30T21:23:24-05:00",
+    "setup": "recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini",
+    "commit": "eb2e07a31d86e2a49e5f96742a5671cbcd6d330a",
+    "forced_because": null,
+    "settings": "ba8cf6ea4844f12336a4c8e746ab8255eef90d2a3490d6329f8da19ca5117134",
+    "answers": []
+  }
+]
