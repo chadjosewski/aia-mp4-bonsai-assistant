@@ -71,20 +71,34 @@ def refuse_unscored(guard: Path, setup: str) -> None:
 def _refuse_outside_pool(
     questions: Sequence[BroadQuestion], judged: Sequence[QuestionLabels], pipeline: Pipeline
 ) -> None:
-    """Refuse while a passage in the first 5 places was never labelled. It says nothing else."""
+    """Refuse while a passage that the figures look at was never labelled. It says nothing else."""
     pools = judged_ids(judged)
     outside = sum(
         r.chunk.id not in pools[q.id]
         for q in questions
-        for r in pipeline.retrieve(q.question, DEPTH)[:5]  # as deep as `run` asks
+        for r in pipeline.retrieve(q.question, DEPTH)  # as `run` asks, since MRR reads them all
     )
-    if outside:
-        raise OutsidePool(
-            f"the search finds {outside} passages in its first 5 places, over all questions, that "
-            "were never labelled. Label them first, with the grid file for GRID and a reason for "
-            "TEXT: scripts/make_labels.py PAPERS -q QUESTIONS -o LABELS --extend GRID --setup "
-            f"{experiment_id(pipeline.settings)} --half held_out --reason TEXT --paid"
+    if not outside:
+        return
+    settings = pipeline.settings
+    command = (
+        "scripts/make_labels.py PAPERS -q QUESTIONS -o LABELS --extend GRID --setup "
+        f"{experiment_id(settings)} --half held_out --reason TEXT"
+    )
+    if judged[0].made_from["server"] == "reviewed":  # a model's verdicts would not mix with these
+        search = " --paid-search" if has_hosted_reranker(settings) else ""
+        how = (
+            f"{command}{search} --to-review FILE, with a new FILE in cache/, because it holds the "
+            f"questions. Then, with the verdicts of the same reviewers, {command}{search} "
+            "--reviewed VERDICTS"
         )
+    else:
+        how = f"{command} --paid"
+    raise OutsidePool(
+        f"the search finds {outside} passages in its first {DEPTH} places, over all questions, "
+        "that were never labelled. Label them first, with the grid file for GRID and a reason for "
+        f"TEXT: {how}"
+    )
 
 
 def heldout(
@@ -132,6 +146,7 @@ def heldout(
     # A search that fails, as a paid one can, should do so before the run is recorded.
     for fact in inputs.single_facts:
         pipeline.retrieve(fact.question, DEPTH)
+    path.parent.mkdir(parents=True, exist_ok=True)  # so should a folder that cannot be made
     entry = {
         "date": datetime.now().astimezone().isoformat(timespec="seconds"),
         "setup": ident,

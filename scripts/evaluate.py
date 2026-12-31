@@ -1,8 +1,9 @@
 """Score every setup of a grid on the tuning half, or one setup on the held-out half.
 
 uv run python scripts/evaluate.py config/experiments/grid.yaml -p data/papers/ -q data/questions/
-    -l data/labels/ -o results/run-001/ [--fake | --paid] [--single-facts RUN --corpus FOLDER]
-    [--trials config/experiments/trials.yaml | --held-out SETUP [--force REASON]] [--fresh-replies]
+    -l data/labels/ -o results/run-001/ [--fake | --paid] [--fresh-replies]
+    [[--single-facts RUN --corpus FOLDER] [--trials config/experiments/trials.yaml]
+    | --held-out SETUP [--force REASON]]
 
 The models run on this computer and no hosted service is called. A setup that needs one is refused
 unless --paid is given. Each setup is saved when it is done, and the same command continues a run
@@ -18,7 +19,8 @@ the other scripts take. A file there from another run is kept unless --replace-f
 run without models writes both beside its results instead.
 
 The held-out half is scored once, for one named setup of the grid: a repeat needs --force with a
-reason, and both are recorded in data/held-out-runs.json.
+reason, and both are recorded in data/held-out-runs.json. Single facts are no part of it, because
+every tuning run showed the same ones.
 """
 
 import argparse
@@ -118,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--fresh-replies is for the tuning half")
     if args.fresh_replies and args.trials:
         parser.error("--fresh-replies is for a repeat of a setup, and not for trials")
+    if args.single_facts and args.held_out:
+        parser.error("--single-facts is for the tuning half: every tuning run showed the same ones")
     if args.fake and args.held_out:
         parser.error("the held-out half is not for a run without models")
     if args.fake and args.out.resolve().is_relative_to(FINAL.parent.resolve()):
@@ -269,7 +273,7 @@ def _try(
     except OutsidePool as error:
         raise OutsidePool(
             f"{error}\nTo label what the trials find: scripts/make_labels.py with --extend "
-            f"{args.grid} --setup {base.experiment_id} --trials {args.trials}"
+            f"{args.grid} --setup {base.experiment_id} --trials {args.trials} --reason TEXT"
         ) from error
     print(f"\n{len(decisions)} changes tried, each on the setup kept so far:")
     for d in decisions:

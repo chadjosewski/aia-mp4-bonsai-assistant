@@ -847,11 +847,11 @@ def unlabel(ready) -> int:
     questions = inputs.questions("held_out")
     judged = inputs.labels([BASE], "held_out", questions)["fixed"]
     found = inputs.pipeline(BASE, judged).retrieve(questions[0].question, 10)
-    for labels, places in ((data[0], (4, 5)), (data[1], (0, 1))):  # the sixth place is no matter
+    for labels, places in ((data[0], (4, 8)), (data[1], (0, 1))):  # MRR reads all 10 places
         gone = {str(found[n].chunk.id) for n in places}
         labels["judgements"] = [j for j in labels["judgements"] if j["chunk_id"] not in gone]
     path.write_text(json.dumps(data), encoding="utf-8")
-    return 3
+    return 4
 
 
 def test_a_held_out_run_with_passages_outside_the_pool_is_refused_and_does_not_count(
@@ -860,11 +860,40 @@ def test_a_held_out_run_with_passages_outside_the_pool_is_refused_and_does_not_c
     outside, before = unlabel(ready), ready.guard.read_bytes()
     assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 1
     printed, error = capsys.readouterr()
-    assert f"{outside} passages" in error and "not recorded" in error
-    command = f"--extend GRID --setup {experiment_id(BASE)} --half held_out --reason"
-    assert "make_labels.py" in error and command in error
+    assert f"{outside} passages in its first 10 places" in error and "not recorded" in error
     assert not re.search("relevant|ndcg|mrr|recall|precision", printed + error, re.IGNORECASE)
     assert ready.guard.read_bytes() == before and not ready.out.exists()
+
+
+@pytest.mark.parametrize("reviewed", [False, True])
+def test_the_command_that_is_told_adds_to_the_labels_in_the_way_they_were_made(
+    ready, monkeypatch, reviewed
+):
+    unlabel(ready)
+    path = ready.labels / "fixed" / "held_out.json"
+    if reviewed:
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace('"server": "OpenAI"', '"server": "reviewed"'), "utf-8")
+    with pytest.raises(OutsidePool) as told:
+        score_held_out(ready)
+    make_labels, given = script("make_labels"), []
+    monkeypatch.setattr(make_labels, "_extend", lambda args: given.append(args) or 0)
+    commands = re.findall(r"scripts/make_labels.py (.*?)(?=[,.] |\.?$)", str(told.value))
+    for command in commands:
+        assert make_labels.main(command.split()) == 0  # with all that the script asks for
+    assert {(a.setup, a.half, a.reason) for a in given} == {
+        (experiment_id(BASE), "held_out", "TEXT")
+    }
+    modes = [(a.paid, bool(a.to_review), bool(a.reviewed)) for a in given]
+    assert modes == ([(False, True, False), (False, False, True)] if reviewed
+                     else [(True, False, False)])  # fmt: skip
+
+
+def test_an_output_folder_that_cannot_be_made_does_not_use_up_the_half(ready, evaluate, capsys):
+    ready.out.write_text("A file, and not a folder.", encoding="utf-8")
+    assert evaluate.main(argv(ready, ready.out, "--held-out", experiment_id(BASE))) == 1
+    error = capsys.readouterr().err
+    assert str(ready.out) in error and "not recorded" in error and runs(ready) == []
 
 
 def test_a_forced_repeat_is_refused_for_the_same_reason(ready):
@@ -1088,6 +1117,13 @@ def test_the_table_shows_the_passages_outside_the_pool(evaluate, capsys):
 def test_flags_that_do_not_go_together_are_refused(folders, evaluate, tmp_path, flags):
     with pytest.raises(SystemExit):
         evaluate.main(argv(folders, tmp_path / "out", *flags))
+
+
+def test_single_facts_are_not_shown_as_a_result_of_the_held_out_half(ready, evaluate, capsys):
+    more = ("--held-out", experiment_id(BASE), "--single-facts", "run", "--corpus", "corpus")
+    with pytest.raises(SystemExit):
+        evaluate.main(argv(ready, ready.out, *more))
+    assert "every tuning run showed the same ones" in capsys.readouterr().err
 
 
 def test_the_kept_list_of_held_out_runs_is_there_for_the_script():

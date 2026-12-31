@@ -300,5 +300,6 @@ def test_a_refused_trial_says_how_to_label_it_and_logs_nothing(tmp_path, monkeyp
             "-l", str(folders.labels), "-o", str(out), "--fake", "--trials", str(trials)]  # fmt: skip
     assert module.main(argv) == 1
     error = capsys.readouterr().err
-    assert "never labelled" in error and "make_labels.py" in error and "--extend" in error
+    assert "never labelled" in error and "make_labels.py" in error
+    assert re.search(rf"--extend {GRID} --setup \S+ --trials {trials} --reason TEXT", error)
     assert not (out / "ITERATION_LOG.md").exists()
