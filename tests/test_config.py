@@ -21,7 +21,7 @@ def test_baseline_values():
     assert s.retriever.kind == "dense"
     assert s.reranker.model is None
     assert (s.llm.model, s.llm.api_key_env) == ("gpt-5.4-mini", "OPENAI_API_KEY")
-    assert s.top_k == 5
+    assert s.top_k == 10
 
 
 @pytest.mark.parametrize(
@@ -57,7 +57,9 @@ def test_index_key_follows_chunker_and_embedder_only():
 
 
 def test_reranker_pool_below_top_k_is_rejected():
-    with pytest.raises(ValidationError, match=r"reranker\.pool \(3\) must be at least top_k \(5\)"):
+    with pytest.raises(
+        ValidationError, match=r"reranker\.pool \(3\) must be at least top_k \(10\)"
+    ):
         changed("reranker", model="cross-encoder/ms-marco-MiniLM-L-6-v2", pool=3)
 
 

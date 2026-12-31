@@ -12,4 +12,4 @@ llm:
   model: gpt-5.4-mini
   base_url: null
   api_key_env: OPENAI_API_KEY
-top_k: 5
+top_k: 10  # passages that an answer is written from; the search is scored on its first 5

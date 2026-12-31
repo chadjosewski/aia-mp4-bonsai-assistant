@@ -138,7 +138,7 @@ def test_the_sidebar_offers_each_setting_and_starts_from_the_baseline(root, mode
     assert choice(page, "How the text is cut into passages").value == "fixed"
     assert choice(page, "How to search").value == "dense"
     assert choice(page, "Model that compares meaning").value == "hash-bow-64"
-    assert choice(page, "Passages to read").value == 5
+    assert choice(page, "Passages to read").value == 10
 
 
 def final(root: Path, **vary) -> None:
@@ -151,7 +151,7 @@ def test_the_final_setup_gives_the_defaults_when_it_is_there(root, model):
     page = open_page(root)
     assert choice(page, "How the text is cut into passages").value == "recursive"
     assert choice(page, "How to search").value == "hybrid"
-    assert choice(page, "Passages to read").value == 5  # as in its base file
+    assert choice(page, "Passages to read").value == 10  # as in its base file
 
 
 def test_a_final_file_with_several_setups_is_refused_and_not_ignored(root, model):
@@ -253,8 +253,8 @@ def test_a_model_on_this_computer_answers_without_the_ranking_and_says_so(
 
 
 def test_passages_to_read_stays_within_the_rerankers_pool(root, model):
-    final(root, **{"reranker.model": ["hash-rerank-x"], "reranker.pool": [7]})
-    assert choice(open_page(root), "Passages to read").max == 7
+    final(root, **{"reranker.model": ["hash-rerank-x"], "reranker.pool": [12]})
+    assert choice(open_page(root), "Passages to read").max == 12
 
 
 def test_the_number_of_passages_is_what_the_model_reads(root, model, ingested):

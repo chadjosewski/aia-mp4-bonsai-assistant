@@ -45,7 +45,7 @@ USAGE_FILE = ROOT / "results" / "usage.json"  # the running total that the cap i
 MAX_MB = 20
 MAX_FILES = 10
 MAX_QUESTION = 500  # characters
-MOST_PASSAGES = 10
+MOST_PASSAGES = 20
 NOT_SENT = "Your question was not sent. To send it, ask it again."
 
 CHUNKERS = {
