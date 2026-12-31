@@ -149,7 +149,7 @@ def _run(args: argparse.Namespace) -> int:
             f"{args.answers} answers the {answers.asked} half: name it with --half to score it"
         )
     if answers.asked == "held_out":
-        refuse_unscored(GUARD, answers.setup)
+        refuse_unscored(GUARD, answers.config)
     earlier = sheet_ids(args.not_on)
     path = args.out / f"{answers.setup}.{answers.asked}.scores.json"
     if args.score:

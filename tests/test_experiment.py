@@ -766,6 +766,7 @@ def test_the_held_out_half_is_scored_once(ready):
     [entry] = runs(ready)
     assert entry["setup"] == experiment_id(BASE) and entry["commit"] == "c0ffee"
     assert re.match(r"\d{4}-\d\d-\d\dT", entry["date"])
+    assert entry["settings"] == made.made_from["settings"] and entry["answers"] == []
     # Neither another setup nor an empty results folder makes it a first run again.
     for path in ready.out.iterdir():
         path.unlink()

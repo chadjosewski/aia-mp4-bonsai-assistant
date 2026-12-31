@@ -1,18 +1,21 @@
-"""Score one setup on the held-out half, once, and keep a list of when that was done."""
+"""Score one setup on the held-out half, once, and keep a list of when that was done.
+
+The answers to that half are listed too, with the run that scored their search.
+"""
 
 from __future__ import annotations
 
 import json
 import logging
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 
 from .config import Settings
 from .experiment import ExperimentResult, OutsidePool, experiment_id, run
 from .files import locked, retried, save_json
-from .inputs import Inputs
+from .inputs import Inputs, settings_fingerprint
 from .pipeline import Pipeline
 from .questions import BroadQuestion
 from .registry import has_hosted_reranker
@@ -23,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class HeldOutUsed(ValueError):
-    """The held-out half was scored before."""
+    """The held-out half was scored or answered before."""
 
 
 def current_commit() -> str:
@@ -59,13 +62,27 @@ def _record(guard: Path, earlier: list[dict], entry: dict) -> None:
         save_json(guard, [*listed, entry])
 
 
-def refuse_unscored(guard: Path, setup: str) -> None:
-    """Refuse a setup whose search was not scored on the held-out half, so was not the one chosen."""
-    if setup not in {entry["setup"] for entry in _listed(Path(guard))}:
+def _scored(listed: Sequence[dict], guard: Path, settings: Settings) -> dict:
+    """The last listed run with these settings, whose search was then the one that was chosen."""
+    ident, fingerprint = experiment_id(settings), settings_fingerprint(settings)
+    named = [entry for entry in listed if entry["setup"] == ident]
+    if not named:
         raise ValueError(
-            f"{guard} has no held-out run of {setup}: only the setup that was scored on that half "
+            f"{guard} has no held-out run of {ident}: only the setup that was scored on that half "
             "answers its questions"
         )
+    # The name leaves some settings out, such as how many passages an answer is written from.
+    if not (same := [entry for entry in named if entry["settings"] == fingerprint]):
+        raise ValueError(
+            f"{guard} has a held-out run of {ident}, but with other settings than these: only what "
+            "was scored on that half answers its questions"
+        )
+    return same[-1]
+
+
+def refuse_unscored(guard: Path, settings: Settings) -> None:
+    """Refuse settings that were not scored on the held-out half."""
+    _scored(_listed(Path(guard)), guard, settings)
 
 
 def _refuse_outside_pool(
@@ -152,6 +169,8 @@ def heldout(
         "setup": ident,
         "commit": commit,
         "forced_because": reason if force else None,
+        "settings": settings_fingerprint(settings),
+        "answers": [],  # each set of answers to the half that was made with these settings
     }
     _record(guard, earlier, entry)
     result = run(
@@ -166,3 +185,78 @@ def heldout(
     )
     save_json(path, result.model_dump(mode="json"))
     return result
+
+
+# --- The answers to that half
+
+
+def _name(path: Path) -> str:
+    """The file as it is listed: without this computer's folders, if it is in the repository."""
+    path = Path(path).resolve()
+    return (path.relative_to(ROOT) if path.is_relative_to(ROOT) else path).as_posix()
+
+
+def _is_new(
+    listed: Sequence[dict], path: Path, made_from: Mapping[str, str], reason: str | None
+) -> bool:
+    """Whether these answers are not listed yet, which needs a reason if any others are.
+
+    A file that was removed is not gone on with: its answers would be made a second time.
+    """
+    earlier = [answers for entry in listed for answers in entry["answers"]]
+    now = _name(path), dict(made_from)
+    if Path(path).exists() and now in [(a["file"], a["made_from"]) for a in earlier]:
+        return False
+    if earlier and not (reason or "").strip():
+        last = earlier[-1]
+        raise HeldOutUsed(
+            f"the held-out half was answered on {last['date']}, in {last['file']}. If it is still "
+            "there, that file can be finished with the prompt and the model it was started with. "
+            "Other answers need --force with a reason, and are listed too"
+        )
+    return True
+
+
+def refuse_answers(
+    guard: Path,
+    settings: Settings,
+    path: Path,
+    made_from: Mapping[str, str],
+    reason: str | None = None,
+) -> None:
+    """Refuse to answer the held-out half with settings that were not scored on it, or, without a
+    reason, a second time. `made_from` holds the fingerprints of the prompt and the model."""
+    listed = _listed(Path(guard))
+    _scored(listed, guard, settings)
+    _is_new(listed, path, made_from, reason)
+
+
+def record_answers(
+    guard: Path,
+    settings: Settings,
+    path: Path,
+    made_from: Mapping[str, str],
+    reason: str | None = None,
+) -> None:
+    """List the answers with the run that scored their search, or refuse them as above.
+
+    For just before the first question is asked, so that a set that breaks off is listed too. One
+    that goes on is listed already.
+    """
+    guard = Path(guard)
+    with locked(guard):
+        listed = _listed(guard)
+        scored = _scored(listed, guard, settings)
+        if not _is_new(listed, path, made_from, reason):
+            return
+        Path(path).parent.mkdir(parents=True, exist_ok=True)  # one that cannot be made is no use
+        scored["answers"].append(
+            {
+                "date": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "commit": current_commit(),
+                "file": _name(path),
+                "made_from": dict(made_from),
+                "forced_because": (reason or "").strip() or None,
+            }
+        )
+        save_json(guard, listed)

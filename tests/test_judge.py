@@ -676,10 +676,14 @@ def test_held_out_questions_are_not_opened_without_a_recorded_run(
     file = load_answers(ready.answers).model_copy(update={"asked": "held_out"})
     ready.answers.write_text(file.model_dump_json(), encoding="utf-8")
     monkeypatch.setattr(judging, "Inputs", lambda *a, **k: pytest.fail("inputs were opened"))
-    for recorded in ("[]", '[{"setup": "semantic-bm25"}]'):
+    for recorded, said in (
+        ("[]", "no held-out run of fixed-bm25"),
+        ('[{"setup": "semantic-bm25"}]', "no held-out run of fixed-bm25"),
+        ('[{"setup": "fixed-bm25", "settings": "others"}]', "with other settings"),
+    ):
         judging.GUARD.write_text(recorded, encoding="utf-8")
         assert judging.main(argv(ready, "--fake", "--half", "held_out")) == 1
-        assert "no held-out run of fixed-bm25" in capsys.readouterr().err
+        assert said in capsys.readouterr().err
 
 
 def test_the_prompt_is_a_setting(ready, judging, capsys, monkeypatch, tmp_path):

@@ -2,12 +2,13 @@
 
 uv run python scripts/answer_questions.py config/experiments/grid.yaml SETUP -p data/papers/
     -q data/questions/ -l data/labels/ -o results/run-001/answers/ [--fake | --paid]
-    [--half held_out | --not-covered FILE]
+    [--half held_out [--force REASON] | --not-covered FILE]
 
 Without --fake or --paid nothing is sent: it prints what a paid run would send. The tuning half is
-answered unless the held-out one is asked for, which only the setup that was scored on it may
-answer. A GPT reranker's saved replies are used for both, so that an answer is written from the
-passages that were scored. --not-covered reads a JSON list of questions, each with an "id" and a "question", that the
+answered unless the held-out one is asked for, which only the settings that were scored on it may
+answer, once: data/held-out-runs.json lists the answers, and others need --force with a reason,
+which is listed too. A GPT reranker's saved replies are used for both, so that an answer is written
+from the passages that were scored. --not-covered reads a JSON list of questions, each with an "id" and a "question", that the
 book does not answer, and asks each three times, search included. The same command continues a run that stopped.
 """
 
@@ -32,7 +33,8 @@ from mp4.answers import (
 from mp4.base import BaseLLM
 from mp4.embedding import EmbeddingCache
 from mp4.experiment import experiment_id, load_grid
-from mp4.heldout import refuse_unscored
+from mp4.files import save_json
+from mp4.heldout import record_answers, refuse_answers
 from mp4.inputs import Inputs
 from mp4.llm import CapReached, LLMError, MeterError, MissingKey, OpenAILLM, UsageMeter
 from mp4.load import PdfError
@@ -83,12 +85,15 @@ def main(argv: list[str] | None = None) -> int:
     which = parser.add_mutually_exclusive_group()
     which.add_argument("--half", choices=list(FILES), default="tune")
     which.add_argument("--not-covered", type=Path, metavar="FILE", help="ask these instead")
+    parser.add_argument("--force", metavar="REASON", help="answer the held-out half once more")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fake", action="store_true", help="stand-in models, on stand-in labels")
     mode.add_argument("--paid", action="store_true", help="call the model in the settings")
     args = parser.parse_args(argv)
     if args.fake and args.half == "held_out":
         parser.error("the held-out half is not for a run without models")
+    if args.force is not None and args.half != "held_out":
+        parser.error("--force is for --half held_out")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     logging.getLogger("mp4.answers").setLevel(logging.INFO)
     # Instructor logs each failed call; the failure is already reported here.
@@ -122,14 +127,16 @@ def _run(args: argparse.Namespace) -> int:
     if args.setup not in named:
         raise ValueError(f"no setup is named {args.setup!r}: use one of {', '.join(named)}")
     settings, meter = named[args.setup], UsageMeter(USAGE_FILE)
+    name = "not_covered" if args.not_covered else args.half
+    path = args.out / f"{args.setup}.{name}.json"
+    prompts = prompt_fingerprints(settings.llm, STAND_IN if args.fake else settings.llm.model)
     if args.half == "held_out":
-        refuse_unscored(GUARD, args.setup)
+        refuse_answers(GUARD, settings, path, prompts, args.force)
     if args.fake:
-        llm, model = _StandIn(), STAND_IN
+        llm = _StandIn()
     else:
         # Before the search's models, which are slow to load: a missing key should show at once.
         llm = OpenAILLM(settings.llm, meter) if args.paid else None
-        model = settings.llm.model
 
     inputs = Inputs(
         args.papers,
@@ -146,10 +153,9 @@ def _run(args: argparse.Namespace) -> int:
     questions = inputs.questions(args.half)
     if args.not_covered:
         uncovered = load_uncovered(args.not_covered)
-        name = "not_covered"
         asked = [Asked(q.id, q.question, n) for q in uncovered for n in range(1, REPEATS + 1)]
     else:
-        name, asked = args.half, [Asked(q.id, q.question) for q in questions]
+        asked = [Asked(q.id, q.question) for q in questions]
     # The labels are what ties this search to the one that was measured.
     judged = inputs.labels([settings], args.half, questions)[settings.chunker.kind]
     pipeline = inputs.pipeline(settings, judged)
@@ -175,13 +181,19 @@ def _run(args: argparse.Namespace) -> int:
                 for k in ("settings", "index", "models", "reranking")
                 if k in found_by
             },
-            **prompt_fingerprints(settings.llm, model),
+            **prompts,
         },
         expected=len(asked),
         answers=[],
     )
-    path = args.out / f"{args.setup}.{name}.json"
-    made = answer_all(asked, pipeline, llm, path=path, head=head)
+
+    def list_them() -> None:
+        if args.half == "held_out":
+            record_answers(GUARD, settings, path, prompts, args.force)
+            if not path.exists():  # there from now on, so that one that is removed is missed
+                save_json(path, head.model_dump(mode="json"))
+
+    made = answer_all(asked, pipeline, llm, path=path, head=head, before=list_them)
     failed = [a for a in made if a.error is not None]
     declined = sum(a.declined for a in made)
     print(
@@ -190,6 +202,8 @@ def _run(args: argparse.Namespace) -> int:
     )
     for a in failed:
         print(f"  {a.id} failed: {a.error}")
+    if args.half == "held_out":
+        print(f"They are listed in {GUARD}. Commit that file with them.")
     if args.fake:
         print("These come from stand-in models: they mean nothing.")
     return 0

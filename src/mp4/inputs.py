@@ -53,6 +53,10 @@ def index_fingerprint(settings: Settings, documents: str, chunks: str) -> str:
     return _hash([_FORMAT, settings.index_key(), documents, chunks])
 
 
+def settings_fingerprint(settings: Settings) -> str:
+    return _hash(settings.model_dump())
+
+
 def questions_fingerprint(questions: Sequence[BroadQuestion]) -> str:
     return _hash([question_data(q) for q in questions])
 
@@ -221,7 +225,7 @@ class Inputs:
         # Named only where it matters, so that earlier results still say all that they need to.
         reranking = {"reranking": rules_fingerprint()} if has_llm_reranker(settings) else {}
         return {
-            "settings": _hash(settings.model_dump()),
+            "settings": settings_fingerprint(settings),
             "questions": questions_fingerprint(questions),
             "labels": _hash([j.model_dump(mode="json") for j in judged]),
             "index": index_fingerprint(settings, self.documents, chunks),

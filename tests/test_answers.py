@@ -2,8 +2,9 @@ import json
 import re
 
 import pytest
-from test_experiment import GRID, Folders, script
+from test_experiment import GRID, Folders, grid_file, script
 
+from mp4 import heldout as held_out_module
 from mp4.answers import (
     AnswerFile,
     AnswersMismatch,
@@ -17,6 +18,8 @@ from mp4.answers import (
 )
 from mp4.config import load_settings
 from mp4.embedding import HashEmbedder
+from mp4.experiment import experiment_id, load_grid
+from mp4.heldout import heldout
 from mp4.llm import BadReply, CapReached, FakeLLM, LLMError, Refused
 from mp4.schemas import Chunk, RetrievalResult, stable_id
 
@@ -230,3 +233,128 @@ def test_only_the_setup_scored_on_the_held_out_half_answers_it(folders, answerin
     assert "no held-out run of fixed-bm25" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         answering.main(argv(folders, "--fake", "--half", "held_out"))
+
+
+@pytest.fixture
+def scored(tmp_path, monkeypatch, answering):
+    """The setup as it was scored on the held-out half, and a stand-in for the paid model."""
+    made = Folders(tmp_path)
+    monkeypatch.setattr("mp4.chunking.count_tokens", lambda text: len(text.split()))
+    monkeypatch.setattr("mp4.registry.STEmbedder", lambda name: HashEmbedder())
+    for half in ("tune", "held_out"):
+        made.label(monkeypatch, half, paid=True)
+    monkeypatch.setattr(held_out_module, "current_commit", lambda: "c0ffee")
+    answering.GUARD.write_text("[]", encoding="utf-8")
+    [setup] = [s for s in load_grid(GRID) if experiment_id(s) == NAME]
+    heldout(setup, inputs=made.inputs(stand_in=False), guard=answering.GUARD, out=tmp_path / "held")
+    monkeypatch.setattr(answering, "OpenAILLM", lambda settings, meter: answering._StandIn())
+    made.held = ["--half", "held_out", "--paid"]
+    return made
+
+
+def listed(answering) -> list[dict]:
+    [run] = json.loads(answering.GUARD.read_text(encoding="utf-8"))
+    return run["answers"]
+
+
+def not_asked(monkeypatch, answering) -> None:
+    monkeypatch.setattr(answering, "OpenAILLM", lambda *args: pytest.fail("a client was made"))
+
+
+def test_the_answers_to_the_held_out_half_are_listed_with_its_run(scored, answering, capsys):
+    assert answering.main(argv(scored, "--half", "held_out")) == 0
+    assert listed(answering) == []  # an estimate is no answer
+    assert answering.main(argv(scored, *scored.held)) == 0
+    assert "Commit" in capsys.readouterr().out
+    path = scored.root / "answers" / f"{NAME}.held_out.json"
+    [entry] = listed(answering)
+    assert entry["file"] == path.as_posix() and entry["commit"] == "c0ffee"
+    assert re.match(r"\d{4}-\d\d-\d\dT", entry["date"]) and entry["forced_because"] is None
+    made_from = load_answers(path).made_from
+    assert entry["made_from"].items() <= made_from.items()
+    assert entry["made_from"].keys() == {"prompt", "message", "reply", "server", "model"}
+    assert answering.main(argv(scored, *scored.held)) == 0  # nothing is left to answer
+    assert listed(answering) == [entry]
+
+
+def test_a_file_in_the_repository_is_listed_without_the_folders_of_this_computer(
+    scored, answering, monkeypatch
+):
+    monkeypatch.setattr(held_out_module, "ROOT", scored.root.resolve())
+    assert answering.main(argv(scored, *scored.held)) == 0
+    assert listed(answering)[0]["file"] == f"answers/{NAME}.held_out.json"
+    assert answering.main(argv(scored, *scored.held)) == 0 and len(listed(answering)) == 1
+
+
+@pytest.mark.parametrize("other", ["folder", "prompt", "file removed"])
+def test_other_answers_to_the_held_out_half_need_a_reason_and_are_listed(
+    scored, answering, monkeypatch, tmp_path, capsys, other
+):
+    assert answering.main(argv(scored, *scored.held)) == 0
+    first, more = listed(answering), []
+    if other == "file removed":
+        (scored.root / "answers" / f"{NAME}.held_out.json").unlink()
+    else:
+        more = ["-o", str(tmp_path / "again")]
+    if other == "prompt":
+        (tmp_path / "answer_v9.md").write_text("Other rules.", encoding="utf-8")
+        monkeypatch.setattr("mp4.answers.PROMPT", tmp_path / "answer_v9.md")
+    with monkeypatch.context() as patch:
+        not_asked(patch, answering)
+        for reason in ([], ["--force", " "]):
+            assert answering.main(argv(scored, *scored.held, *more, *reason)) == 1
+            error = capsys.readouterr().err
+            assert "--force" in error and first[0]["file"] in error
+    assert listed(answering) == first
+    forced = argv(scored, *scored.held, *more, "--force", "The first prompt was cut off.")
+    assert answering.main(forced) == 0
+    assert answering.main(forced) == 0  # the same command goes on, and is not another set
+    assert [a["forced_because"] for a in listed(answering)] == [
+        None, "The first prompt was cut off."]  # fmt: skip
+    assert listed(answering)[0] == first[0]
+
+
+def test_only_the_settings_that_were_scored_answer_the_held_out_half(
+    scored, answering, monkeypatch, tmp_path, capsys
+):
+    not_asked(monkeypatch, answering)
+    other = grid_file(tmp_path / "g", retriever__kind=["bm25"])
+    fewer = {**SETTINGS.model_dump(), "top_k": 3}
+    (tmp_path / "g" / "base.yaml").write_text(json.dumps(fewer), encoding="utf-8")
+    [setup] = load_grid(other)
+    assert experiment_id(setup) == NAME
+    before = answering.GUARD.read_bytes()
+    for more in ([], ["--force", "Fewer passages."]):
+        assert answering.main([str(other), *argv(scored, *scored.held, *more)[1:]]) == 1
+        assert "other settings" in capsys.readouterr().err
+    assert answering.GUARD.read_bytes() == before
+
+
+def test_answers_that_stopped_before_the_first_go_on_and_are_listed_once(
+    scored, answering, monkeypatch, capsys
+):
+    with monkeypatch.context() as patch:
+        patch.setattr(answering, "OpenAILLM", lambda *args: FakeLLM([CapReached("cap")]))
+        assert answering.main(argv(scored, *scored.held)) == 1
+    assert "same command continues" in capsys.readouterr().err and len(listed(answering)) == 1
+    assert answering.main(argv(scored, *scored.held)) == 0
+    assert len(listed(answering)) == 1
+
+
+def test_answers_that_cannot_be_saved_are_not_listed(scored, answering, monkeypatch, capsys):
+    (scored.root / "answers").write_text("A file, and not a folder.", encoding="utf-8")
+    assert answering.main(argv(scored, *scored.held)) == 1
+    assert listed(answering) == []
+    (scored.root / "answers").unlink()
+    assert answering.main(argv(scored, *scored.held)) == 0
+    # A file of another prompt is never written over, whatever the reason.
+    monkeypatch.setattr("mp4.answers.PROMPT", scored.papers.parent / "answer_v9.md")
+    (scored.root / "answer_v9.md").write_text("Other rules.", encoding="utf-8")
+    assert answering.main(argv(scored, *scored.held, "--force", "Why.")) == 1
+    assert "another prompt" in capsys.readouterr().err and len(listed(answering)) == 1
+
+
+def test_a_reason_is_for_the_held_out_half_only(folders, answering, capsys):
+    with pytest.raises(SystemExit):
+        answering.main(argv(folders, "--fake", "--force", "Why."))
+    assert "--force is for" in capsys.readouterr().err

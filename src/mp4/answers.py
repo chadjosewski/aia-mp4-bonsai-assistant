@@ -7,7 +7,7 @@ A hash of each passage tells later whether the same text is found again.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 from uuid import UUID
@@ -152,7 +152,13 @@ def search_note(settings: Settings) -> str:
 
 
 def answer_all(
-    asked: Sequence[Asked], pipeline: Pipeline, llm: BaseLLM, *, path: Path, head: AnswerFile
+    asked: Sequence[Asked],
+    pipeline: Pipeline,
+    llm: BaseLLM,
+    *,
+    path: Path,
+    head: AnswerFile,
+    before: Callable[[], None] = lambda: None,
 ) -> list[SavedAnswer]:
     """Answer every question, saving each to `path` as it is made.
 
@@ -160,8 +166,11 @@ def answer_all(
     answer that failed is saved as failed and not asked for again: trying until one succeeds would
     hide how often the system fails. A service that fails stops the run instead, and so do
     refusals of several questions next to each other. Those are not saved, so they are asked again.
+
+    `before` is called once what is saved was found to fit, and before anything is asked.
     """
     done = _saved(path, head, asked)
+    before()
 
     def save() -> None:
         made = [done[a.id, a.repeat] for a in asked if (a.id, a.repeat) in done]
