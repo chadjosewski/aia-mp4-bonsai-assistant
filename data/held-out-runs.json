@@ -5,6 +5,20 @@
     "commit": "eb2e07a31d86e2a49e5f96742a5671cbcd6d330a",
     "forced_because": null,
     "settings": "ba8cf6ea4844f12336a4c8e746ab8255eef90d2a3490d6329f8da19ca5117134",
-    "answers": []
+    "answers": [
+      {
+        "date": "2026-12-30T21:24:10-05:00",
+        "commit": "f6d47f6b78533ef3b420af4b1aab0ac7d47cddf7",
+        "file": "results/run-007/answers/recursive-hybrid-a0.5-d0.4-all-MiniLM-L6-v2-top30-gpt-5.4-mini.held_out.json",
+        "made_from": {
+          "prompt": "answer_v3.md dfce6aaae180165cc49297d195601232797c98a71e8d578778d86004ba8195fa",
+          "message": "33aa6fe351c50047699a8db9b5c382757476ca1ffc0bcc5beba6292c8375ab57",
+          "reply": "4cc30ab28a29f0aaecb664d15501ea7009c0a629409ed4799d34001337c399fc",
+          "server": "OpenAI",
+          "model": "gpt-5.4-mini"
+        },
+        "forced_because": null
+      }
+    ]
   }
 ]
