@@ -88,9 +88,11 @@ def _build(args: argparse.Namespace) -> None:
         f"{len(chosen)} of {len(sections)} sections approved."
     )
 
-    # Only a folder that this script has written to is cleared of files it no longer makes.
+    # Only a folder that this script has written to is cleared of files it no longer makes. The
+    # notice says so, and comes first, so that a build that breaks off counts too.
     ours = (args.out / "NOTICE.md").is_file()
     args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "NOTICE.md").write_text(notice, encoding="utf-8", newline="\n")
     written, empty, differences, wraps, pages = set(), [], [], [], 0
     to_check, zero_width = [], 0
     for name, group in planned:
@@ -113,7 +115,6 @@ def _build(args: argparse.Namespace) -> None:
             if old.name[:3] in only and old.name not in written:
                 _remove(old)
                 print(f"removed {old.name}, which this build does not make")
-    (args.out / "NOTICE.md").write_text(notice, encoding="utf-8", newline="\n")
 
     for name in empty:
         print(f"no approved section, so no file: {name}")

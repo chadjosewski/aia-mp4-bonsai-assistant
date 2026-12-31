@@ -322,6 +322,28 @@ def test_the_script_lists_an_excluded_chapter_and_removes_its_old_file(tmp_path,
 
 
 @renders
+def test_a_first_build_that_breaks_off_leaves_a_folder_that_the_next_one_clears(
+    tmp_path, monkeypatch
+):
+    build, out = script(), tmp_path / "papers"
+    real = build.render_chapter
+
+    def breaks(group, path, notice):
+        if path.name.startswith("002"):
+            raise KeyboardInterrupt
+        return real(group, path, notice)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(build, "render_chapter", breaks)
+        with pytest.raises(KeyboardInterrupt):
+            build.main([str(corpus(tmp_path / "one", {})), "-o", str(out)])
+    assert sorted(p.name for p in out.iterdir()) == ["001-walls.pdf", "NOTICE.md"]
+    again = corpus(tmp_path / "two", {"v1/p/001.md/a": "Leave out"})
+    build.main([str(again), "-o", str(out)])
+    assert sorted(p.name for p in out.iterdir()) == ["002-slabs.pdf", "NOTICE.md"]
+
+
+@renders
 def test_only_the_named_chapters_are_built(tmp_path):
     build, out = script(), tmp_path / "papers"
     root = corpus(tmp_path / "c", {})
